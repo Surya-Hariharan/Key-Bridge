@@ -34,14 +34,14 @@ python .\backend\app\workers\email_worker.py
 
 - `GET /health`: Liveness check
 - `POST /dh/initiate`: Begin DH session
-   - Body: `{ "client_public_key": "<base64 x25519 pub>" }`
-   - Returns: `{ "session_id": "<id>", "server_public_key": "<base64>" }`
+- Body: `{ "client_public_key": "<base64 x25519 pub>" }`
+- Returns: `{ "session_id": "<id>", "server_public_key": "<base64>" }`
 - `POST /dh/complete`: Finish DH, derive keys, enqueue OOB token
-   - Body: `{ "session_id": "<id>", "recipient_email": "user@example.com" }`
-   - Returns: `{ "vrh_tag": "<tag>", "s_a_enc_ref": "<ref>" }`
+  - Body: `{ "session_id": "<id>", "recipient_email": "user@example.com" }`
+  - Returns: `{ "vrh_tag": "<tag>", "s_a_enc_ref": "<ref>" }`
 - `POST /oob/verify`: Verify and consume OOB token
-   - Body: `{ "token": "<token>" }`
-   - Returns: `{ "valid": true|false, "reason": "expired|used|not_found|null" }`
+  - Body: `{ "token": "<token>" }`
+  - Returns: `{ "valid": true|false, "reason": "expired|used|not_found|null" }`
 
 ## SMTP (MailHog)
 
