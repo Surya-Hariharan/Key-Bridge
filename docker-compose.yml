@@ -1,48 +1,44 @@
 version: "3.9"
-
 services:
-  backend:
-    build: ./backend
-    container_name: secure-backend
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+  api:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - ./backend:/app/backend
+      - ./backend/app:/app/backend/app
+    command: bash -lc "pip install -r backend/requirements.txt && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
-    env_file:
-      - .env
-    depends_on:
-      - db
-      - redis
-    volumes:
-      - ./backend:/app
-
-  worker:
-    build: ./backend
-    container_name: secure-worker
-    command: python worker.py
-    env_file:
-      - .env
-    depends_on:
-      - redis
-      - backend
-
-  db:
-    image: postgres:16
-    container_name: secure-db
-    restart: always
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      - DB_URL=sqlite:///./local.db
+      - REDIS_URL=redis://redis:6379/0
+      - SMTP_HOST=mailhog
+      - SMTP_PORT=1025
+    depends_on:
+      - redis
+      - mailhog
+  worker:
+    image: python:3.11-slim
+    working_dir: /app
     volumes:
-      - db-data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-
+      - ./backend:/app/backend
+      - ./backend/app:/app/backend/app
+    command: bash -lc "pip install -r backend/requirements.txt && python backend/app/workers/email_worker.py"
+    environment:
+      - DB_URL=sqlite:///./local.db
+      - REDIS_URL=redis://redis:6379/0
+      - SMTP_HOST=mailhog
+      - SMTP_PORT=1025
+    depends_on:
+      - redis
+      - mailhog
   redis:
-    image: redis:7
-    container_name: secure-redis
+    image: redis:7-alpine
     ports:
       - "6379:6379"
-
-volumes:
-  db-data:
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+# Pruned legacy compose block; consolidated to api/worker/redis/mailhog above.

@@ -1,3 +1,25 @@
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from ..dependencies.database import get_db
+from ..services.token_service import verify_oob_token
+
+router = APIRouter(prefix="/oob", tags=["Out-of-band"])
+
+
+class TokenVerifyRequest(BaseModel):
+    token: str
+
+
+class TokenVerifyResponse(BaseModel):
+    valid: bool
+    reason: str | None = None
+
+
+@router.post("/verify", response_model=TokenVerifyResponse)
+def verify_token(req: TokenVerifyRequest, db: Session = Depends(get_db)):
+    ok, reason, _ = verify_oob_token(db, req.token)
+    return TokenVerifyResponse(valid=ok, reason=reason)
 from fastapi import APIRouter, Depends, HTTPException
 from ..schemas.token_schema import TokenVerifyRequest, TokenVerifyResponse
 from ..dependencies.database import get_db

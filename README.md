@@ -1,34 +1,57 @@
-# Enhanced Diffie-Hellman with Automated Signed OOB Key Delivery
+# Enhanced DH + OOB Token Service
 
-## Purpose
+This repo provides a minimal FastAPI backend implementing a secure Diffie–Hellman session bootstrap with an out-of-band (OOB) single-use token delivered via email (MailHog for local dev). It’s designed for quick local runs and iterative development.
 
-Replicate the paper and implement the novelty: automated signed out-of-band (OOB) token delivery to safely convey S_B.
+## Quickstart
 
-## Setup
+- Requirements: Docker Desktop, Python 3.11 (optional for local run)
 
-1. Populate `.env` or `dev.env` with required vars (see `.env.example`).
-2. Generate signing key: `python scripts/generate_keys.py` (stores in `secrets/`).
-3. Start services:
-   - `docker compose up --build`
-4. Seed demo data: `python scripts/seed_demo_data.py`.
-5. Start worker: `python -m backend.app.workers.email_worker`.
+### Run via Docker Compose
 
-## Architecture
+```powershell
+docker compose up -d
+```
 
-- Backend API (FastAPI) with DI, middleware, and services.
-- Core crypto primitives in `src/` separate from service I/O.
-- Redis queue for email token delivery; Postgres for persistence.
+- API: `http://localhost:8000/health`
+- MailHog UI: `http://localhost:8025`
+- Redis: `localhost:6379`
 
-## Novelty
+### Local (no Docker)
 
-Automated signed OOB token:
-- Encrypt-then-sign token payload (AES-GCM + JWS ES256), includes `kid` for rotation.
-- Single-use, expiry-enforced, recipient-bound; audit logged.
+```powershell
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r .\backend\requirements.txt
+python -m uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+```
 
-## Experiments
+Optional worker:
 
-Run notebooks under `notebooks/` to reproduce AES-GCM timings and DH strength.
+```powershell
+python .\backend\app\workers\email_worker.py
+```
 
-## Tests
+## Endpoints
 
-Run unit/integration tests with `scripts/run_tests.sh` (or Windows PowerShell equivalent).
+- `GET /health`: Liveness check
+- `POST /dh/initiate`: Begin DH session
+   - Body: `{ "client_public_key": "<base64 x25519 pub>" }`
+   - Returns: `{ "session_id": "<id>", "server_public_key": "<base64>" }`
+- `POST /dh/complete`: Finish DH, derive keys, enqueue OOB token
+   - Body: `{ "session_id": "<id>", "recipient_email": "user@example.com" }`
+   - Returns: `{ "vrh_tag": "<tag>", "s_a_enc_ref": "<ref>" }`
+- `POST /oob/verify`: Verify and consume OOB token
+   - Body: `{ "token": "<token>" }`
+   - Returns: `{ "valid": true|false, "reason": "expired|used|not_found|null" }`
+
+## SMTP (MailHog)
+
+- Worker resolves recipient from DB by token and sends via SMTP.
+- Defaults: `SMTP_HOST=mailhog`, `SMTP_PORT=1025` (via compose).
+- View emails at `http://localhost:8025`.
+
+## Notes
+
+- Persistence uses SQLite (`DB_URL=sqlite:///./local.db`) for local dev.
+- DH uses X25519 and HKDF-SHA256 to derive `S_A` and `S_B` halves.
+- Token is single-use and expires (default 15 minutes).
+- This baseline is intended for iterative build-out (schemas, auth, rate limiting, migrations).

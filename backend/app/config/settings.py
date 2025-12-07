@@ -1,3 +1,22 @@
+from pydantic import BaseSettings
+
+
+class Settings(BaseSettings):
+    APP_ENV: str = "dev"
+    APP_PORT: int = 8000
+    DB_URL: str = "sqlite:///./local.db"
+    REDIS_URL: str = "redis://localhost:6379/0"
+    SIGNING_KID: str = "local"
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 1025
+    SMTP_USER: str | None = None
+    SMTP_PASS: str | None = None
+
+    class Config:
+        env_file = ".env"
+
+
+settings = Settings()
 from pydantic import BaseSettings, Field, ValidationError
 
 class Settings(BaseSettings):

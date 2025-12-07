@@ -1,3 +1,32 @@
+import base64
+import os
+from datetime import datetime, timedelta
+from sqlalchemy.orm import Session
+from ..storage.models import OOBToken
+
+
+def create_oob_token(db: Session, recipient: str, dh_session_id: int, ttl_seconds: int = 900) -> str:
+    raw = os.urandom(32)
+    token = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    expires = datetime.utcnow() + timedelta(seconds=ttl_seconds)
+    rec = OOBToken(recipient_email=recipient, dh_session_id=dh_session_id, token=token, expires_at=expires)
+    db.add(rec)
+    db.commit()
+    return token
+
+
+def verify_oob_token(db: Session, token: str) -> tuple[bool, str | None, int | None]:
+    row = db.query(OOBToken).filter(OOBToken.token == token).one_or_none()
+    if not row:
+        return False, "not_found", None
+    if row.used_at is not None:
+        return False, "used", None
+    if row.expires_at and row.expires_at < datetime.utcnow():
+        return False, "expired", None
+    row.used_at = datetime.utcnow()
+    db.add(row)
+    db.commit()
+    return True, None, row.dh_session_id
 from datetime import datetime, timedelta, timezone
 import uuid
 from sqlalchemy.orm import Session

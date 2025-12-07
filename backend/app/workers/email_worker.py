@@ -1,5 +1,50 @@
 import time
 import smtplib
+from email.message import EmailMessage
+from redis import Redis
+from sqlalchemy.orm import Session
+from ..dependencies.redis_client import get_redis
+from ..dependencies.database import get_db, SessionLocal
+from ..config.settings import settings
+from ..storage.models import OOBToken
+
+
+def send_email(recipient: str, token: str):
+    msg = EmailMessage()
+    msg["Subject"] = "Your verification token"
+    msg["From"] = "no-reply@example.com"
+    msg["To"] = recipient
+    msg.set_content(f"Use this token to verify: {token}")
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=5) as smtp:
+            if settings.SMTP_USER and settings.SMTP_PASS:
+                smtp.starttls()
+                smtp.login(settings.SMTP_USER, settings.SMTP_PASS)
+            smtp.send_message(msg)
+    except Exception as e:
+        print(f"SMTP error: {e}; fallback print EMAIL -> {recipient}: {token}")
+
+
+def run_worker():
+    redis: Redis = get_redis()
+    while True:
+        item = redis.brpop("email_queue", timeout=5)
+        if item:
+            _, token = item
+            token_str = token.decode()
+            db: Session = SessionLocal()
+            try:
+                row = db.query(OOBToken).filter(OOBToken.token == token_str).one_or_none()
+                if row:
+                    send_email(row.recipient_email, token_str)
+                else:
+                    print(f"Token {token_str} not found; skipping email")
+            finally:
+                db.close()
+        else:
+            time.sleep(1)
+import time
+import smtplib
 from email.mime.text import MIMEText
 from typing import Optional
 from ..dependencies.redis_client import get_redis
