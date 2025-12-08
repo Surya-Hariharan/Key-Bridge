@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from ..schemas.token_schema import TokenVerifyRequest, TokenVerifyResponse
 from ..dependencies.database import get_db
 from ..services.signing_service import SigningService
+from ..security.token_validator import TokenValidator
 from ..storage.models import OOBToken
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from datetime import datetime, timezone
@@ -23,15 +24,10 @@ def verify(req: TokenVerifyRequest, db: Session = Depends(get_db)):
             return TokenVerifyResponse(token_id=req.token_id, valid=False, reason="used")
         # Verify signature and decrypt envelope to recover S_B
         # Resolve public key by kid; for now, read from /secrets
-        headers = jws.get_unverified_headers(tok.token_blob)
-        kid = headers.get("kid")
-        pub_path = f"./secrets/signing-{kid}.pub.pem"
-        try:
-            with open(pub_path, "rb") as f:
-                public_pem = f.read()
-            payload = SigningService.verify(tok.token_blob, public_pem)
-        except FileNotFoundError:
-            return TokenVerifyResponse(token_id=str(tok.id), valid=False, reason="key_not_found")
+        validator = TokenValidator()
+        ok, reason, payload = validator.verify_and_extract(tok.token_blob)
+        if not ok:
+            return TokenVerifyResponse(token_id=str(tok.id), valid=False, reason=reason)
         # Expiry check
         now = datetime.now(timezone.utc)
         try:
@@ -52,7 +48,9 @@ def verify(req: TokenVerifyRequest, db: Session = Depends(get_db)):
         # Mark used
         db.execute(update(OOBToken).where(OOBToken.id == tok.id).values(used_at=now))
         db.commit()
-        return TokenVerifyResponse(token_id=str(tok.id), valid=True)
+        # Issue short-lived reconstruction token (placeholder)
+        recon = validator.issue_reconstruction_token(session_id=str(tok.dh_session_id), user_id="recipient")
+        return TokenVerifyResponse(token_id=str(tok.id), valid=True, reason=recon)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

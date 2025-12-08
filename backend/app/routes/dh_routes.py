@@ -75,13 +75,18 @@ def complete(req: DHCompleteRequest, db: Session = Depends(get_db)):
         from datetime import datetime, timezone
         token_id = uuid4()
         issued_at = datetime.now(timezone.utc)
-        expiry_at = issued_at  # placeholder, rely on payload field for now
+        # Align DB expiry with payload expiry
+        try:
+            payload_exp = payload["expiry_at"]
+            expiry_at = datetime.fromisoformat(payload_exp)
+        except Exception:
+            expiry_at = issued_at
         token_row = OOBToken(
             id=token_id,
             dh_session_id=sess.id,
             token_blob=signed,
             envelope_key=s_b_ct["envelope_key"],
-            recipient_email="user@example.com",
+            recipient_email=req.client_pub if hasattr(req, "recipient_email") is False else getattr(req, "recipient_email"),
             issued_at=issued_at,
             expiry_at=expiry_at,
             signature_kid="v1",
