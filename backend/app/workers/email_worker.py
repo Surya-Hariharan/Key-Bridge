@@ -1,6 +1,52 @@
-import time
+import os
 import smtplib
+import time
 from email.message import EmailMessage
+from datetime import datetime, timezone
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from ..storage.models import OOBToken
+
+DB_URL = os.getenv("DB_URL", "postgresql+psycopg2://postgres:postgres@localhost:5432/keybridge")
+SMTP_HOST = os.getenv("SMTP_HOST", "localhost")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "1025"))
+POLL_INTERVAL = int(os.getenv("WORKER_POLL_SECONDS", "5"))
+
+def send_email(to: str, subject: str, body: str):
+    msg = EmailMessage()
+    msg["From"] = "keybridge@example"
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as s:
+        s.send_message(msg)
+
+
+def run_db_polling_worker():
+    engine = create_engine(DB_URL)
+    while True:
+        with Session(engine) as session:
+            q = session.execute(
+                select(OOBToken).where(OOBToken.delivered_at.is_(None))
+            )
+            tokens = [row[0] for row in q.fetchall()]
+            for tok in tokens:
+                # Construct a simple verification URL carrying token id
+                verify_url = f"http://localhost:8000/api/v1/oob/verify?token_id={tok.id}"
+                try:
+                    send_email(tok.recipient_email, "Your verification token", f"Verify: {verify_url}")
+                    tok.delivered_at = datetime.now(timezone.utc)
+                    tok.delivered_via = "smtp"
+                    session.add(tok)
+                    session.commit()
+                except Exception as e:
+                    # On error, keep pending and retry next poll
+                    session.rollback()
+        time.sleep(POLL_INTERVAL)
+
+
+if __name__ == "__main__":
+    run_db_polling_worker()
 from redis import Redis
 from sqlalchemy.orm import Session
 from ..dependencies.redis_client import get_redis

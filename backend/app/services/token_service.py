@@ -1,3 +1,38 @@
+import os
+import json
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+
+class TokenService:
+    def __init__(self, default_ttl_minutes: int = 15):
+        self.default_ttl = default_ttl_minutes
+
+    def encrypt_s_b(self, s_b: bytes) -> Dict[str, Any]:
+        key = AESGCM.generate_key(bit_length=256)
+        aesgcm = AESGCM(key)
+        nonce = secrets.token_bytes(12)
+        ct = aesgcm.encrypt(nonce, s_b, associated_data=None)
+        return {"ciphertext": ct.hex(), "nonce": nonce.hex(), "envelope_key": key.hex()}
+
+    def assemble_payload(self, token_id: str, dh_session_id: str, recipient_email: str, s_b_ct: Dict[str, Any], kid: str, usage_policy: str = "single-use", version: str = "v1") -> Dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        exp = now + timedelta(minutes=self.default_ttl)
+        payload = {
+            "token_id": token_id,
+            "dh_session_id": dh_session_id,
+            "recipient_email": recipient_email,
+            "issued_at": now.isoformat(),
+            "expiry_at": exp.isoformat(),
+            "s_b_ciphertext": s_b_ct["ciphertext"],
+            "nonce": s_b_ct["nonce"],
+            "usage_policy": usage_policy,
+            "version": version,
+            "kid": kid,
+        }
+        return payload
 import base64
 import os
 from datetime import datetime, timedelta
