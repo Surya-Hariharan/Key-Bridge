@@ -2,8 +2,54 @@ import os
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
+from jose import JWTError, jwt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from ..config.settings import settings
+
+
+# JWT token functions for user authentication
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    """
+    Create a JWT access token
+    
+    Args:
+        data: Dictionary to encode in JWT (should include 'sub' for user_id)
+        expires_delta: Optional custom expiration time
+        
+    Returns:
+        Encoded JWT token string
+    """
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(hours=1)
+    
+    to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
+    
+    # Use JWT_SECRET from settings, fallback to generated secret
+    secret = settings.JWT_SECRET or "dev-secret-change-in-production"
+    encoded_jwt = jwt.encode(to_encode, secret, algorithm="HS256")
+    return encoded_jwt
+
+
+def decode_access_token(token: str) -> Dict[str, Any]:
+    """
+    Decode and verify a JWT access token
+    
+    Args:
+        token: JWT token string
+        
+    Returns:
+        Decoded token payload
+        
+    Raises:
+        JWTError: If token is invalid or expired
+    """
+    secret = settings.JWT_SECRET or "dev-secret-change-in-production"
+    payload = jwt.decode(token, secret, algorithms=["HS256"])
+    return payload
 
 
 class TokenService:

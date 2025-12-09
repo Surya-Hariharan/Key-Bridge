@@ -60,7 +60,7 @@ def append_audit(
         session_id=session_id,
         event_type=event_type,
         actor=actor,
-        event_metadata=metadata,
+        metadata=metadata,
         timestamp=datetime.now(timezone.utc)
     )
     
@@ -120,7 +120,7 @@ def get_session_audit(db: Session, session_id: uuid.UUID) -> list:
             'event_type': entry.event_type,
             'actor': entry.actor,
             'timestamp': entry.timestamp.isoformat(),
-            'metadata': entry.event_metadata or {}
+            'metadata': entry.metadata or {}
         }
         for entry in entries
     ]

@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     SMTP_PORT: int = Field(default=1025)
     SMTP_USER: str | None = None
     SMTP_PASS: str | None = None
-    DB_URL: str = Field(default="sqlite:///./data/keybridge.db")
+    DB_URL: str = Field(default="postgresql://keybridge_user:keybridge_pass@localhost:5432/keybridge_db")
     REDIS_URL: str = Field(default="redis://localhost:6379/0")
     TOKEN_EXPIRY_SECONDS: int = Field(default=300)
     LOG_LEVEL: str = Field(default="DEBUG")

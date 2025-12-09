@@ -1,44 +1,76 @@
 version: "3.9"
 services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=keybridge_user
+      - POSTGRES_PASSWORD=keybridge_pass
+      - POSTGRES_DB=keybridge_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keybridge_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api:
     image: python:3.11-slim
     working_dir: /app
     volumes:
       - ./backend:/app/backend
       - ./backend/app:/app/backend/app
+      - ./data:/app/data
     command: bash -lc "pip install -r backend/requirements.txt && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
     environment:
-      - DB_URL=sqlite:///./local.db
+      - DB_URL=postgresql://keybridge_user:keybridge_pass@postgres:5432/keybridge_db
       - REDIS_URL=redis://redis:6379/0
       - SMTP_HOST=mailhog
       - SMTP_PORT=1025
+      - JWT_SECRET=dev-secret-key-change-in-prod
     depends_on:
-      - redis
-      - mailhog
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mailhog:
+        condition: service_started
+
   worker:
     image: python:3.11-slim
     working_dir: /app
     volumes:
       - ./backend:/app/backend
       - ./backend/app:/app/backend/app
+      - ./data:/app/data
     command: bash -lc "pip install -r backend/requirements.txt && python backend/app/workers/email_worker.py"
     environment:
-      - DB_URL=sqlite:///./local.db
+      - DB_URL=postgresql://keybridge_user:keybridge_pass@postgres:5432/keybridge_db
       - REDIS_URL=redis://redis:6379/0
       - SMTP_HOST=mailhog
       - SMTP_PORT=1025
     depends_on:
-      - redis
-      - mailhog
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mailhog:
+        condition: service_started
+
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
+
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
       - "1025:1025" # SMTP
       - "8025:8025" # Web UI
-# Pruned legacy compose block; consolidated to api/worker/redis/mailhog above.
+
+volumes:
+  postgres_data:
