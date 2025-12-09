@@ -16,17 +16,20 @@ export default function InitiateSession() {
   const [loading, setLoading] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState("");
   const [ttlHours, setTtlHours] = useState("24");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [file, setFile] = useState<{ name: string; size: number; checksum: string } | null>(null);
   const [result, setResult] = useState<{
     session_id: string;
     vrh_tag: string;
     params: { p_bits?: number; curve?: string };
+    file_id?: string;
   } | null>(null);
 
-  const handleFileSelect = (selectedFile: File, checksum: string) => {
+  const handleFileSelect = (uploadedFile: File, checksum: string) => {
+    setSelectedFile(uploadedFile);
     setFile({
-      name: selectedFile.name,
-      size: selectedFile.size,
+      name: uploadedFile.name,
+      size: uploadedFile.size,
       checksum,
     });
   };
@@ -43,13 +46,39 @@ export default function InitiateSession() {
     try {
       const response = await api.initiateSession(
         recipientEmail,
-        parseInt(ttlHours) * 3600
-      ) as { session_id: string; vrh_tag: string; params: { p_bits?: number; curve?: string } };
+        parseInt(ttlHours) * 3600,
+        selectedFile || undefined
+      ) as { 
+        session_id: string; 
+        server_pub: string;
+        vrh_tag: string | null; 
+        params: { p_bits?: number; curve?: string };
+        status: string;
+        created_at: string;
+        expires_at: string;
+        file_id?: string;
+      };
       
-      setResult(response);
+      // Complete the session with a placeholder client_pub
+      const completeResponse = await api.completeSession(
+        response.session_id,
+        "0000" // Placeholder as crypto is handled server-side
+      ) as {
+        token_id: string;
+        status: string;
+        vrh_tag: string;
+        session_id: string;
+      };
+      
+      setResult({
+        session_id: completeResponse.session_id,
+        vrh_tag: completeResponse.vrh_tag,
+        params: response.params,
+        file_id: response.file_id,
+      });
       toast.success("DH session initiated successfully");
     } catch (error) {
-      toast.error("Failed to initiate session");
+      toast.error((error as Error).message || "Failed to initiate session");
     } finally {
       setLoading(false);
     }

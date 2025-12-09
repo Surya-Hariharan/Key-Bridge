@@ -377,3 +377,89 @@ def sha256_hash(data: bytes) -> str:
         Hex-encoded hash
     """
     return hashlib.sha256(data).hexdigest()
+
+
+def recombine_key_parts(s_a: bytes, s_b: bytes) -> bytes:
+    """
+    Recombine S_A and S_B into K_full.
+    
+    Reverses split_key_full operation: K_full = S_A || S_B
+    
+    Args:
+        s_a: First part (16 bytes)
+        s_b: Second part (16 bytes)
+    
+    Returns:
+        k_full: Recombined key (32 bytes)
+    
+    Security: Constant-time operation for key material handling.
+    """
+    if len(s_a) != 16 or len(s_b) != 16:
+        raise ValueError("S_A and S_B must each be 16 bytes")
+    
+    return s_a + s_b
+
+
+def verify_token_jws(token_blob: str, public_key_pem: str) -> dict:
+    """
+    Verify JWS token and extract payload.
+    
+    Args:
+        token_blob: JWS compact serialization string
+        public_key_pem: ES256 public key in PEM format
+    
+    Returns:
+        Decoded payload as dict
+    
+    Raises:
+        ValueError: If verification fails or token is malformed
+    
+    Security: Validates ES256 signature using ECDSA P-256.
+    """
+    try:
+        # Verify and decode
+        payload_str = jws.verify(token_blob, public_key_pem, algorithms=[ALGORITHMS.ES256])
+        
+        # Parse JSON payload
+        import json
+        payload = json.loads(payload_str)
+        
+        return payload
+    
+    except JWSError as e:
+        raise ValueError(f"JWS verification failed: {str(e)}")
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Invalid payload JSON: {str(e)}")
+
+
+def decrypt_envelope(ciphertext_hex: str, nonce: str, envelope_key_hex: str) -> bytes:
+    """
+    Decrypt envelope-encrypted data.
+    
+    Reverses encrypt_envelope operation using stored envelope key.
+    
+    Args:
+        ciphertext_hex: Hex-encoded ciphertext
+        nonce: Hex-encoded nonce
+        envelope_key_hex: Hex-encoded AES-256-GCM key
+    
+    Returns:
+        Decrypted plaintext bytes
+    
+    Raises:
+        ValueError: If decryption fails (authentication failure)
+    
+    Security: AES-256-GCM with authentication.
+    """
+    try:
+        envelope_key = bytes.fromhex(envelope_key_hex)
+        nonce_bytes = bytes.fromhex(nonce)
+        ciphertext = bytes.fromhex(ciphertext_hex)
+        
+        aesgcm = AESGCM(envelope_key)
+        plaintext = aesgcm.decrypt(nonce_bytes, ciphertext, associated_data=None)
+        
+        return plaintext
+    
+    except Exception as e:
+        raise ValueError(f"Envelope decryption failed: {str(e)}")

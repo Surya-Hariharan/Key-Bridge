@@ -15,18 +15,24 @@ export default function OobVerify() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
-  const [tokenBlob, setTokenBlob] = useState(searchParams.get("token") || "");
-  const [recipientEmail, setRecipientEmail] = useState("");
+  const [linkCode, setLinkCode] = useState(searchParams.get("code") || "");
+  const [downloading, setDownloading] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [result, setResult] = useState<{
-    reconstruction_token: string;
-    expires_in: number;
-    signature_kid: string;
-    signature_algo: string;
-    token_id: string;
-    issued_at: string;
-    expiry_at: string;
+    valid: boolean;
+    reconstruction_token?: string;
+    session_id?: string;
+    file_id?: string;
+    expiry_at?: string;
+    reason?: string;
   } | null>(null);
+
+  // Auto-verify if code is in URL
+  useEffect(() => {
+    if (linkCode && !result) {
+      handleVerify();
+    }
+  }, []);
 
   // Countdown timer
   useEffect(() => {
@@ -46,45 +52,80 @@ export default function OobVerify() {
     return () => clearInterval(timer);
   }, [countdown]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!tokenBlob || !recipientEmail) {
-      toast.error("Please fill in all fields");
+  const handleVerify = async () => {
+    if (!linkCode) {
+      toast.error("Please enter a verification code");
       return;
     }
 
     setLoading(true);
     try {
-      const response = await api.verifyToken(tokenBlob, recipientEmail) as {
-        reconstruction_token: string;
-        expires_in: number;
+      const response = await api.verifyOobToken(linkCode) as {
+        valid: boolean;
+        reconstruction_token?: string;
+        session_id?: string;
+        file_id?: string;
+        expiry_at?: string;
+        reason?: string;
       };
       
-      // Mock additional signature data
-      setResult({
-        ...response,
-        signature_kid: "key-001",
-        signature_algo: "ES256",
-        token_id: tokenBlob.slice(0, 16),
-        issued_at: new Date(Date.now() - 300000).toISOString(),
-        expiry_at: new Date(Date.now() + 3600000).toISOString(),
-      });
-      setCountdown(response.expires_in);
-      toast.success("Token verified successfully");
+      setResult(response);
+      
+      if (response.valid && response.expiry_at) {
+        const expiryTime = new Date(response.expiry_at).getTime();
+        const now = Date.now();
+        const secondsLeft = Math.floor((expiryTime - now) / 1000);
+        setCountdown(Math.max(0, secondsLeft));
+        toast.success("Token verified successfully");
+      } else if (!response.valid) {
+        toast.error(response.reason || "Token verification failed");
+      }
     } catch (error) {
-      toast.error("Token verification failed");
+      toast.error((error as Error).message || "Token verification failed");
+      setResult({
+        valid: false,
+        reason: (error as Error).message || "Verification failed",
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  const handlePerformDecrypt = async () => {
-    if (!result) return;
-    
-    // Navigate to download page or trigger decrypt
-    toast.success("Initiating file reconstruction...");
-    navigate("/files");
+  const handleDownload = async () => {
+    if (!result?.reconstruction_token) return;
+
+    setDownloading(true);
+    try {
+      const { blob, filename } = await api.reconstructFile(result.reconstruction_token);
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+      toast.success(`File downloaded: ${filename}`);
+      
+      // Mark as used
+      setResult({
+        ...result,
+        valid: false,
+        reason: "Token used - download complete",
+      });
+    } catch (error) {
+      toast.error((error as Error).message || "Download failed");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await handleVerify();
   };
 
   const formatCountdown = (seconds: number) => {
@@ -119,32 +160,17 @@ export default function OobVerify() {
             >
               <div className="glass rounded-xl p-6 space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="token">Verification Token</Label>
+                  <Label htmlFor="linkCode">Verification Code</Label>
                   <Input
-                    id="token"
-                    placeholder="Paste the token from your email"
-                    value={tokenBlob}
-                    onChange={(e) => setTokenBlob(e.target.value)}
+                    id="linkCode"
+                    placeholder="Paste the code from your email"
+                    value={linkCode}
+                    onChange={(e) => setLinkCode(e.target.value)}
                     className="font-mono"
                     required
                   />
                   <p className="text-xs text-muted-foreground">
-                    Check your email for the verification token or follow the link
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="email">Your Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="recipient@example.com"
-                    value={recipientEmail}
-                    onChange={(e) => setRecipientEmail(e.target.value)}
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    This must match the recipient email from the session
+                    Check your email for the verification code or follow the link
                   </p>
                 </div>
               </div>
@@ -192,58 +218,53 @@ export default function OobVerify() {
                       <CheckCircle className="h-6 w-6 text-green-500" />
                     </div>
                     <div>
-                      <h2 className="font-semibold text-lg">Token Verified</h2>
+                      <h2 className="font-semibold text-lg">Verification Successful</h2>
                       <p className="text-sm text-muted-foreground">
-                        Ready for key reconstruction
+                        Ready to download your file
                       </p>
                     </div>
                   </div>
-                  
-                  {countdown !== null && (
-                    <div className={cn(
-                      "flex items-center gap-2 px-4 py-2 rounded-lg",
-                      countdown > 30 
-                        ? "bg-primary/10 text-primary" 
-                        : countdown > 10 
-                          ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400"
-                          : "bg-destructive/10 text-destructive animate-pulse"
-                    )}>
-                      <Clock className="h-4 w-4" />
-                      <span className="font-mono font-semibold">
-                        {formatCountdown(countdown)}
-                      </span>
+                </div>
+
+                <div className="space-y-3 text-sm">
+                  {result.session_id && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Session ID:</span>
+                      <span className="font-mono">{result.session_id}</span>
+                    </div>
+                  )}
+                  {result.file_id && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">File ID:</span>
+                      <span className="font-mono">{result.file_id}</span>
+                    </div>
+                  )}
+                  {result.expiry_at && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Expires At:</span>
+                      <span className="font-mono">{new Date(result.expiry_at).toLocaleString()}</span>
                     </div>
                   )}
                 </div>
-
-                {countdown !== null && countdown <= 10 && (
-                  <div className="flex items-center gap-2 p-3 bg-destructive/10 rounded-lg mb-4">
-                    <AlertCircle className="h-4 w-4 text-destructive" />
-                    <span className="text-sm text-destructive">
-                      Time running out! Complete reconstruction now.
-                    </span>
-                  </div>
-                )}
               </div>
-
-              <SignatureViewer
-                data={{
-                  token_id: result.token_id,
-                  signature_kid: result.signature_kid,
-                  signature_algo: result.signature_algo,
-                  issued_at: result.issued_at,
-                  expiry_at: result.expiry_at,
-                }}
-              />
 
               <Button
                 size="lg"
                 className="w-full"
-                onClick={handlePerformDecrypt}
-                disabled={countdown === null}
+                onClick={handleDownload}
+                disabled={downloading || !result.reconstruction_token}
               >
-                <Download className="h-4 w-4 mr-2" />
-                Perform Reconstruction
+                {downloading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Downloading File...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 mr-2" />
+                    Download File
+                  </>
+                )}
               </Button>
             </motion.div>
           )}
