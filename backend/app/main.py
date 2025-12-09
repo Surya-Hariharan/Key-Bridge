@@ -1,13 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config.settings import settings
-from .routes import dh_routes, oob_routes, auth_routes
+from .routes import auth_routes, session_routes
 from .dependencies.database import init_db
 
 app = FastAPI(
-    title="KeyBridge - Enhanced DH OOB Key Delivery API",
-    description="Production-grade Diffie-Hellman key exchange with automated signed out-of-band key delivery",
-    version="1.0.0"
+    title="KeyBridge - Secure File Exchange API",
+    description="Production-grade secure file exchange with Diffie-Hellman key exchange and AES-GCM encryption",
+    version="2.0.0"
 )
 
 # CORS middleware
@@ -20,9 +20,8 @@ app.add_middleware(
 )
 
 # Mount routers
-app.include_router(dh_routes.router, prefix="/api/v1/dh", tags=["DH Exchange"])
-app.include_router(oob_routes.router, prefix="/api/v1/oob", tags=["OOB Tokens"])
 app.include_router(auth_routes.router, prefix="/api/v1/auth", tags=["Authentication"])
+app.include_router(session_routes.router, prefix="/api/v1/sessions", tags=["Sessions"])
 
 
 @app.on_event("startup")
@@ -43,7 +42,8 @@ async def root():
     return {
         "status": "online",
         "service": "KeyBridge API",
-        "version": "1.0.0"
+        "version": "2.0.0",
+        "features": ["user-auth", "dh-key-exchange", "aes-gcm-encryption", "secure-file-transfer"]
     }
 
 

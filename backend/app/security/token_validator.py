@@ -1,8 +1,63 @@
 from datetime import datetime, timezone, timedelta
-from typing import Tuple, Dict, Any
-from jose import jws
+from typing import Tuple, Dict, Any, Optional
+from jose import jws, JWTError
 from pathlib import Path
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy.orm import Session
 import json
+import uuid
+
+from ..services.token_service import decode_access_token
+from ..dependencies.database import get_db
+from ..storage.models import User
+
+security = HTTPBearer()
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+) -> User:
+    """
+    Validate JWT token and return current user
+    
+    Args:
+        credentials: Bearer token from Authorization header
+        db: Database session
+        
+    Returns:
+        User object if token is valid
+        
+    Raises:
+        HTTPException: If token is invalid or user not found
+    """
+    try:
+        token = credentials.credentials
+        payload = decode_access_token(token)
+        user_id = payload.get("sub")
+        
+        if user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid authentication credentials"
+            )
+        
+        # Get user from database
+        user = db.query(User).filter(User.id == uuid.UUID(user_id)).first()
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found"
+            )
+        
+        return user
+        
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials"
+        )
 
 
 class TokenValidator:
