@@ -1,24 +1,31 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
+
 class DHInitRequest(BaseModel):
-    p: str
-    g: str
-    A_pub: str
-    session_id: Optional[str] = None
-    expiry_ts: Optional[int] = None
+    # Note: File is handled as multipart/form-data, not in JSON body
+    recipient_email: str = Field(..., description="Recipient's email address")
+    expiry_seconds: Optional[int] = Field(3600, description="Session expiry in seconds (default 1 hour)")
+
 
 class DHInitResponse(BaseModel):
     session_id: str
-    B_pub: str
-    vrh_tag: str
-    expiry_ts: int
+    server_pub: str  # A_pub (initiator's ephemeral public key)
+    params: dict  # {p_bits: int, curve: str}
+    vrh_tag: Optional[str] = None
+    status: str
+    created_at: str
+    expires_at: str
+    file_id: Optional[str] = None
+
 
 class DHCompleteRequest(BaseModel):
     session_id: str
-    client_pub: str
+    client_pub: str  # B_pub (responder's public key)
+
 
 class DHCompleteResponse(BaseModel):
-    session_id: str
+    token_id: str
+    status: str
     vrh_tag: str
-    expiry_ts: int
+    session_id: str

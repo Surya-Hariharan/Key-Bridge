@@ -1,39 +1,80 @@
-# Secrets
-.env
-.env
-.env.
+# ============================================
+# KeyBridge .gitignore
+# ============================================
 
-# Python artifacts
+# === Secrets & Environment ===
+.env
+.env.*
+config/dev.env
+config/prod.env
+secrets/
+*.pem
+*.key
+*.crt
+
+# === Python ===
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
+*.so
+*.egg
 *.egg-info/
 dist/
 build/
+.pytest_cache/
+.coverage
+htmlcov/
+*.cover
+
+# === Virtual Environments ===
 venv/
 .venv/
 ENV/
+env/
 
-# Jupyter
+# === Jupyter Notebooks ===
 .ipynb_checkpoints/
+*.ipynb_checkpoints
 
-# Logs
+# === Logs ===
 logs/
 *.log
 
-# Docker runtime data
+# === Database ===
+*.db
+*.sqlite
+*.sqlite3
+local.db
+
+# === Docker ===
 docker-data/
 *.pid
 
-# Editor settings
+# === IDEs & Editors ===
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+.DS_Store
 
-# Data buckets
+# === Data & Storage ===
+data/encrypted_messages/*
+!data/encrypted_messages/.gitkeep
 data/raw/
 data/processed/
+data/samples/*
+!data/samples/.gitkeep
 
-# Optional secrets and certs folders
-secrets/
-ops/nginx/certs/
+# === Frontend ===
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.env.local
+
+# === Temporary Files ===
+*.tmp
+*.temp
+tmp/
+temp/
