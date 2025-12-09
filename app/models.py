@@ -45,6 +45,21 @@ class ShareStatus(PyEnum):
     FAILED = "failed"
 
 
+class AgentActionType(PyEnum):
+    """Agent action type enumeration"""
+    SUSPEND_SESSION = "suspend_session"
+    REKEY_SESSION = "rekey_session" 
+    NOTIFY_OWNER = "notify_owner"
+    BLOCK_ACCESS = "block_access"
+
+
+class ActionStatus(PyEnum):
+    """Action status enumeration"""
+    PENDING = "pending"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
 class User(Base):
     """User model with authentication and profile data"""
     __tablename__ = "users"
@@ -137,7 +152,7 @@ class KeyShare(Base):
     )
     
     # Delivery metadata (retry count, error messages, etc.)
-    metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    delivery_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
     
     # Relationships
     session: Mapped[Session] = relationship("Session", back_populates="key_shares")
@@ -173,7 +188,7 @@ class AuditLog(Base):
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True
     )
     event_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
-    metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    event_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
     ip_address: Mapped[Optional[str]] = mapped_column(String(45), nullable=True)
     user_agent: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

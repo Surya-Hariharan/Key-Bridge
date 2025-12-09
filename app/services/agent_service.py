@@ -1,122 +1,226 @@
 """
-AI Agent service for automated risk assessment and security actions
+AI Agent service for automated risk assessment and security actions using Groq
 """
 
 import json
-import pickle
-import numpy as np
+import asyncio
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Any, Optional, Tuple
 from uuid import UUID, uuid4
-from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, or_
-from sklearn.ensemble import IsolationForest
-from sklearn.preprocessing import StandardScaler
-import joblib
 import structlog
+import httpx
+from groq import Groq
 
 from ..models import (
     Session, User, AgentAction, AuditLog, KeyShare, 
     SessionStatus, AgentActionType, ActionStatus
 )
 from ..services.email_service import EmailService
+from ..config import settings
 
 logger = structlog.get_logger(__name__)
 
 
 class AgentService:
     """
-    AI-powered agent for monitoring and autonomous security actions.
+    AI-powered agent for monitoring and autonomous security actions using Groq.
     """
     
     def __init__(self, db: AsyncSession):
         self.db = db
         self.email_service = EmailService()
-        self.model_path = Path("data/models")
-        self.model_path.mkdir(parents=True, exist_ok=True)
-        self.anomaly_model = None
-        self.scaler = None
-        self._load_or_create_model()
-    
-    def _load_or_create_model(self):
-        """Load existing model or create new one."""
         
-        model_file = self.model_path / "anomaly_model.joblib"
-        scaler_file = self.model_path / "scaler.joblib"
+        # Initialize Groq client
+        if settings.groq_api_key:
+            self.groq_client = Groq(api_key=settings.groq_api_key)
+        else:
+            self.groq_client = None
+            logger.warning("Groq API key not configured - AI features disabled")
+        
+        self.model = settings.groq_model
+        self.timeout = settings.ai_timeout_seconds
+        self.max_retries = settings.ai_max_retries
+    
+    async def assess_risk(self, session_id: UUID) -> Dict[str, Any]:
+        """
+        Assess risk for a session using Groq AI.
+        
+        Args:
+            session_id: Session to assess
+            
+        Returns:
+            Dict containing risk assessment results
+        """
         
         try:
-            if model_file.exists() and scaler_file.exists():
-                self.anomaly_model = joblib.load(model_file)
-                self.scaler = joblib.load(scaler_file)
-                logger.info("Loaded existing anomaly detection model")
-            else:
-                self._create_initial_model()
-                logger.info("Created new anomaly detection model")
+            # Extract features
+            features = await self.extract_features(session_id)
+            
+            if not features:
+                return {
+                    "risk_score": 0.5,
+                    "risk_level": "medium",
+                    "anomaly_detected": False,
+                    "confidence": 0.0,
+                    "features": {},
+                    "recommendations": ["Unable to extract features for analysis"],
+                    "ai_analysis": "Feature extraction failed"
+                }
+            
+            # Get AI analysis from Groq
+            ai_analysis = await self._get_groq_analysis(features)
+            
+            # Parse AI response
+            risk_assessment = self._parse_ai_response(ai_analysis)
+            
+            # Combine with feature data
+            assessment = {
+                "features": features,
+                "ai_analysis": ai_analysis,
+                **risk_assessment
+            }
+            
+            logger.info("Risk assessment completed", 
+                       session_id=str(session_id),
+                       risk_level=assessment.get("risk_level"),
+                       risk_score=assessment.get("risk_score"),
+                       ai_provider="groq")
+            
+            return assessment
+            
         except Exception as e:
-            logger.warning("Failed to load model, creating new one", error=str(e))
-            self._create_initial_model()
+            logger.error("Failed to assess risk", 
+                        session_id=str(session_id), 
+                        error=str(e))
+            return {
+                "risk_score": 0.5,
+                "risk_level": "medium",
+                "anomaly_detected": False,
+                "confidence": 0.0,
+                "features": features if 'features' in locals() else {},
+                "recommendations": ["Risk assessment failed - manual review recommended"],
+                "ai_analysis": f"Error: {str(e)}"
+            }
     
-    def _create_initial_model(self):
-        """Create initial anomaly detection model."""
+    async def _get_groq_analysis(self, features: Dict[str, float]) -> str:
+        """Get risk analysis from Groq AI."""
         
-        # Create simple Isolation Forest model
-        self.anomaly_model = IsolationForest(
-            contamination=0.1,  # 10% expected anomalies
-            random_state=42,
-            n_estimators=100
-        )
+        if not self.groq_client:
+            return "AI analysis unavailable - Groq not configured"
         
-        # Create scaler
-        self.scaler = StandardScaler()
-        
-        # Train on synthetic baseline data
-        baseline_data = self._generate_baseline_features()
-        scaled_data = self.scaler.fit_transform(baseline_data)
-        self.anomaly_model.fit(scaled_data)
-        
-        # Save model
-        self._save_model()
-    
-    def _generate_baseline_features(self) -> np.ndarray:
-        """Generate baseline feature data for initial model training."""
-        
-        # Generate synthetic "normal" behavior patterns
-        np.random.seed(42)
-        n_samples = 1000
-        
-        # Normal patterns:
-        # - Session duration: 5-60 minutes
-        # - Access attempts: 1-3 per session
-        # - Time between accesses: 0-30 minutes
-        # - Email domains: common domains
-        # - Geographic consistency: low variation
-        
-        features = []
-        for _ in range(n_samples):
-            features.append([
-                np.random.normal(25, 10),     # session_duration_minutes
-                np.random.poisson(1.5),       # access_attempts
-                np.random.exponential(10),    # time_between_accesses_minutes
-                np.random.choice([0, 1], p=[0.8, 0.2]),  # suspicious_email_domain
-                np.random.normal(0.1, 0.05),  # geographic_variance
-                np.random.choice([0, 1], p=[0.95, 0.05]),  # multiple_failed_attempts
-                np.random.normal(0.05, 0.02), # unusual_timing_score
-                np.random.choice([0, 1], p=[0.98, 0.02]),  # rapid_succession_flag
-            ])
-        
-        return np.array(features)
-    
-    def _save_model(self):
-        """Save trained model and scaler."""
+        # Prepare the prompt for Groq
+        prompt = self._build_analysis_prompt(features)
         
         try:
-            joblib.dump(self.anomaly_model, self.model_path / "anomaly_model.joblib")
-            joblib.dump(self.scaler, self.model_path / "scaler.joblib")
-            logger.info("Model saved successfully")
+            # Call Groq API with retry logic
+            for attempt in range(self.max_retries):
+                try:
+                    chat_completion = self.groq_client.chat.completions.create(
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": "You are a cybersecurity expert analyzing access patterns for anomalous behavior. Respond with a JSON object containing risk_score (0.0-1.0), risk_level (minimal/low/medium/high/critical), anomaly_detected (boolean), confidence (0.0-1.0), and recommendations (array of strings)."
+                            },
+                            {
+                                "role": "user", 
+                                "content": prompt
+                            }
+                        ],
+                        model=self.model,
+                        temperature=0.1,
+                        max_tokens=1000
+                    )
+                    
+                    return chat_completion.choices[0].message.content
+                    
+                except Exception as e:
+                    if attempt == self.max_retries - 1:
+                        raise
+                    await asyncio.sleep(2 ** attempt)  # Exponential backoff
+                    
         except Exception as e:
-            logger.error("Failed to save model", error=str(e))
+            logger.error("Groq API call failed", error=str(e))
+            return f"AI analysis failed: {str(e)}"
+    
+    def _build_analysis_prompt(self, features: Dict[str, float]) -> str:
+        """Build analysis prompt for Groq."""
+        
+        return f"""
+Analyze the following session access patterns for security anomalies:
+
+SESSION METRICS:
+- Session Duration: {features.get('session_duration_minutes', 0):.1f} minutes
+- Access Attempts: {features.get('access_attempts', 0)}
+- Time Between Accesses: {features.get('time_between_accesses_minutes', 0):.1f} minutes
+- Suspicious Email Domain: {'Yes' if features.get('suspicious_email_domain', 0) > 0 else 'No'}
+- Geographic Variance: {features.get('geographic_variance', 0):.2f}
+- Multiple Failed Attempts: {'Yes' if features.get('multiple_failed_attempts', 0) > 0 else 'No'}
+- Unusual Timing Score: {features.get('unusual_timing_score', 0):.2f}
+- Rapid Succession Flag: {'Yes' if features.get('rapid_succession_flag', 0) > 0 else 'No'}
+
+ASSESSMENT CRITERIA:
+- Normal session duration: 5-60 minutes
+- Typical access attempts: 1-3 per session
+- Suspicious patterns: Multiple failures, unusual timing, temporary email domains
+- High risk indicators: Rapid attempts, geographic inconsistency, excessive duration
+
+Provide your analysis as a JSON object with:
+- risk_score: Float between 0.0 (safe) and 1.0 (critical)
+- risk_level: One of "minimal", "low", "medium", "high", "critical"
+- anomaly_detected: Boolean indicating if anomalous behavior detected
+- confidence: Float between 0.0 and 1.0 indicating analysis confidence
+- recommendations: Array of specific security recommendations
+"""
+    
+    def _parse_ai_response(self, ai_response: str) -> Dict[str, Any]:
+        """Parse Groq AI response into structured format."""
+        
+        try:
+            # Try to extract JSON from response
+            if "{" in ai_response and "}" in ai_response:
+                start = ai_response.find("{")
+                end = ai_response.rfind("}") + 1
+                json_str = ai_response[start:end]
+                parsed = json.loads(json_str)
+                
+                # Validate required fields
+                risk_score = float(parsed.get("risk_score", 0.5))
+                risk_level = parsed.get("risk_level", "medium")
+                anomaly_detected = bool(parsed.get("anomaly_detected", False))
+                confidence = float(parsed.get("confidence", 0.5))
+                recommendations = parsed.get("recommendations", ["AI analysis completed"])
+                
+                # Ensure risk_score is in valid range
+                risk_score = max(0.0, min(1.0, risk_score))
+                confidence = max(0.0, min(1.0, confidence))
+                
+                # Validate risk_level
+                valid_levels = ["minimal", "low", "medium", "high", "critical"]
+                if risk_level not in valid_levels:
+                    risk_level = "medium"
+                
+                return {
+                    "risk_score": risk_score,
+                    "risk_level": risk_level,
+                    "anomaly_detected": anomaly_detected,
+                    "confidence": confidence,
+                    "recommendations": recommendations if isinstance(recommendations, list) else [str(recommendations)]
+                }
+                
+        except (json.JSONDecodeError, KeyError, ValueError, TypeError) as e:
+            logger.warning("Failed to parse AI response", error=str(e), response=ai_response[:200])
+        
+        # Fallback response if parsing fails
+        return {
+            "risk_score": 0.5,
+            "risk_level": "medium",
+            "anomaly_detected": False,
+            "confidence": 0.3,
+            "recommendations": ["AI response could not be parsed - manual review recommended"]
+        }
     
     async def extract_features(self, session_id: UUID) -> Dict[str, float]:
         """
@@ -168,7 +272,7 @@ class AgentService:
             if len(access_times) > 1:
                 time_diffs = [(access_times[i+1] - access_times[i]).total_seconds() / 60 
                              for i in range(len(access_times)-1)]
-                time_between_accesses = np.mean(time_diffs) if time_diffs else 0
+                time_between_accesses = sum(time_diffs) / len(time_diffs) if time_diffs else 0
             
             # Check email domain suspiciousness
             email_domain = session.recipient_email.split('@')[1].lower() if '@' in session.recipient_email else ""
@@ -213,10 +317,6 @@ class AgentService:
                 'rapid_succession_flag': rapid_succession_flag
             }
             
-            logger.info("Features extracted", 
-                       session_id=str(session_id), 
-                       features=features)
-            
             return features
             
         except Exception as e:
@@ -227,7 +327,7 @@ class AgentService:
     
     async def assess_risk(self, session_id: UUID) -> Dict[str, Any]:
         """
-        Assess risk for a session using ML model.
+        Assess risk for a session using Groq AI.
         
         Args:
             session_id: Session to assess
@@ -250,62 +350,50 @@ class AgentService:
                     "recommendations": ["Unable to extract features for analysis"]
                 }
             
-            # Prepare feature vector
-            feature_vector = np.array([[
-                features['session_duration_minutes'],
-                features['access_attempts'],
-                features['time_between_accesses_minutes'],
-                features['suspicious_email_domain'],
-                features['geographic_variance'],
-                features['multiple_failed_attempts'],
-                features['unusual_timing_score'],
-                features['rapid_succession_flag']
-            ]])
+            # Prepare AI prompt
+            ai_prompt = self._build_risk_assessment_prompt(features)
             
-            # Scale features
-            scaled_features = self.scaler.transform(feature_vector)
+            # Call Groq API for risk assessment
+            try:
+                response = await asyncio.wait_for(
+                    asyncio.create_task(self._call_groq_api(ai_prompt)),
+                    timeout=self.ai_timeout
+                )
+                
+                # Parse AI response
+                ai_assessment = self._parse_ai_response(response)
+                
+            except asyncio.TimeoutError:
+                logger.warning("Groq API timeout", session_id=str(session_id))
+                ai_assessment = {
+                    "risk_score": 0.5,
+                    "risk_level": "medium", 
+                    "anomaly_detected": False,
+                    "confidence": 0.3,
+                    "recommendations": ["AI analysis timed out - manual review recommended"]
+                }
+            except Exception as e:
+                logger.error("Groq API error", session_id=str(session_id), error=str(e))
+                ai_assessment = {
+                    "risk_score": 0.5,
+                    "risk_level": "medium",
+                    "anomaly_detected": False,
+                    "confidence": 0.2,
+                    "recommendations": ["AI analysis failed - manual review recommended"]
+                }
             
-            # Predict anomaly
-            anomaly_score = self.anomaly_model.decision_function(scaled_features)[0]
-            is_anomaly = self.anomaly_model.predict(scaled_features)[0] == -1
-            
-            # Convert anomaly score to risk score (0-1)
-            # Isolation Forest returns negative values for anomalies
-            risk_score = max(0.0, min(1.0, 0.5 - (anomaly_score / 2)))
-            
-            # Determine risk level
-            if risk_score >= 0.8:
-                risk_level = "critical"
-            elif risk_score >= 0.6:
-                risk_level = "high"
-            elif risk_score >= 0.4:
-                risk_level = "medium"
-            elif risk_score >= 0.2:
-                risk_level = "low"
-            else:
-                risk_level = "minimal"
-            
-            # Generate recommendations
-            recommendations = self._generate_recommendations(features, risk_score)
-            
-            # Calculate confidence based on feature consistency
-            confidence = min(1.0, sum(v for v in features.values() if isinstance(v, (int, float))) / 10)
-            
+            # Combine with feature data
             assessment = {
-                "risk_score": risk_score,
-                "risk_level": risk_level,
-                "anomaly_detected": is_anomaly,
-                "confidence": confidence,
+                **ai_assessment,
                 "features": features,
-                "recommendations": recommendations,
-                "anomaly_score": anomaly_score
+                "session_id": str(session_id)
             }
             
             logger.info("Risk assessment completed", 
                        session_id=str(session_id),
-                       risk_level=risk_level,
-                       risk_score=risk_score,
-                       anomaly_detected=is_anomaly)
+                       risk_level=assessment['risk_level'],
+                       risk_score=assessment['risk_score'],
+                       anomaly_detected=assessment['anomaly_detected'])
             
             return assessment
             
@@ -322,45 +410,8 @@ class AgentService:
                 "recommendations": ["Risk assessment failed - manual review recommended"]
             }
     
-    def _generate_recommendations(self, features: Dict[str, float], risk_score: float) -> List[str]:
-        """Generate recommendations based on features and risk score."""
-        
-        recommendations = []
-        
-        if risk_score >= 0.8:
-            recommendations.append("CRITICAL: Suspend session immediately")
-            recommendations.append("Investigate all access attempts")
-            recommendations.append("Contact session owner for verification")
-        
-        if features.get('suspicious_email_domain', 0) > 0:
-            recommendations.append("Review recipient email domain for legitimacy")
-        
-        if features.get('multiple_failed_attempts', 0) > 0:
-            recommendations.append("Monitor for brute force attempts")
-            recommendations.append("Consider implementing rate limiting")
-        
-        if features.get('unusual_timing_score', 0) > 0.3:
-            recommendations.append("Verify access outside normal business hours")
-        
-        if features.get('rapid_succession_flag', 0) > 0:
-            recommendations.append("Review rapid consecutive access attempts")
-        
-        if features.get('access_attempts', 0) > 5:
-            recommendations.append("High number of access attempts - verify legitimacy")
-        
-        if features.get('session_duration_minutes', 0) > 120:
-            recommendations.append("Extended session duration - monitor activity")
-        
-        if risk_score >= 0.6:
-            recommendations.append("Enable enhanced monitoring")
-            recommendations.append("Require additional verification")
-        elif risk_score <= 0.2:
-            recommendations.append("Session appears normal - continue monitoring")
-        
-        if not recommendations:
-            recommendations.append("No specific recommendations - continue normal monitoring")
-        
-        return recommendations
+    # Groq AI now handles recommendation generation
+    # Old _generate_recommendations method removed
     
     async def trigger_action(self, 
                            session_id: UUID, 

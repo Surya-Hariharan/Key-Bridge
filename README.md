@@ -10,7 +10,7 @@ This project implements a novel approach to secure file sharing that combines:
 
 1. **Enhanced X25519 ECDH Key Exchange** - Modern elliptic curve cryptography for efficient key establishment
 2. **Split Key Delivery Protocol** - Human-friendly 16-character keys split into in-band and out-of-band halves
-3. **Agentic AI Security Monitoring** - Machine learning-based risk assessment with autonomous response capabilities
+3. **Agentic AI Security Monitoring** - Groq-powered LLM risk assessment with autonomous response capabilities
 4. **Production-Grade Architecture** - Full containerized deployment with comprehensive monitoring
 
 ## 🏗️ Architecture
@@ -22,7 +22,7 @@ This project implements a novel approach to secure file sharing that combines:
 - **Redis Cache** - Session storage and Celery broker
 - **Celery Workers** - Background task processing
 - **MailHog** - Email delivery testing (development)
-- **AI Agent Service** - ML-based security monitoring
+- **AI Agent Service** - Groq LLM-based security monitoring
 
 ### Security Features
 
@@ -31,7 +31,7 @@ This project implements a novel approach to secure file sharing that combines:
 - **HKDF Key Derivation** - HMAC-based key derivation function
 - **JWT Authentication** - Stateless token-based auth
 - **HMAC Verification** - Key half integrity verification
-- **Anomaly Detection** - Isolation Forest ML model for risk assessment
+- **Anomaly Detection** - Groq LLaMA 3 AI for intelligent risk assessment
 
 ## 🚀 Quick Start
 
@@ -60,6 +60,11 @@ DATABASE_URL=postgresql+asyncpg://user:password@db:5432/dhresearch
 # Security
 SECRET_KEY=your-256-bit-secret-key-here
 SERVER_MASTER_KEY=your-server-master-key-here
+
+# Groq AI Configuration
+GROQ_API_KEY=your-groq-api-key-here
+GROQ_MODEL=llama3-70b-8192
+AI_PROVIDER=groq
 
 # Email (MailHog for development)
 MAIL_HOST=mailhog
@@ -287,17 +292,17 @@ docker-compose exec worker celery -A app.tasks.celery_app inspect active
 ### Risk Assessment Features
 
 - **Behavioral Analysis**: Session duration, access patterns, timing
-- **Anomaly Detection**: Isolation Forest ML model with 90% accuracy
+- **AI-Powered Detection**: Groq LLaMA 3 language model for intelligent pattern recognition
 - **Threat Intelligence**: Email domain reputation, geographic analysis
 - **Automated Response**: Session suspension, rekeying, notifications
 
-### Model Training
+### AI Integration
 
-The AI agent uses an Isolation Forest model trained on:
-- Session duration patterns
-- Access attempt frequencies
-- Geographic variance indicators
-- Timing anomaly scores
+The AI agent uses Groq's LLaMA 3 70B model for:
+- Natural language risk analysis
+- Contextual threat assessment
+- Intelligent recommendation generation
+- Advanced pattern recognition
 - Email domain reputation data
 
 ### Autonomous Actions

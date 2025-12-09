@@ -40,11 +40,14 @@ class Settings(BaseSettings):
     server_master_key: str = Field(env="SERVER_MASTER_KEY")
     dh_prime_bits: int = Field(default=2048, env="DH_PRIME_BITS")
     
-    # Agent Configuration
-    agent_model_path: str = Field(default="./agent_models/risk_model.pkl", env="AGENT_MODEL_PATH")
-    agent_risk_threshold_suspend: float = Field(default=0.8, env="AGENT_RISK_THRESHOLD_SUSPEND")
-    agent_risk_threshold_rekey: float = Field(default=0.6, env="AGENT_RISK_THRESHOLD_REKEY")
-    agent_risk_threshold_notify: float = Field(default=0.4, env="AGENT_RISK_THRESHOLD_NOTIFY")
+    # AI/Agent Configuration (Groq)
+    groq_api_key: str = Field(env="GROQ_API_KEY")
+    groq_model: str = Field(default="llama3-70b-8192", env="GROQ_MODEL")
+    ai_provider: str = Field(default="groq", env="AI_PROVIDER")
+    ai_max_retries: int = Field(default=3, env="AI_MAX_RETRIES")
+    ai_timeout_seconds: int = Field(default=30, env="AI_TIMEOUT_SECONDS")
+    anomaly_threshold: float = Field(default=0.6, env="ANOMALY_THRESHOLD")
+    enable_agent_actions: bool = Field(default=True, env="ENABLE_AGENT_ACTIONS")
     
     # Celery Configuration
     celery_broker_url: str = Field(env="CELERY_BROKER_URL")
@@ -56,6 +59,7 @@ class Settings(BaseSettings):
     
     # Security Configuration
     bcrypt_rounds: int = Field(default=12, env="BCRYPT_ROUNDS")
+    cors_origins: list[str] = Field(default=["http://localhost:8080", "http://localhost:3000"], env="CORS_ORIGINS")
     
     # Logging Configuration
     log_level: str = Field(default="INFO", env="LOG_LEVEL")

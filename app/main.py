@@ -15,7 +15,7 @@ from uuid import UUID
 from typing import Optional, List, Dict, Any
 import structlog
 
-from .database import get_database_manager
+from .database import db_manager, init_database, close_database
 from .config import settings
 from .services.auth_service import AuthService
 from .services.session_service import SessionService
@@ -86,13 +86,13 @@ async def lifespan(app: FastAPI):
     logger.info("Starting DH Research Backend")
     
     # Initialize database
-    db_manager = get_database_manager()
-    await db_manager.initialize()
+    await init_database()
     
     yield
     
     # Shutdown
     logger.info("Shutting down DH Research Backend")
+    await close_database()
     await db_manager.close()
 
 
@@ -115,10 +115,11 @@ app.add_middleware(
 
 
 # Dependencies
+from .database import get_db as get_database_session
+
 async def get_db() -> AsyncSession:
     """Get database session."""
-    db_manager = get_database_manager()
-    async with db_manager.get_session() as session:
+    async for session in get_database_session():
         yield session
 
 
