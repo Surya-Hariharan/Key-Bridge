@@ -16,7 +16,7 @@ if db_url:
     config.set_main_option("sqlalchemy.url", db_url)
 
 # Import target metadata from the app models
-from backend.app.storage.models import Base  # type: ignore
+from app.models import Base  # type: ignore
 
 target_metadata = Base.metadata
 

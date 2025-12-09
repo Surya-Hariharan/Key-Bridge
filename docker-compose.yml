@@ -1,76 +1,105 @@
-version: "3.9"
+version: '3.8'
+
 services:
-  postgres:
+  db:
     image: postgres:15-alpine
+    restart: unless-stopped
     environment:
-      - POSTGRES_USER=keybridge_user
-      - POSTGRES_PASSWORD=keybridge_pass
-      - POSTGRES_DB=keybridge_db
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: dh_user
+      POSTGRES_PASSWORD: change_me
+      POSTGRES_DB: dh_db
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keybridge_user"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  api:
-    image: python:3.11-slim
-    working_dir: /app
-    volumes:
-      - ./backend:/app/backend
-      - ./backend/app:/app/backend/app
-      - ./data:/app/data
-    command: bash -lc "pip install -r backend/requirements.txt && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
     ports:
-      - "8000:8000"
-    environment:
-      - DB_URL=postgresql://keybridge_user:keybridge_pass@postgres:5432/keybridge_db
-      - REDIS_URL=redis://redis:6379/0
-      - SMTP_HOST=mailhog
-      - SMTP_PORT=1025
-      - JWT_SECRET=dev-secret-key-change-in-prod
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-      mailhog:
-        condition: service_started
-
-  worker:
-    image: python:3.11-slim
-    working_dir: /app
-    volumes:
-      - ./backend:/app/backend
-      - ./backend/app:/app/backend/app
-      - ./data:/app/data
-    command: bash -lc "pip install -r backend/requirements.txt && python backend/app/workers/email_worker.py"
-    environment:
-      - DB_URL=postgresql://keybridge_user:keybridge_pass@postgres:5432/keybridge_db
-      - REDIS_URL=redis://redis:6379/0
-      - SMTP_HOST=mailhog
-      - SMTP_PORT=1025
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-      mailhog:
-        condition: service_started
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dh_user -d dh_db"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     ports:
       - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://dh_user:change_me@db:5432/dh_db
+      - REDIS_URL=redis://redis:6379/0
+      - APP_ENV=development
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./agent_models:/app/agent_models
+      - ./logs:/app/logs
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://dh_user:change_me@db:5432/dh_db
+      - REDIS_URL=redis://redis:6379/0
+      - APP_ENV=development
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./agent_models:/app/agent_models
+      - ./logs:/app/logs
+
+  beat:
+    build: .
+    restart: unless-stopped
+    command: celery -A app.tasks.celery_app beat --loglevel=info
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://dh_user:change_me@db:5432/dh_db
+      - REDIS_URL=redis://redis:6379/0
+      - APP_ENV=development
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - ./data:/app/data
+      - ./agent_models:/app/agent_models
+      - ./logs:/app/logs
 
   mailhog:
-    image: mailhog/mailhog:v1.0.1
+    image: mailhog/mailhog:latest
+    restart: unless-stopped
     ports:
-      - "1025:1025" # SMTP
-      - "8025:8025" # Web UI
+      - "1025:1025"  # SMTP
+      - "8025:8025"  # Web UI
+    environment:
+      MH_STORAGE: memory
 
 volumes:
   postgres_data:
+  redis_data:
