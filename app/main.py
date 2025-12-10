@@ -1,5 +1,6 @@
 """
 FastAPI application main module
+Professional backend with Argon2id password hashing
 """
 
 from contextlib import asynccontextmanager
@@ -17,11 +18,18 @@ import structlog
 
 from .database import db_manager, init_database, close_database
 from .config import settings
-from .services.auth_service import AuthService
+from .services.auth_service import (
+    AuthService,
+    UserExistsError,
+    InvalidCredentialsError,
+    UserNotFoundError,
+    TokenError
+)
 from .services.session_service import SessionService
 from .services.agent_service import AgentService
-from .models import SessionStatus, AgentActionType
+from .models import SessionStatus, AgentActionType, User
 from .tasks.celery_app import celery_app
+from sqlalchemy import select
 
 logger = structlog.get_logger(__name__)
 
@@ -127,18 +135,42 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: AsyncSession = Depends(get_db)
 ):
-    """Get current authenticated user."""
-    auth_service = AuthService(db)
-    user = await auth_service.verify_token(credentials.credentials)
-    
-    if user is None:
+    """Get current authenticated user from JWT token."""
+    try:
+        auth_service = AuthService(db)
+        
+        # Verify token
+        payload = auth_service.verify_token(credentials.credentials, token_type="access")
+        user_id = UUID(payload["sub"])
+        
+        # Get user from database
+        result = await db.execute(
+            select(User).where(User.id == user_id)
+        )
+        user = result.scalar_one_or_none()
+        
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        return user
+        
+    except TokenError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
+            detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
-    return user
+    except Exception as e:
+        logger.error("Authentication failed", error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication failed",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 # Health check endpoint
@@ -153,47 +185,62 @@ async def health_check():
 
 
 # Authentication endpoints
-@app.post("/auth/register", response_model=Dict[str, Any])
+@app.post("/auth/register", status_code=status.HTTP_201_CREATED)
 async def register_user(
     user_data: UserRegister,
     db: AsyncSession = Depends(get_db)
-):
-    """Register a new user."""
+) -> Dict[str, Any]:
+    """
+    Register a new user with Argon2id password hashing.
+    Supports passwords of ANY length.
+    """
     try:
         auth_service = AuthService(db)
-        result = await auth_service.register_user(
+        user = await auth_service.register_user(
             email=user_data.email,
             password=user_data.password,
             first_name=user_data.first_name,
             last_name=user_data.last_name
         )
-        return result
+        
+        return {
+            "user_id": str(user.id),
+            "email": user.email,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "message": "Registration successful. Please check your email for verification code."
+        }
+        
+    except UserExistsError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Registration failed", error=str(e))
-        raise HTTPException(status_code=500, detail="Registration failed")
+        raise HTTPException(status_code=500, detail="Registration failed. Please try again later.")
 
 
-@app.post("/auth/verify-email", response_model=Dict[str, Any])
+@app.post("/auth/verify-email")
 async def verify_email(
     verification_data: EmailVerification,
     db: AsyncSession = Depends(get_db)
-):
-    """Verify user email with code."""
+) -> Dict[str, Any]:
+    """Verify user email with verification code."""
     try:
         auth_service = AuthService(db)
-        result = await auth_service.verify_email(
+        user = await auth_service.verify_email(
             email=verification_data.email,
             verification_code=verification_data.verification_code
         )
         
-        if not result.get("verified"):
-            raise HTTPException(status_code=400, detail=result.get("error", "Verification failed"))
+        return {
+            "message": "Email verified successfully",
+            "email": user.email,
+            "verified": True
+        }
         
-        return result
-    except HTTPException:
-        raise
+    except (InvalidCredentialsError, UserNotFoundError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Email verification failed", error=str(e))
         raise HTTPException(status_code=500, detail="Verification failed")
@@ -203,60 +250,77 @@ async def verify_email(
 async def login_user(
     login_data: UserLogin,
     db: AsyncSession = Depends(get_db)
-):
-    """Login user and return tokens."""
+) -> TokenResponse:
+    """
+    Authenticate user and return JWT tokens.
+    Supports passwords of ANY length with Argon2id.
+    """
     try:
         auth_service = AuthService(db)
-        result = await auth_service.login_user(
+        
+        # Authenticate user
+        user, needs_rehash = await auth_service.authenticate_user(
             email=login_data.email,
             password=login_data.password
         )
         
-        if not result:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Incorrect email or password"
-            )
+        # Generate tokens
+        access_token = auth_service.create_access_token(user)
+        refresh_token = auth_service.create_refresh_token(user)
+        
+        # Update last login
+        user.last_login_at = datetime.now(timezone.utc)
+        await db.commit()
+        
+        logger.info("User logged in successfully", user_id=str(user.id))
         
         return TokenResponse(
-            access_token=result["access_token"],
-            refresh_token=result["refresh_token"],
-            token_type=result["token_type"]
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_type="bearer"
         )
-    except HTTPException:
-        raise
+        
+    except InvalidCredentialsError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"}
+        )
     except Exception as e:
         logger.error("Login failed", error=str(e))
         raise HTTPException(status_code=500, detail="Login failed")
 
 
-@app.post("/auth/refresh", response_model=TokenResponse)
+@app.post("/auth/refresh", response_model=Dict[str, str])
 async def refresh_token(
     refresh_data: Dict[str, str],
     db: AsyncSession = Depends(get_db)
-):
-    """Refresh access token."""
+) -> Dict[str, str]:
+    """Generate new access token from refresh token."""
     try:
         auth_service = AuthService(db)
-        result = await auth_service.refresh_access_token(refresh_data.get("refresh_token"))
+        new_access_token = await auth_service.refresh_access_token(
+            refresh_data.get("refresh_token")
+        )
         
-        if not result:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid refresh token"
-            )
+        return {
+            "access_token": new_access_token,
+            "token_type": "bearer"
+        }
         
-        return TokenResponse(**result)
-    except HTTPException:
-        raise
+    except TokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token"
+        )
     except Exception as e:
         logger.error("Token refresh failed", error=str(e))
         raise HTTPException(status_code=500, detail="Token refresh failed")
 
 
 @app.get("/auth/me", response_model=UserResponse)
-async def get_current_user_info(current_user=Depends(get_current_user)):
-    """Get current user information."""
+async def get_current_user_info(current_user=Depends(get_current_user)) -> UserResponse:
+    """Get current authenticated user information."""
     return UserResponse(
         user_id=str(current_user.id),
         email=current_user.email,
@@ -271,25 +335,22 @@ async def change_password(
     password_data: PasswordChange,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
-):
-    """Change user password."""
+) -> Dict[str, str]:
+    """Change user password with current password verification."""
     try:
         auth_service = AuthService(db)
-        success = await auth_service.change_password(
+        await auth_service.change_password(
             user_id=current_user.id,
             current_password=password_data.current_password,
             new_password=password_data.new_password
         )
         
-        if not success:
-            raise HTTPException(
-                status_code=400,
-                detail="Failed to change password"
-            )
-        
         return {"message": "Password changed successfully"}
-    except HTTPException:
-        raise
+        
+    except InvalidCredentialsError:
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error("Password change failed", error=str(e))
         raise HTTPException(status_code=500, detail="Password change failed")
