@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(env="JWT_SECRET")
     jwt_algorithm: str = Field(default="HS256", env="JWT_ALGO")
     access_token_expire_minutes: int = Field(default=60, env="ACCESS_TOKEN_EXPIRE_MINUTES")
+    access_token_expire_hours: int = Field(default=1, env="ACCESS_TOKEN_EXPIRE_HOURS")
+    refresh_token_expire_days: int = Field(default=30, env="REFRESH_TOKEN_EXPIRE_DAYS")
     
     # Redis Configuration
     redis_url: str = Field(env="REDIS_URL")

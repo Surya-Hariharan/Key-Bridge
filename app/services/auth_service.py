@@ -31,7 +31,10 @@ class AuthService:
         self.email_service = EmailService()
     
     def _hash_password(self, password: str) -> str:
-        """Hash password using bcrypt."""
+        """Hash password using bcrypt. Truncate to 72 bytes due to bcrypt limitation."""
+        # bcrypt has a 72-byte limit, so truncate password if needed
+        if len(password) > 72:
+            password = password[:72]
         return self.pwd_context.hash(password)
     
     def _verify_password(self, plain_password: str, hashed_password: str) -> bool:
@@ -248,7 +251,7 @@ class AuthService:
             "type": "access"
         }
         
-        return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+        return jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     
     def create_refresh_token(self, user_id: UUID) -> str:
         """
@@ -269,7 +272,7 @@ class AuthService:
             "type": "refresh"
         }
         
-        return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
+        return jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     
     async def verify_token(self, token: str) -> Optional[User]:
         """
@@ -283,7 +286,7 @@ class AuthService:
         """
         
         try:
-            payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+            payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
             user_id = payload.get("sub")
             token_type = payload.get("type", "access")
             
@@ -324,7 +327,7 @@ class AuthService:
         """
         
         try:
-            payload = jwt.decode(refresh_token, settings.secret_key, algorithms=[settings.algorithm])
+            payload = jwt.decode(refresh_token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
             user_id = payload.get("sub")
             token_type = payload.get("type")
             
