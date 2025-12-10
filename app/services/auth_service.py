@@ -27,14 +27,11 @@ class AuthService:
     
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+        self.pwd_context = CryptContext(schemes=["bcrypt_sha256"], deprecated="auto")
         self.email_service = EmailService()
     
     def _hash_password(self, password: str) -> str:
-        """Hash password using bcrypt. Truncate to 72 bytes due to bcrypt limitation."""
-        # bcrypt has a 72-byte limit, so truncate password if needed
-        if len(password) > 72:
-            password = password[:72]
+        """Hash password using bcrypt_sha256 (supports passwords of any length)."""
         return self.pwd_context.hash(password)
     
     def _verify_password(self, plain_password: str, hashed_password: str) -> bool:

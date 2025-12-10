@@ -3,8 +3,8 @@ Password hashing and verification using bcrypt
 """
 from passlib.context import CryptContext
 
-# Configure bcrypt context
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Configure bcrypt_sha256 context (supports passwords of any length)
+pwd_context = CryptContext(schemes=["bcrypt_sha256"], deprecated="auto")
 
 
 def hash_password(password: str) -> str:
