@@ -832,10 +832,12 @@ def create_app():
     if RUNNING_AS_MODULE:
         from .services.file_encryption_service import FileEncryptionService
         from .services.oob_email_service import OOBEmailService
+        from .services.crypto_enforcement_service import CryptoEnforcementService
         from .utils.split_key import SplitKeyManager
     else:
         from app.services.file_encryption_service import FileEncryptionService
         from app.services.oob_email_service import OOBEmailService
+        from app.services.crypto_enforcement_service import CryptoEnforcementService
         from app.utils.split_key import SplitKeyManager
     from werkzeug.utils import secure_filename
     
