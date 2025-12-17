@@ -1,93 +1,185 @@
 """
-Database configuration and connection management
+PostgreSQL connection manager using psycopg2 connection pooling
+NO SQLAlchemy - raw SQL only
 """
 
 import os
-from typing import AsyncGenerator
+import structlog
+from contextlib import contextmanager
+from typing import Optional
+import psycopg2
+from psycopg2 import pool
+from psycopg2.extras import RealDictCursor
 
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.pool import NullPool
-
-from .config import settings
-from .models import Base
+logger = structlog.get_logger(__name__)
 
 
 class DatabaseManager:
-    """Manages database connections and sessions"""
+    """Manages PostgreSQL connections with connection pooling"""
     
     def __init__(self):
-        self.engine = None
-        self.async_session_factory = None
+        self.connection_pool: Optional[pool.SimpleConnectionPool] = None
+        self._initialized = False
         
-    def init_db(self):
-        """Initialize database engine and session factory"""
-        self.engine = create_async_engine(
-            settings.database_url,
-            echo=settings.app_env == "development",
-            poolclass=NullPool if settings.app_env == "test" else None,
-            pool_pre_ping=True,
-            pool_recycle=3600,
-        )
+    def init_pool(
+        self, 
+        database_url: str,
+        min_connections: int = 1,
+        max_connections: int = 10
+    ):
+        """
+        Initialize the connection pool.
         
-        self.async_session_factory = async_sessionmaker(
-            self.engine,
-            class_=AsyncSession,
-            expire_on_commit=False
-        )
+        Args:
+            database_url: PostgreSQL connection URL
+            min_connections: Minimum number of connections in pool
+            max_connections: Maximum number of connections in pool
+        """
+        if self._initialized:
+            logger.warning("Database pool already initialized")
+            return
+            
+        try:
+            # Parse database URL (format: postgresql://user:pass@host:port/dbname)
+            # psycopg2 expects this format
+            self.connection_pool = pool.SimpleConnectionPool(
+                min_connections,
+                max_connections,
+                database_url
+            )
+            
+            self._initialized = True
+            logger.info(
+                "Database connection pool initialized",
+                min_connections=min_connections,
+                max_connections=max_connections
+            )
+            
+            # Test connection
+            conn = self.get_connection()
+            if conn:
+                self.put_connection(conn)
+                logger.info("Database connectivity test successful")
+                
+        except Exception as e:
+            logger.error("Failed to initialize database pool", error=str(e))
+            raise
     
-    async def create_tables(self):
-        """Create all database tables"""
-        async with self.engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+    def get_connection(self):
+        """
+        Get a connection from the pool.
+        
+        Returns:
+            psycopg2 connection object
+        """
+        if not self._initialized or self.connection_pool is None:
+            raise RuntimeError("Database pool not initialized")
+            
+        try:
+            conn = self.connection_pool.getconn()
+            if conn:
+                logger.debug("Connection retrieved from pool")
+            return conn
+        except pool.PoolError as e:
+            logger.error("Failed to get connection from pool", error=str(e))
+            raise
     
-    async def drop_tables(self):
-        """Drop all database tables (for testing)"""
-        async with self.engine.begin() as conn:
-            await conn.run_sync(Base.metadata.drop_all)
+    def put_connection(self, conn):
+        """
+        Return a connection to the pool.
+        
+        Args:
+            conn: psycopg2 connection object to return
+        """
+        if not self._initialized or self.connection_pool is None:
+            logger.warning("Attempting to return connection to uninitialized pool")
+            return
+            
+        try:
+            self.connection_pool.putconn(conn)
+            logger.debug("Connection returned to pool")
+        except pool.PoolError as e:
+            logger.error("Failed to return connection to pool", error=str(e))
     
-    async def close(self):
-        """Close database connections"""
-        if self.engine:
-            await self.engine.dispose()
+    @contextmanager
+    def get_cursor(self, cursor_factory=RealDictCursor):
+        """
+        Context manager for database operations.
+        Automatically handles connection and cursor lifecycle.
+        
+        Args:
+            cursor_factory: Cursor factory (default: RealDictCursor for dict results)
+            
+        Yields:
+            Database cursor
+            
+        Example:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+                user = cursor.fetchone()
+        """
+        conn = None
+        cursor = None
+        
+        try:
+            conn = self.get_connection()
+            cursor = conn.cursor(cursor_factory=cursor_factory)
+            yield cursor
+            conn.commit()
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            logger.error("Database operation failed", error=str(e))
+            raise
+            
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                self.put_connection(conn)
+    
+    def close_pool(self):
+        """Close all connections in the pool."""
+        if self.connection_pool:
+            try:
+                self.connection_pool.closeall()
+                self._initialized = False
+                logger.info("Database connection pool closed")
+            except Exception as e:
+                logger.error("Error closing connection pool", error=str(e))
+    
+    def health_check(self) -> dict:
+        """
+        Test database connectivity and return status.
+        
+        Returns:
+            dict with status and optional error message
+        """
+        try:
+            with self.get_cursor() as cursor:
+                cursor.execute("SELECT 1 as health_check")
+                result = cursor.fetchone()
+                
+                if result and result.get('health_check') == 1:
+                    return {
+                        "status": "healthy",
+                        "database": "connected"
+                    }
+                else:
+                    return {
+                        "status": "unhealthy",
+                        "database": "unexpected_response"
+                    }
+                    
+        except Exception as e:
+            logger.error("Database health check failed", error=str(e))
+            return {
+                "status": "unhealthy",
+                "database": "connection_failed",
+                "error": str(e)
+            }
 
 
 # Global database manager instance
 db_manager = DatabaseManager()
-
-
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """
-    Dependency to get database session.
-    
-    Yields:
-        AsyncSession: Database session
-    """
-    if not db_manager.async_session_factory:
-        db_manager.init_db()
-    
-    async with db_manager.async_session_factory() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
-
-
-async def init_database():
-    """Initialize database on startup"""
-    db_manager.init_db()
-    
-    # Create tables if they don't exist
-    try:
-        await db_manager.create_tables()
-    except Exception as e:
-        print(f"Error creating tables: {e}")
-        raise
-
-
-async def close_database():
-    """Close database connections on shutdown"""
-    await db_manager.close()

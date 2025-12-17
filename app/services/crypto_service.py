@@ -16,7 +16,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.exceptions import InvalidSignature
 import structlog
 
-from ..config import settings
+try:
+    from ..config.settings import settings
+except ImportError:
+    from app.config.settings import settings
 
 logger = structlog.get_logger(__name__)
 
