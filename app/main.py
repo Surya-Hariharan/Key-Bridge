@@ -120,9 +120,171 @@ def create_app():
             "database": "PostgreSQL (psycopg2)"
         })
     
-    # TODO: Add authentication endpoints (register, login, etc.)
-    # TODO: Add session management endpoints
-    # TODO: Add agent/AI endpoints
+    # ============================================
+    # AUTHENTICATION ENDPOINTS
+    # ============================================
+    
+    from .services.auth_service import AuthService
+    from .utils.decorators import require_auth, admin_only
+    
+    @app.route('/auth/register', methods=['POST'])
+    def register():
+        """Register a new user."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            email = data.get('email')
+            password = data.get('password')
+            
+            if not email or not password:
+                return jsonify({'error': 'Email and password are required'}), 400
+            
+            # Register user (default role: NORMAL_USER)
+            user = AuthService.register_user(email, password)
+            
+            return jsonify({
+                'message': 'User registered successfully',
+                'user': user
+            }), 201
+            
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        except Exception as e:
+            logger.error("Registration endpoint error", error=str(e))
+            return jsonify({'error': 'Registration failed'}), 500
+    
+    @app.route('/auth/login', methods=['POST'])
+    def login():
+        """Login and receive access/refresh tokens."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            email = data.get('email')
+            password = data.get('password')
+            
+            if not email or not password:
+                return jsonify({'error': 'Email and password are required'}), 400
+            
+            # Login user
+            result = AuthService.login_user(email, password)
+            
+            return jsonify(result), 200
+            
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 401
+        except Exception as e:
+            logger.error("Login endpoint error", error=str(e))
+            return jsonify({'error': 'Login failed'}), 500
+    
+    @app.route('/auth/refresh', methods=['POST'])
+    def refresh():
+        """Refresh access token using refresh token."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            refresh_token = data.get('refresh_token')
+            
+            if not refresh_token:
+                return jsonify({'error': 'Refresh token is required'}), 400
+            
+            # Refresh access token
+            result = AuthService.refresh_access_token(refresh_token)
+            
+            return jsonify(result), 200
+            
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 401
+        except Exception as e:
+            logger.error("Token refresh endpoint error", error=str(e))
+            return jsonify({'error': 'Token refresh failed'}), 500
+    
+    @app.route('/auth/me', methods=['GET'])
+    @require_auth
+    def get_current_user():
+        """Get current authenticated user information."""
+        return jsonify({
+            'user': g.current_user
+        }), 200
+    
+    @app.route('/auth/change-password', methods=['POST'])
+    @require_auth
+    def change_password():
+        """Change user password."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            current_password = data.get('current_password')
+            new_password = data.get('new_password')
+            
+            if not current_password or not new_password:
+                return jsonify({
+                    'error': 'Current password and new password are required'
+                }), 400
+            
+            # Change password
+            AuthService.change_password(g.user_id, current_password, new_password)
+            
+            return jsonify({
+                'message': 'Password changed successfully',
+                'note': 'All refresh tokens have been revoked. Please login again.'
+            }), 200
+            
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        except Exception as e:
+            logger.error("Change password endpoint error", error=str(e))
+            return jsonify({'error': 'Password change failed'}), 500
+    
+    # ============================================
+    # ADMIN ENDPOINTS (Example)
+    # ============================================
+    
+    @app.route('/admin/users', methods=['GET'])
+    @require_auth
+    @admin_only
+    def list_users():
+        """Admin-only: List all users."""
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, email, role, is_active, created_at, last_login_at
+                    FROM users
+                    ORDER BY created_at DESC
+                    """
+                )
+                users = cursor.fetchall()
+                
+                return jsonify({
+                    'users': [
+                        {
+                            'user_id': user['id'],
+                            'email': user['email'],
+                            'role': user['role'],
+                            'is_active': user['is_active'],
+                            'created_at': user['created_at'].isoformat() if user['created_at'] else None,
+                            'last_login_at': user['last_login_at'].isoformat() if user['last_login_at'] else None
+                        }
+                        for user in users
+                    ],
+                    'total': len(users)
+                }), 200
+                
+        except Exception as e:
+            logger.error("List users endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to list users'}), 500
     
     logger.info("Flask application initialized successfully")
     return app
