@@ -6,6 +6,7 @@ Orchestrates DH key agreement, symmetric key derivation, and VRH validation
 import sys
 import os
 import uuid
+import json
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, Tuple
 import structlog
@@ -112,7 +113,7 @@ class CryptoEnforcementService:
                         session_id, hash_value, rounds, input_metadata, created_at
                     ) VALUES (%s, %s, %s, %s, %s)
                     """,
-                    (session_id, vrh_hash, rounds, input_metadata, datetime.now(timezone.utc))
+                    (session_id, vrh_hash, rounds, json.dumps(input_metadata), datetime.now(timezone.utc))
                 )
             
             logger.info("Created initial VRH record", session_id=session_id, rounds=rounds)
@@ -230,7 +231,7 @@ class CryptoEnforcementService:
                         validated_at = %s
                     WHERE session_id = %s
                     """,
-                    (vrh_hash, rounds, input_metadata, datetime.now(timezone.utc), session_id)
+                    (vrh_hash, rounds, json.dumps(input_metadata), datetime.now(timezone.utc), session_id)
                 )
             
             logger.info("Updated VRH with complete key exchange", session_id=session_id, rounds=rounds)

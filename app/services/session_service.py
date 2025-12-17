@@ -5,6 +5,7 @@ Integrated with cryptographic enforcement
 """
 
 import uuid
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 import structlog
@@ -68,12 +69,12 @@ class SessionService:
                 logger.warning("Cannot create session with self", sender_id=sender_id)
                 return None
             
-            # Create session
+            # Create session (commit first)
+            session_id = str(uuid.uuid4())
+            now = datetime.now(timezone.utc)
+            expires_at = now + timedelta(hours=expires_hours)
+            
             with db_manager.get_cursor() as cursor:
-                session_id = str(uuid.uuid4())
-                now = datetime.now(timezone.utc)
-                expires_at = now + timedelta(hours=expires_hours)
-                
                 cursor.execute(
                     """
                     INSERT INTO sessions (
@@ -96,59 +97,60 @@ class SessionService:
                         encrypted_key,
                         now,
                         expires_at,
-                        metadata or {}
+                        json.dumps(metadata or {})
                     )
                 )
                 
                 session = cursor.fetchone()
                 
-                if session:
-                    # Initialize cryptographic enforcement
-                    try:
-                        crypto_result = CryptoEnforcementService.initialize_session_crypto(
-                            session_id=session_id,
-                            sender_id=sender_id,
-                            receiver_id=receiver_id
-                        )
-                        
-                        logger.info(
-                            "Session created with crypto enforcement",
-                            session_id=session_id,
-                            sender_id=sender_id,
-                            receiver_email=receiver_email,
-                            vrh_hash=crypto_result['vrh_hash'][:16] + '...'
-                        )
-                        
-                        # Return session details with public key (private key handled separately)
-                        return {
-                            'session_id': session['session_id'],
-                            'sender_id': session['sender_id'],
-                            'receiver_id': session['receiver_id'],
-                            'receiver_email': session['receiver_email'],
-                            'status': session['status'],
-                            'file_name': session['file_name'],
-                            'file_size': session['file_size'],
-                            'created_at': session['created_at'].isoformat(),
-                            'expires_at': session['expires_at'].isoformat(),
-                            'crypto': {
-                                'public_key': crypto_result['public_key'].hex(),
-                                'private_key': crypto_result['private_key'].hex(),  # Client must store securely!
-                                'vrh_rounds': crypto_result['rounds']
-                            }
+            # Session is now committed, safe to initialize crypto
+            if session:
+                # Initialize cryptographic enforcement
+                try:
+                    crypto_result = CryptoEnforcementService.initialize_session_crypto(
+                        session_id=session_id,
+                        sender_id=sender_id,
+                        receiver_id=receiver_id
+                    )
+                    
+                    logger.info(
+                        "Session created with crypto enforcement",
+                        session_id=session_id,
+                        sender_id=sender_id,
+                        receiver_email=receiver_email,
+                        vrh_hash=crypto_result['vrh_hash'][:16] + '...'
+                    )
+                    
+                    # Return session details with public key (private key handled separately)
+                    return {
+                        'session_id': session['session_id'],
+                        'sender_id': session['sender_id'],
+                        'receiver_id': session['receiver_id'],
+                        'receiver_email': session['receiver_email'],
+                        'status': session['status'],
+                        'file_name': session['file_name'],
+                        'file_size': session['file_size'],
+                        'created_at': session['created_at'].isoformat(),
+                        'expires_at': session['expires_at'].isoformat(),
+                        'crypto': {
+                            'public_key': crypto_result['public_key'].hex(),
+                            'private_key': crypto_result['private_key'].hex(),  # Client must store securely!
+                            'vrh_rounds': crypto_result['rounds']
                         }
-                        
-                    except Exception as crypto_error:
-                        logger.error(
-                            "Failed to initialize crypto - rolling back session",
-                            error=str(crypto_error),
-                            session_id=session_id
-                        )
-                        # Rollback session creation
-                        with db_manager.get_cursor() as del_cursor:
-                            del_cursor.execute("DELETE FROM sessions WHERE session_id = %s", (session_id,))
-                        return None
-                
-                return None
+                    }
+                    
+                except Exception as crypto_error:
+                    logger.error(
+                        "Failed to initialize crypto - rolling back session",
+                        error=str(crypto_error),
+                        session_id=session_id
+                    )
+                    # Rollback session creation
+                    with db_manager.get_cursor() as del_cursor:
+                        del_cursor.execute("DELETE FROM sessions WHERE session_id = %s", (session_id,))
+                    return None
+            
+            return None
                 
         except Exception as e:
             logger.error("Failed to create session", error=str(e))

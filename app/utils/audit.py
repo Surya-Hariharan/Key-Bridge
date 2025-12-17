@@ -4,6 +4,7 @@ Comprehensive audit trail for security-critical actions
 """
 
 import uuid
+import json
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any
 import structlog
@@ -67,7 +68,7 @@ class AuditLogger:
                         status,
                         ip_address,
                         user_agent,
-                        metadata or {},
+                        json.dumps(metadata or {}),
                         datetime.now(timezone.utc)
                     )
                 )

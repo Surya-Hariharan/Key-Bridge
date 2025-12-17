@@ -12,6 +12,7 @@ from typing import Optional, Dict
 from pathlib import Path
 import structlog
 
+import os
 from ..database import db_manager
 from ..config.settings import settings
 
@@ -28,31 +29,37 @@ class OOBEmailService:
     
     @staticmethod
     def load_smtp_config() -> Dict:
-        """Load SMTP configuration from config file."""
+        """Load SMTP configuration from environment variables."""
         try:
-            smtp_config_path = Path('config/smtp.json')
+            config = {
+                'host': os.getenv('SMTP_HOST', 'localhost'),
+                'port': int(os.getenv('SMTP_PORT', '1025')),
+                'use_tls': os.getenv('SMTP_USE_TLS', 'false').lower() == 'true',
+                'username': os.getenv('SMTP_USERNAME', ''),
+                'password': os.getenv('SMTP_PASSWORD', ''),
+                'from_email': os.getenv('SMTP_FROM_EMAIL', 'noreply@keybridge.local'),
+                'from_name': os.getenv('SMTP_FROM_NAME', 'Key-Bridge')
+            }
             
-            if not smtp_config_path.exists():
-                logger.warning("SMTP config not found, using defaults")
-                return {
-                    'host': 'localhost',
-                    'port': 587,
-                    'use_tls': True,
-                    'username': '',
-                    'password': '',
-                    'from_email': 'noreply@keybridge.local',
-                    'from_name': 'Key-Bridge'
-                }
-            
-            with open(smtp_config_path, 'r') as f:
-                config = json.load(f)
-            
-            logger.info("SMTP config loaded", host=config.get('host'))
+            logger.info(
+                "SMTP config loaded from environment",
+                host=config['host'],
+                port=config['port'],
+                use_tls=config['use_tls']
+            )
             return config
             
         except Exception as e:
             logger.error("Failed to load SMTP config", error=str(e))
-            return {}
+            return {
+                'host': 'localhost',
+                'port': 1025,
+                'use_tls': False,
+                'username': '',
+                'password': '',
+                'from_email': 'noreply@keybridge.local',
+                'from_name': 'Key-Bridge'
+            }
     
     @staticmethod
     def send_key_fragment_email(

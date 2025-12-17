@@ -9,16 +9,20 @@ from datetime import datetime, timezone
 from flask import Flask, jsonify, request, g
 import structlog
 from dotenv import load_dotenv
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 try:
     from .config.settings import settings
     from .database import db_manager
+    RUNNING_AS_MODULE = True
 except ImportError:
     # Handle direct execution
     import sys
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from app.config.settings import settings
     from app.database import db_manager
+    RUNNING_AS_MODULE = False
 
 logger = structlog.get_logger(__name__)
 
@@ -34,6 +38,14 @@ def create_app():
     
     # Create Flask app
     app = Flask(__name__)
+    
+    # Initialize rate limiter
+    limiter = Limiter(
+        app=app,
+        key_func=get_remote_address,
+        default_limits=["200 per hour"],
+        storage_uri="memory://"
+    )
     
     # Load configuration
     app.config['SECRET_KEY'] = settings.JWT_SECRET or 'dev-secret-key-change-me'
@@ -61,11 +73,25 @@ def create_app():
         if exception:
             logger.error("Request completed with exception", error=str(exception))
     
+    # Start maintenance scheduler for cleanup tasks
+    try:
+        if RUNNING_AS_MODULE:
+            from .utils.scheduler import start_scheduler, stop_scheduler
+        else:
+            from app.utils.scheduler import start_scheduler, stop_scheduler
+        
+        start_scheduler()
+        logger.info("Maintenance scheduler started successfully")
+    except Exception as e:
+        logger.warning("Failed to start maintenance scheduler", error=str(e))
+        stop_scheduler = lambda: None  # Dummy function if import fails
+    
     # Register cleanup handler for app shutdown
     import atexit
     
     def cleanup():
         logger.info("Shutting down Flask application")
+        stop_scheduler()
         db_manager.close_pool()
     
     atexit.register(cleanup)
@@ -124,10 +150,15 @@ def create_app():
     # AUTHENTICATION ENDPOINTS
     # ============================================
     
-    from .services.auth_service import AuthService
-    from .utils.decorators import require_auth, admin_only
+    if RUNNING_AS_MODULE:
+        from .services.auth_service import AuthService
+        from .utils.decorators import require_auth, admin_only
+    else:
+        from app.services.auth_service import AuthService
+        from app.utils.decorators import require_auth, admin_only
     
     @app.route('/auth/register', methods=['POST'])
+    @limiter.limit("50 per 15 minutes")
     def register():
         """Register a new user."""
         try:
@@ -157,6 +188,7 @@ def create_app():
             return jsonify({'error': 'Registration failed'}), 500
     
     @app.route('/auth/login', methods=['POST'])
+    @limiter.limit("50 per 15 minutes")
     def login():
         """Login and receive access/refresh tokens."""
         try:
@@ -183,6 +215,7 @@ def create_app():
             return jsonify({'error': 'Login failed'}), 500
     
     @app.route('/auth/refresh', methods=['POST'])
+    @limiter.limit("100 per 15 minutes")
     def refresh():
         """Refresh access token using refresh token."""
         try:
@@ -290,8 +323,12 @@ def create_app():
     # SESSION MANAGEMENT ENDPOINTS
     # ============================================
     
-    from .services.session_service import SessionService
-    from .utils.audit import AuditLogger
+    if RUNNING_AS_MODULE:
+        from .services.session_service import SessionService
+        from .utils.audit import AuditLogger
+    else:
+        from app.services.session_service import SessionService
+        from app.utils.audit import AuditLogger
     
     @app.route('/sessions/create', methods=['POST'])
     @require_auth
@@ -508,6 +545,171 @@ def create_app():
             return jsonify({'error': 'Failed to get audit trail'}), 500
     
     # ============================================
+    # MITM DETECTION ENDPOINTS (Admin Only)
+    # ============================================
+    
+    @app.route('/admin/mitm/ingest', methods=['POST'])
+    @require_auth
+    @admin_only
+    def ingest_mitm_report():
+        """
+        Ingest VRH validation failure report for MITM detection.
+        Admin endpoint to receive client-side tampering reports.
+        """
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body required'}), 400
+            
+            session_id = data.get('session_id')
+            failure_reason = data.get('failure_reason', 'VRH validation failed')
+            client_metadata = data.get('metadata', {})
+            
+            if not session_id:
+                return jsonify({'error': 'session_id required'}), 400
+            
+            # Log MITM detection event
+            AuditLogger.log_event(
+                action='MITM_DETECTED',
+                resource_type='session',
+                status='FAILURE',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={
+                    'failure_reason': failure_reason,
+                    'client_metadata': client_metadata,
+                    'reported_by_admin': True
+                }
+            )
+            
+            # Update VRH validation attempts
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE vrh_records
+                    SET validation_attempts = validation_attempts + 1,
+                        last_validation_at = %s
+                    WHERE session_id = %s
+                    """,
+                    (datetime.now(timezone.utc), session_id)
+                )
+            
+            logger.warning(
+                "MITM report ingested",
+                session_id=session_id,
+                reason=failure_reason,
+                admin_id=g.user_id
+            )
+            
+            return jsonify({
+                'message': 'MITM report ingested successfully',
+                'session_id': session_id,
+                'status': 'logged'
+            }), 201
+            
+        except Exception as e:
+            logger.error("MITM ingest endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to ingest MITM report'}), 500
+    
+    @app.route('/admin/mitm/statistics', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_mitm_statistics():
+        """
+        Get MITM detection statistics and metrics.
+        Admin-only endpoint for security monitoring.
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Total VRH validations
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) as total_validations,
+                           COUNT(CASE WHEN validated_at IS NOT NULL THEN 1 END) as successful_validations,
+                           COUNT(CASE WHEN validated_at IS NULL AND validation_attempts > 0 THEN 1 END) as failed_validations,
+                           SUM(validation_attempts) as total_attempts,
+                           AVG(validation_attempts) as avg_attempts_per_session
+                    FROM vrh_records
+                    """
+                )
+                vrh_stats = cursor.fetchone()
+                
+                # Sessions blocked by VRH
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) as blocked_sessions
+                    FROM sessions
+                    WHERE status = 'SUSPENDED'
+                    AND suspension_reason LIKE '%VRH%'
+                    """
+                )
+                blocked_stats = cursor.fetchone()
+                
+                # Recent MITM detections (last 30 days)
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) as recent_mitm_events,
+                           COUNT(DISTINCT session_id) as affected_sessions
+                    FROM audit_logs
+                    WHERE action = 'MITM_DETECTED'
+                    AND created_at > NOW() - INTERVAL '30 days'
+                    """
+                )
+                recent_mitm = cursor.fetchone()
+                
+                # Top failing sessions
+                cursor.execute(
+                    """
+                    SELECT vr.session_id, 
+                           vr.validation_attempts,
+                           vr.created_at,
+                           s.sender_id,
+                           s.receiver_email,
+                           s.status
+                    FROM vrh_records vr
+                    LEFT JOIN sessions s ON vr.session_id = s.session_id
+                    WHERE vr.validated_at IS NULL
+                    AND vr.validation_attempts > 1
+                    ORDER BY vr.validation_attempts DESC
+                    LIMIT 10
+                    """
+                )
+                top_failures = cursor.fetchall()
+            
+            return jsonify({
+                'summary': {
+                    'total_vrh_validations': vrh_stats['total_validations'],
+                    'successful_validations': vrh_stats['successful_validations'],
+                    'failed_validations': vrh_stats['failed_validations'],
+                    'total_validation_attempts': vrh_stats['total_attempts'],
+                    'avg_attempts_per_session': float(vrh_stats['avg_attempts_per_session'] or 0),
+                    'sessions_blocked_by_vrh': blocked_stats['blocked_sessions'],
+                    'recent_mitm_events_30d': recent_mitm['recent_mitm_events'],
+                    'affected_sessions_30d': recent_mitm['affected_sessions']
+                },
+                'top_failing_sessions': [
+                    {
+                        'session_id': row['session_id'],
+                        'validation_attempts': row['validation_attempts'],
+                        'created_at': row['created_at'].isoformat() if row['created_at'] else None,
+                        'sender_id': row['sender_id'],
+                        'receiver_email': row['receiver_email'],
+                        'status': row['status']
+                    }
+                    for row in top_failures
+                ],
+                'generated_at': datetime.now(timezone.utc).isoformat()
+            }), 200
+            
+        except Exception as e:
+            logger.error("MITM statistics endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get MITM statistics'}), 500
+    
+    # ============================================
     # INTERNAL CRYPTO ENDPOINTS (No public API exposure)
     # ============================================
     
@@ -627,9 +829,14 @@ def create_app():
     # FILE ENCRYPTION ENDPOINTS
     # ============================================
     
-    from .services.file_encryption_service import FileEncryptionService
-    from .services.oob_email_service import OOBEmailService
-    from .utils.split_key import SplitKeyManager
+    if RUNNING_AS_MODULE:
+        from .services.file_encryption_service import FileEncryptionService
+        from .services.oob_email_service import OOBEmailService
+        from .utils.split_key import SplitKeyManager
+    else:
+        from app.services.file_encryption_service import FileEncryptionService
+        from app.services.oob_email_service import OOBEmailService
+        from app.utils.split_key import SplitKeyManager
     from werkzeug.utils import secure_filename
     
     @app.route('/sessions/<session_id>/upload', methods=['POST'])
@@ -953,6 +1160,37 @@ def create_app():
         except Exception as e:
             logger.error("Revoke key endpoint error", error=str(e))
             return jsonify({'error': 'Key revocation failed'}), 500
+    
+    # ============================================
+    # ADMIN CLEANUP ENDPOINT
+    # ============================================
+    
+    @app.route('/admin/cleanup/trigger', methods=['POST'])
+    @require_auth
+    @admin_only
+    def trigger_cleanup():
+        """
+        Manually trigger cleanup routine (admin only).
+        Useful for testing or immediate cleanup needs.
+        """
+        try:
+            if RUNNING_AS_MODULE:
+                from .services.cleanup_service import CleanupService
+            else:
+                from app.services.cleanup_service import CleanupService
+            
+            logger.info("Manual cleanup triggered by admin", admin_id=g.user_id)
+            
+            summary = CleanupService.full_cleanup()
+            
+            return jsonify({
+                'message': 'Cleanup completed successfully',
+                'summary': summary
+            }), 200
+            
+        except Exception as e:
+            logger.error("Manual cleanup failed", error=str(e))
+            return jsonify({'error': 'Cleanup failed'}), 500
     
     logger.info("Flask application initialized successfully")
     return app
