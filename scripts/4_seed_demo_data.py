@@ -2,8 +2,13 @@ import csv
 import json
 import secrets
 import random
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+
+# Add parent directory to path to import app modules
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app.utils.password import hash_password
 
 random.seed(42)
 
@@ -41,7 +46,7 @@ def gen_users():
         users.append({
             "user_id": i,
             "email": f"user{i}@{random.choice(domains)}",
-            "password_hash": f"bcrypt${secrets.token_hex(16)}",
+            "password_hash": hash_password(f"DemoPassword{i}!"),
             "created_at": (now - timedelta(days=random.randint(0, 60))).isoformat() + "Z",
             "verified": random.choice([True, False]),
         })

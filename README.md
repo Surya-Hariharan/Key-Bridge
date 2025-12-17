@@ -219,7 +219,10 @@ source venv/bin/activate  # or venv\Scripts\activate on Windows
 pip install -e .
 
 # Run locally (ensure services are running in Docker)
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python app/main.py
+
+# Or use Docker Compose for full stack
+docker-compose up
 ```
 
 ### Database Migrations

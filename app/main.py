@@ -762,6 +762,11 @@ def create_app():
         Returns access token for download.
         """
         try:
+            # Admins cannot decrypt files - read-only access
+            if g.current_user.get('role') == 'ADMIN':
+                logger.warning("Admin attempted file decryption", user_id=g.user_id)
+                return jsonify({'error': 'Admins cannot decrypt files - read-only access'}), 403
+            
             # Check session access
             session = SessionService.get_session_status(session_id, g.user_id)
             
@@ -845,6 +850,11 @@ def create_app():
         Requires prior access grant.
         """
         try:
+            # Admins cannot decrypt files - read-only access
+            if g.current_user.get('role') == 'ADMIN':
+                logger.warning("Admin attempted file download", user_id=g.user_id)
+                return jsonify({'error': 'Admins cannot decrypt files - read-only access'}), 403
+            
             from flask import session as flask_session, send_file
             from io import BytesIO
             
