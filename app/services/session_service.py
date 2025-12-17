@@ -1,6 +1,7 @@
 """
 Session management service
 Secure session lifecycle with raw PostgreSQL queries
+Integrated with cryptographic enforcement
 """
 
 import uuid
@@ -10,6 +11,7 @@ import structlog
 
 from ..database import db_manager
 from ..utils.audit import AuditLogger
+from .crypto_enforcement_service import CryptoEnforcementService
 
 logger = structlog.get_logger(__name__)
 
@@ -101,24 +103,50 @@ class SessionService:
                 session = cursor.fetchone()
                 
                 if session:
-                    logger.info(
-                        "Session created",
-                        session_id=session_id,
-                        sender_id=sender_id,
-                        receiver_email=receiver_email
-                    )
-                    
-                    return {
-                        'session_id': session['session_id'],
-                        'sender_id': session['sender_id'],
-                        'receiver_id': session['receiver_id'],
-                        'receiver_email': session['receiver_email'],
-                        'status': session['status'],
-                        'file_name': session['file_name'],
-                        'file_size': session['file_size'],
-                        'created_at': session['created_at'].isoformat(),
-                        'expires_at': session['expires_at'].isoformat()
-                    }
+                    # Initialize cryptographic enforcement
+                    try:
+                        crypto_result = CryptoEnforcementService.initialize_session_crypto(
+                            session_id=session_id,
+                            sender_id=sender_id,
+                            receiver_id=receiver_id
+                        )
+                        
+                        logger.info(
+                            "Session created with crypto enforcement",
+                            session_id=session_id,
+                            sender_id=sender_id,
+                            receiver_email=receiver_email,
+                            vrh_hash=crypto_result['vrh_hash'][:16] + '...'
+                        )
+                        
+                        # Return session details with public key (private key handled separately)
+                        return {
+                            'session_id': session['session_id'],
+                            'sender_id': session['sender_id'],
+                            'receiver_id': session['receiver_id'],
+                            'receiver_email': session['receiver_email'],
+                            'status': session['status'],
+                            'file_name': session['file_name'],
+                            'file_size': session['file_size'],
+                            'created_at': session['created_at'].isoformat(),
+                            'expires_at': session['expires_at'].isoformat(),
+                            'crypto': {
+                                'public_key': crypto_result['public_key'].hex(),
+                                'private_key': crypto_result['private_key'].hex(),  # Client must store securely!
+                                'vrh_rounds': crypto_result['rounds']
+                            }
+                        }
+                        
+                    except Exception as crypto_error:
+                        logger.error(
+                            "Failed to initialize crypto - rolling back session",
+                            error=str(crypto_error),
+                            session_id=session_id
+                        )
+                        # Rollback session creation
+                        with db_manager.get_cursor() as del_cursor:
+                            del_cursor.execute("DELETE FROM sessions WHERE session_id = %s", (session_id,))
+                        return None
                 
                 return None
                 
@@ -271,16 +299,16 @@ class SessionService:
             return False
     
     @staticmethod
-    def activate_session(session_id: str, receiver_id: str) -> bool:
+    def activate_session(session_id: str, receiver_id: str) -> Optional[Dict[str, Any]]:
         """
-        Activate a pending session (receiver only).
+        Activate a pending session (receiver only) and complete crypto setup.
         
         Args:
             session_id: Session ID
             receiver_id: ID of receiver activating session
             
         Returns:
-            True if activated, False otherwise
+            dict with crypto keys if activated, None otherwise
         """
         try:
             with db_manager.get_cursor() as cursor:
@@ -291,16 +319,31 @@ class SessionService:
                 session = cursor.fetchone()
                 
                 if not session:
-                    return False
+                    return None
                 
                 if session['receiver_id'] != receiver_id:
                     logger.warning("Only receiver can activate session", session_id=session_id)
-                    return False
+                    return None
                 
                 if session['status'] != 'PENDING':
                     logger.warning("Can only activate pending sessions", session_id=session_id)
-                    return False
+                    return None
                 
+                # Get sender's public key
+                public_keys = CryptoEnforcementService.get_session_public_keys(session_id)
+                
+                if not public_keys or not public_keys['public_a']:
+                    logger.error("Sender's public key not found", session_id=session_id)
+                    return None
+                
+                # Complete crypto setup for receiver
+                crypto_result = CryptoEnforcementService.complete_session_crypto(
+                    session_id=session_id,
+                    receiver_id=receiver_id,
+                    sender_public_key=public_keys['public_a']
+                )
+                
+                # Update session status
                 cursor.execute(
                     """
                     UPDATE sessions
@@ -311,12 +354,26 @@ class SessionService:
                     (datetime.now(timezone.utc), session_id)
                 )
                 
-                logger.info("Session activated", session_id=session_id)
-                return True
+                logger.info(
+                    "Session activated with crypto complete",
+                    session_id=session_id,
+                    vrh_hash=crypto_result['vrh_hash'][:16] + '...'
+                )
+                
+                return {
+                    'session_id': session_id,
+                    'activated': True,
+                    'crypto': {
+                        'public_key': crypto_result['public_key'].hex(),
+                        'private_key': crypto_result['private_key'].hex(),  # Client must store securely!
+                        'sender_public': crypto_result['sender_public'].hex(),
+                        'vrh_rounds': crypto_result['rounds']
+                    }
+                }
                 
         except Exception as e:
             logger.error("Failed to activate session", error=str(e))
-            return False
+            return None
     
     @staticmethod
     def complete_session(session_id: str, user_id: str) -> bool:
@@ -458,3 +515,65 @@ class SessionService:
         except Exception as e:
             logger.error("Failed to get user sessions", error=str(e))
             return []
+    
+    @staticmethod
+    def validate_session_integrity(session_id: str) -> Dict[str, Any]:
+        """
+        Validate session cryptographic integrity using VRH.
+        
+        Args:
+            session_id: Session ID
+            
+        Returns:
+            dict: {
+                'valid': bool,
+                'vrh_validated': bool,
+                'crypto_ready': bool,
+                'message': str
+            }
+        """
+        try:
+            # Check if crypto is complete
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    "SELECT session_crypto_ready(%s) as ready",
+                    (session_id,)
+                )
+                result = cursor.fetchone()
+                crypto_ready = result['ready'] if result else False
+            
+            if not crypto_ready:
+                return {
+                    'valid': False,
+                    'vrh_validated': False,
+                    'crypto_ready': False,
+                    'message': 'Cryptographic setup incomplete'
+                }
+            
+            # Validate VRH
+            vrh_valid = CryptoEnforcementService.validate_session_vrh(session_id)
+            
+            if not vrh_valid:
+                logger.error("VRH validation failed - session may be tampered", session_id=session_id)
+                return {
+                    'valid': False,
+                    'vrh_validated': False,
+                    'crypto_ready': True,
+                    'message': 'VRH validation failed - potential tampering detected'
+                }
+            
+            return {
+                'valid': True,
+                'vrh_validated': True,
+                'crypto_ready': True,
+                'message': 'Session integrity verified'
+            }
+            
+        except Exception as e:
+            logger.error("Failed to validate session integrity", error=str(e), session_id=session_id)
+            return {
+                'valid': False,
+                'vrh_validated': False,
+                'crypto_ready': False,
+                'message': f'Validation error: {str(e)}'
+            }

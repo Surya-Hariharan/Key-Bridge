@@ -507,6 +507,122 @@ def create_app():
             logger.error("Get session audit endpoint error", error=str(e))
             return jsonify({'error': 'Failed to get audit trail'}), 500
     
+    # ============================================
+    # INTERNAL CRYPTO ENDPOINTS (No public API exposure)
+    # ============================================
+    
+    @app.route('/internal/sessions/<session_id>/validate-integrity', methods=['POST'])
+    @require_auth
+    def validate_session_integrity(session_id):
+        """
+        Internal endpoint to validate session cryptographic integrity.
+        Uses VRH to detect tampering.
+        """
+        try:
+            # Check user has access to this session
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Validate integrity
+            validation_result = SessionService.validate_session_integrity(session_id)
+            
+            # Log validation attempt
+            AuditLogger.log_event(
+                action='VRH_VALIDATION',
+                resource_type='session',
+                status='SUCCESS' if validation_result['valid'] else 'FAILURE',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={
+                    'vrh_validated': validation_result['vrh_validated'],
+                    'crypto_ready': validation_result['crypto_ready']
+                }
+            )
+            
+            return jsonify(validation_result), 200
+            
+        except Exception as e:
+            logger.error("Validate integrity endpoint error", error=str(e))
+            return jsonify({'error': 'Validation failed'}), 500
+    
+    @app.route('/internal/sessions/<session_id>/crypto-status', methods=['GET'])
+    @require_auth
+    def get_crypto_status(session_id):
+        """
+        Internal endpoint to check cryptographic setup status.
+        Does NOT expose keys, only status.
+        """
+        try:
+            # Check user has access to this session
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Check crypto readiness
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    "SELECT session_crypto_ready(%s) as ready",
+                    (session_id,)
+                )
+                result = cursor.fetchone()
+                crypto_ready = result['ready'] if result else False
+                
+                # Get public key status (not the keys themselves)
+                cursor.execute(
+                    """
+                    SELECT 
+                        (public_a IS NOT NULL) as has_sender_key,
+                        (public_b IS NOT NULL) as has_receiver_key,
+                        created_at,
+                        updated_at
+                    FROM dh_keys
+                    WHERE session_id = %s
+                    """,
+                    (session_id,)
+                )
+                dh_status = cursor.fetchone()
+                
+                # Get VRH status
+                cursor.execute(
+                    """
+                    SELECT 
+                        (validated_at IS NOT NULL) as validated,
+                        validation_attempts,
+                        last_validation_at,
+                        rounds
+                    FROM vrh_records
+                    WHERE session_id = %s
+                    """,
+                    (session_id,)
+                )
+                vrh_status = cursor.fetchone()
+            
+            return jsonify({
+                'session_id': session_id,
+                'crypto_ready': crypto_ready,
+                'dh_keys': {
+                    'sender_key_present': dh_status['has_sender_key'] if dh_status else False,
+                    'receiver_key_present': dh_status['has_receiver_key'] if dh_status else False,
+                    'created_at': dh_status['created_at'].isoformat() if dh_status else None
+                } if dh_status else None,
+                'vrh': {
+                    'validated': vrh_status['validated'] if vrh_status else False,
+                    'attempts': vrh_status['validation_attempts'] if vrh_status else 0,
+                    'last_validation': vrh_status['last_validation_at'].isoformat() if vrh_status and vrh_status['last_validation_at'] else None,
+                    'rounds': vrh_status['rounds'] if vrh_status else None
+                } if vrh_status else None
+            }), 200
+            
+        except Exception as e:
+            logger.error("Get crypto status endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get crypto status'}), 500
+    
     logger.info("Flask application initialized successfully")
     return app
 
