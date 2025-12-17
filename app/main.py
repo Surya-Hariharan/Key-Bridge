@@ -286,6 +286,227 @@ def create_app():
             logger.error("List users endpoint error", error=str(e))
             return jsonify({'error': 'Failed to list users'}), 500
     
+    # ============================================
+    # SESSION MANAGEMENT ENDPOINTS
+    # ============================================
+    
+    from .services.session_service import SessionService
+    from .utils.audit import AuditLogger
+    
+    @app.route('/sessions/create', methods=['POST'])
+    @require_auth
+    def create_session():
+        """Create a new session (sender only)."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            receiver_email = data.get('receiver_email')
+            expires_hours = data.get('expires_hours', 24)
+            file_name = data.get('file_name')
+            file_size = data.get('file_size')
+            encrypted_key = data.get('encrypted_key')
+            metadata = data.get('metadata')
+            
+            if not receiver_email:
+                return jsonify({'error': 'receiver_email is required'}), 400
+            
+            # Create session
+            session = SessionService.create_session(
+                sender_id=g.user_id,
+                receiver_email=receiver_email,
+                expires_hours=expires_hours,
+                file_name=file_name,
+                file_size=file_size,
+                encrypted_key=encrypted_key,
+                metadata=metadata
+            )
+            
+            if not session:
+                return jsonify({'error': 'Failed to create session'}), 400
+            
+            # Log audit event
+            AuditLogger.log_session_created(
+                user_id=g.user_id,
+                session_id=session['session_id'],
+                receiver_email=receiver_email,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': 'Session created successfully',
+                'session': session
+            }), 201
+            
+        except Exception as e:
+            logger.error("Create session endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to create session'}), 500
+    
+    @app.route('/sessions/<session_id>/status', methods=['GET'])
+    @require_auth
+    def get_session_status(session_id):
+        """Get session status (sender or receiver only)."""
+        try:
+            # Get session with authorization check
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                # Log unauthorized access attempt
+                AuditLogger.log_unauthorized_access(
+                    user_id=g.user_id,
+                    session_id=session_id,
+                    reason='Session not found or unauthorized',
+                    ip_address=request.remote_addr,
+                    user_agent=request.headers.get('User-Agent')
+                )
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Log access
+            AuditLogger.log_session_accessed(
+                user_id=g.user_id,
+                session_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({'session': session}), 200
+            
+        except Exception as e:
+            logger.error("Get session status endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get session status'}), 500
+    
+    @app.route('/sessions/<session_id>/suspend', methods=['POST'])
+    @require_auth
+    def suspend_session(session_id):
+        """Suspend a session (sender only)."""
+        try:
+            data = request.get_json()
+            reason = data.get('reason', 'No reason provided') if data else 'No reason provided'
+            
+            # Suspend session
+            success = SessionService.suspend_session(session_id, g.user_id, reason)
+            
+            if not success:
+                # Log unauthorized attempt
+                AuditLogger.log_unauthorized_access(
+                    user_id=g.user_id,
+                    session_id=session_id,
+                    reason='Not authorized to suspend or session not found',
+                    ip_address=request.remote_addr,
+                    user_agent=request.headers.get('User-Agent')
+                )
+                return jsonify({'error': 'Not authorized to suspend this session'}), 403
+            
+            # Log suspension
+            AuditLogger.log_session_suspended(
+                user_id=g.user_id,
+                session_id=session_id,
+                reason=reason,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': 'Session suspended successfully',
+                'session_id': session_id
+            }), 200
+            
+        except Exception as e:
+            logger.error("Suspend session endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to suspend session'}), 500
+    
+    @app.route('/sessions/<session_id>/activate', methods=['POST'])
+    @require_auth
+    def activate_session(session_id):
+        """Activate a pending session (receiver only)."""
+        try:
+            success = SessionService.activate_session(session_id, g.user_id)
+            
+            if not success:
+                return jsonify({'error': 'Not authorized or invalid session state'}), 403
+            
+            AuditLogger.log_event(
+                action='SESSION_ACTIVATED',
+                resource_type='session',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({'message': 'Session activated successfully'}), 200
+            
+        except Exception as e:
+            logger.error("Activate session endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to activate session'}), 500
+    
+    @app.route('/sessions/<session_id>/complete', methods=['POST'])
+    @require_auth
+    def complete_session(session_id):
+        """Mark session as completed (sender or receiver)."""
+        try:
+            success = SessionService.complete_session(session_id, g.user_id)
+            
+            if not success:
+                return jsonify({'error': 'Not authorized or invalid session state'}), 403
+            
+            AuditLogger.log_event(
+                action='SESSION_COMPLETED',
+                resource_type='session',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({'message': 'Session completed successfully'}), 200
+            
+        except Exception as e:
+            logger.error("Complete session endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to complete session'}), 500
+    
+    @app.route('/sessions/my-sessions', methods=['GET'])
+    @require_auth
+    def get_my_sessions():
+        """Get all sessions for current user."""
+        try:
+            role = request.args.get('role', 'all')  # 'sender', 'receiver', or 'all'
+            status = request.args.get('status')  # Optional status filter
+            
+            sessions = SessionService.get_user_sessions(g.user_id, role, status)
+            
+            return jsonify({
+                'sessions': sessions,
+                'total': len(sessions)
+            }), 200
+            
+        except Exception as e:
+            logger.error("Get my sessions endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get sessions'}), 500
+    
+    @app.route('/sessions/<session_id>/audit', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_session_audit(session_id):
+        """Get audit trail for a session (admin only)."""
+        try:
+            audit_trail = AuditLogger.get_session_audit_trail(session_id)
+            
+            return jsonify({
+                'session_id': session_id,
+                'audit_trail': audit_trail,
+                'total_events': len(audit_trail)
+            }), 200
+            
+        except Exception as e:
+            logger.error("Get session audit endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get audit trail'}), 500
+    
     logger.info("Flask application initialized successfully")
     return app
 
