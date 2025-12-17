@@ -3,6 +3,7 @@
 .env.*
 config/dev.env
 config/prod.env
+config/smtp.json
 secrets/
 *.pem
 *.key

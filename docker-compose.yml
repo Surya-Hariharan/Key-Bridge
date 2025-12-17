@@ -5,16 +5,17 @@ services:
     image: postgres:15-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: dh_user
-      POSTGRES_PASSWORD: change_me
-      POSTGRES_DB: dh_db
+      POSTGRES_USER: keybridge_user
+      POSTGRES_PASSWORD: keybridge_pass
+      POSTGRES_DB: keybridge
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dh_user -d dh_db"]
+      test: ["CMD-SHELL", "pg_isready -U keybridge_user -d keybridge"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -37,11 +38,12 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "5000:5000"
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgresql+asyncpg://dh_user:change_me@db:5432/dh_db
+      - DB_URL=postgresql://keybridge_user:keybridge_pass@db:5432/keybridge
       - REDIS_URL=redis://redis:6379/0
-      - APP_ENV=development
     depends_on:
       db:
         condition: service_healthy
@@ -50,46 +52,8 @@ services:
     volumes:
       - .:/app
       - ./data:/app/data
-      - ./agent_models:/app/agent_models
       - ./logs:/app/logs
-
-  worker:
-    build: .
-    restart: unless-stopped
-    command: celery -A app.tasks.celery_app worker --loglevel=info --concurrency=2
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://dh_user:change_me@db:5432/dh_db
-      - REDIS_URL=redis://redis:6379/0
-      - APP_ENV=development
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - .:/app
-      - ./data:/app/data
-      - ./agent_models:/app/agent_models
-      - ./logs:/app/logs
-
-  beat:
-    build: .
-    restart: unless-stopped
-    command: celery -A app.tasks.celery_app beat --loglevel=info
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://dh_user:change_me@db:5432/dh_db
-      - REDIS_URL=redis://redis:6379/0
-      - APP_ENV=development
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      - .:/app
-      - ./data:/app/data
-      - ./agent_models:/app/agent_models
-      - ./logs:/app/logs
+    command: python app/main.py
 
   mailhog:
     image: mailhog/mailhog:latest

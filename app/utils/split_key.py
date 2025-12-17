@@ -11,6 +11,12 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+# Import settings to load master key from environment
+try:
+    from ..config.settings import settings
+except ImportError:
+    settings = None
+
 
 class SplitKeyManager:
     """
@@ -33,20 +39,32 @@ class SplitKeyManager:
         Initialize or set the server master key.
         
         Args:
-            key: 32-byte master key. If None, generates random key.
+            key: 32-byte master key. If None, loads from settings or generates random key.
         """
         if key is None:
-            key = os.urandom(32)
-            logger.warning(
-                "Generated ephemeral master key - will not persist across restarts",
-                key_hash=hashlib.sha256(key).hexdigest()[:16]
-            )
+            # Try to load from settings/environment
+            if settings and settings.MASTER_KEY:
+                try:
+                    key = bytes.fromhex(settings.MASTER_KEY)
+                    logger.info("Master key loaded from environment configuration")
+                except Exception as e:
+                    logger.error("Failed to load master key from environment", error=str(e))
+                    key = None
+            
+            # If still None, generate ephemeral key
+            if key is None:
+                key = os.urandom(32)
+                logger.warning(
+                    "Generated ephemeral master key - will not persist across restarts. "
+                    "Set MASTER_KEY in .env for production use.",
+                    key_hash=hashlib.sha256(key).hexdigest()[:16]
+                )
         
         if len(key) != 32:
             raise ValueError("Master key must be 32 bytes")
         
         SplitKeyManager._MASTER_KEY = key
-        logger.info("Master key initialized")
+        logger.info("Master key initialized successfully")
     
     @staticmethod
     def get_master_key() -> bytes:

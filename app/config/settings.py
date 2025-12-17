@@ -4,29 +4,40 @@ from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
 
-# Load environment from config/dev.env by default
-env_file = os.getenv('ENV_FILE', 'config/dev.env')
+# Load environment from .env file
 project_root = Path(__file__).parent.parent.parent  # Go up to Key-Bridge root
-env_path = project_root / env_file
+env_path = project_root / '.env'
 
 if env_path.exists():
     load_dotenv(env_path)
+else:
+    # Fallback to config/dev.env for backward compatibility
+    fallback_path = project_root / 'config' / 'dev.env'
+    if fallback_path.exists():
+        load_dotenv(fallback_path)
 
 
 class Settings(BaseSettings):
     APP_ENV: str = Field(default="development", alias="ENV")
+    APP_NAME: str = Field(default="Key-Bridge")
     APP_PORT: int = Field(default=5000)
     JWT_SECRET: str = Field(default="dev-secret-key-change-in-production")
+    MASTER_KEY: str | None = None  # Master key for split-key encryption
     SIGNING_KEY_PATH: str | None = None
     SIGNING_KID: str = Field(default="local")
     SMTP_HOST: str = Field(default="localhost")
     SMTP_PORT: int = Field(default=1025)
     SMTP_USER: str | None = None
     SMTP_PASS: str | None = None
-    DB_URL: str = Field(default="postgresql://keybridge_user:keybridge_pass@localhost:5432/keybridge_db")
+    SMTP_USE_TLS: bool = Field(default=False)
+    DB_URL: str = Field(default="postgresql://keybridge_user:keybridge_pass@localhost:5432/keybridge")
     REDIS_URL: str = Field(default="redis://localhost:6379/0")
     TOKEN_EXPIRY_SECONDS: int = Field(default=300)
-    LOG_LEVEL: str = Field(default="DEBUG")
+    LOG_LEVEL: str = Field(default="INFO")
+    ENCRYPTED_FILES_DIR: str = Field(default="./data/encrypted_messages")
+    MAX_UPLOAD_SIZE_MB: int = Field(default=100)
+    DEFAULT_KEY_EXPIRY_HOURS: int = Field(default=24)
+    DEFAULT_MAX_DOWNLOADS: int = Field(default=-1)
 
     class Config:
         extra = "ignore"

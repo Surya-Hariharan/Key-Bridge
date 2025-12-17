@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Create directories
-RUN mkdir -p logs agent_models data/encrypted_messages
+RUN mkdir -p logs data/encrypted_messages
 
 # Create non-root user
 RUN groupadd -r appuser && useradd -r -g appuser appuser
@@ -32,7 +32,7 @@ RUN chown -R appuser:appuser /app
 USER appuser
 
 # Expose port
-EXPOSE 8000
+EXPOSE 5000
 
 # Default command
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "app/main.py"]
