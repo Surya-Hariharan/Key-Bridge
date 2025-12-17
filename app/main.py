@@ -623,6 +623,327 @@ def create_app():
             logger.error("Get crypto status endpoint error", error=str(e))
             return jsonify({'error': 'Failed to get crypto status'}), 500
     
+    # ============================================
+    # FILE ENCRYPTION ENDPOINTS
+    # ============================================
+    
+    from .services.file_encryption_service import FileEncryptionService
+    from .services.oob_email_service import OOBEmailService
+    from .utils.split_key import SplitKeyManager
+    from werkzeug.utils import secure_filename
+    
+    @app.route('/sessions/<session_id>/upload', methods=['POST'])
+    @require_auth
+    def upload_file(session_id):
+        """
+        Upload and encrypt file for a session.
+        Splits key and sends client half via email.
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Only sender can upload
+            if session['sender_id'] != g.user_id:
+                return jsonify({'error': 'Only sender can upload files'}), 403
+            
+            # Check if file already uploaded
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    "SELECT id FROM encrypted_files WHERE session_id = %s",
+                    (session_id,)
+                )
+                if cursor.fetchone():
+                    return jsonify({'error': 'File already uploaded for this session'}), 400
+            
+            # Get file from request
+            if 'file' not in request.files:
+                return jsonify({'error': 'No file provided'}), 400
+            
+            file = request.files['file']
+            
+            if file.filename == '':
+                return jsonify({'error': 'No file selected'}), 400
+            
+            # Read file data
+            file_data = file.read()
+            
+            if len(file_data) == 0:
+                return jsonify({'error': 'File is empty'}), 400
+            
+            # Get upload parameters
+            max_downloads = int(request.form.get('max_downloads', -1))
+            key_expiry_hours = int(request.form.get('key_expiry_hours', 24))
+            
+            # Get sender's private key from request (client stores this)
+            private_key_hex = request.form.get('private_key')
+            if not private_key_hex:
+                return jsonify({'error': 'private_key required'}), 400
+            
+            try:
+                private_key = bytes.fromhex(private_key_hex)
+            except:
+                return jsonify({'error': 'Invalid private_key format'}), 400
+            
+            # Get receiver's public key from database
+            public_keys = CryptoEnforcementService.get_session_public_keys(session_id)
+            
+            if not public_keys or not public_keys['public_b']:
+                return jsonify({'error': 'Session crypto not complete - receiver must activate first'}), 400
+            
+            # Upload and encrypt
+            result = FileEncryptionService.upload_and_encrypt_file(
+                session_id=session_id,
+                user_id=g.user_id,
+                private_key=private_key,
+                peer_public_key=public_keys['public_b'],
+                file_data=file_data,
+                original_filename=secure_filename(file.filename),
+                content_type=file.content_type,
+                max_downloads=max_downloads,
+                key_expiry_hours=key_expiry_hours
+            )
+            
+            if not result:
+                return jsonify({'error': 'File encryption failed'}), 500
+            
+            # Send OOB email with client key half
+            email_sent = OOBEmailService.send_key_fragment_email(
+                session_id=session_id,
+                recipient_email=result['receiver_email'],
+                client_half_encoded=result['client_half_encoded'],
+                sender_name=g.current_user.get('email'),
+                expires_at=datetime.fromisoformat(result['expires_at'])
+            )
+            
+            if not email_sent:
+                logger.warning("Failed to send OOB email", session_id=session_id)
+            
+            # Log upload
+            AuditLogger.log_event(
+                action='FILE_UPLOADED',
+                resource_type='encrypted_file',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=result['file_id'],
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={
+                    'filename': result['original_filename'],
+                    'size': result['file_size'],
+                    'email_sent': email_sent
+                }
+            )
+            
+            return jsonify({
+                'message': 'File uploaded and encrypted successfully',
+                'file_id': result['file_id'],
+                'session_id': session_id,
+                'original_filename': result['original_filename'],
+                'file_size': result['file_size'],
+                'encrypted_size': result['encrypted_size'],
+                'expires_at': result['expires_at'],
+                'max_downloads': result['max_downloads'],
+                'oob_email_sent': email_sent
+            }), 201
+            
+        except Exception as e:
+            logger.error("Upload file endpoint error", error=str(e))
+            return jsonify({'error': 'File upload failed'}), 500
+    
+    @app.route('/sessions/<session_id>/access', methods=['POST'])
+    @require_auth
+    def access_file(session_id):
+        """
+        Access encrypted file by providing client key half.
+        Returns access token for download.
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Get client key half from request
+            data = request.get_json()
+            if not data or 'client_key_half' not in data:
+                return jsonify({'error': 'client_key_half required'}), 400
+            
+            client_half_encoded = data['client_key_half']
+            
+            # Validate and get access
+            access_info = FileEncryptionService.access_file_with_key(
+                session_id=session_id,
+                user_id=g.user_id,
+                client_half_encoded=client_half_encoded
+            )
+            
+            if not access_info:
+                # Log failed access attempt
+                AuditLogger.log_event(
+                    action='FILE_ACCESS_DENIED',
+                    resource_type='encrypted_file',
+                    status='FAILURE',
+                    user_id=g.user_id,
+                    session_id=session_id,
+                    ip_address=request.remote_addr,
+                    user_agent=request.headers.get('User-Agent'),
+                    metadata={'reason': 'Invalid key or expired'}
+                )
+                
+                return jsonify({'error': 'Access denied - invalid key or expired'}), 403
+            
+            # Mark OOB as accessed
+            OOBEmailService.mark_oob_accessed(session_id)
+            
+            # Log successful access
+            AuditLogger.log_event(
+                action='FILE_ACCESS_GRANTED',
+                resource_type='encrypted_file',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=access_info['file_id'],
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            # Store session key in Flask session for download
+            # (In production, use secure token or temporary cache)
+            from flask import session as flask_session
+            flask_session[f'file_access_{session_id}'] = {
+                'session_key': access_info['session_key'].hex(),
+                'nonce': access_info['nonce'].hex(),
+                'tag': access_info['tag'].hex(),
+                'file_path': access_info['file_path'],
+                'filename': access_info['original_filename']
+            }
+            
+            return jsonify({
+                'message': 'File access granted',
+                'session_id': session_id,
+                'file_id': access_info['file_id'],
+                'filename': access_info['original_filename'],
+                'file_size': access_info['file_size'],
+                'download_count': access_info['download_count'],
+                'max_downloads': access_info['max_downloads'],
+                'access_granted': True
+            }), 200
+            
+        except Exception as e:
+            logger.error("Access file endpoint error", error=str(e))
+            return jsonify({'error': 'File access failed'}), 500
+    
+    @app.route('/sessions/<session_id>/download', methods=['GET'])
+    @require_auth
+    def download_file(session_id):
+        """
+        Download and decrypt file after access granted.
+        Requires prior access grant.
+        """
+        try:
+            from flask import session as flask_session, send_file
+            from io import BytesIO
+            
+            # Check if access was granted
+            access_key = f'file_access_{session_id}'
+            if access_key not in flask_session:
+                return jsonify({'error': 'Access not granted - call /access first'}), 403
+            
+            access_info = flask_session[access_key]
+            
+            # Convert back from hex
+            session_key = bytes.fromhex(access_info['session_key'])
+            nonce = bytes.fromhex(access_info['nonce'])
+            tag = bytes.fromhex(access_info['tag'])
+            
+            # Download and decrypt
+            plaintext = FileEncryptionService.download_and_decrypt_file(
+                session_id=session_id,
+                user_id=g.user_id,
+                session_key=session_key,
+                nonce=nonce,
+                tag=tag,
+                file_path=access_info['file_path']
+            )
+            
+            if not plaintext:
+                return jsonify({'error': 'File decryption failed'}), 500
+            
+            # Clear access token after successful download
+            flask_session.pop(access_key, None)
+            
+            # Log download
+            AuditLogger.log_event(
+                action='FILE_DOWNLOADED',
+                resource_type='encrypted_file',
+                user_id=g.user_id,
+                session_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={'filename': access_info['filename']}
+            )
+            
+            # Send file
+            return send_file(
+                BytesIO(plaintext),
+                mimetype='application/octet-stream',
+                as_attachment=True,
+                download_name=access_info['filename']
+            )
+            
+        except Exception as e:
+            logger.error("Download file endpoint error", error=str(e))
+            return jsonify({'error': 'File download failed'}), 500
+    
+    @app.route('/sessions/<session_id>/revoke-key', methods=['POST'])
+    @require_auth
+    def revoke_key_fragment(session_id):
+        """
+        Revoke key fragment to prevent further access (sender only).
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Only sender can revoke
+            if session['sender_id'] != g.user_id:
+                return jsonify({'error': 'Only sender can revoke keys'}), 403
+            
+            data = request.get_json()
+            reason = data.get('reason', 'Revoked by sender') if data else 'Revoked by sender'
+            
+            success = FileEncryptionService.revoke_key_fragment(session_id, reason)
+            
+            if not success:
+                return jsonify({'error': 'Key revocation failed'}), 500
+            
+            # Log revocation
+            AuditLogger.log_event(
+                action='KEY_REVOKED',
+                resource_type='key_fragment',
+                user_id=g.user_id,
+                session_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={'reason': reason}
+            )
+            
+            return jsonify({
+                'message': 'Key fragment revoked successfully',
+                'session_id': session_id
+            }), 200
+            
+        except Exception as e:
+            logger.error("Revoke key endpoint error", error=str(e))
+            return jsonify({'error': 'Key revocation failed'}), 500
+    
     logger.info("Flask application initialized successfully")
     return app
 

@@ -1,37 +1,40 @@
-# DH Research Backend
+# Key-Bridge
 
-## Enhanced Diffie-Hellman with Automated Signed Out-of-Band Key Delivery + Agentic AI
+## Secure File Sharing with Cryptographic Enforcement and Split-Key Protection
 
-A production-grade research backend implementing enhanced DH key exchange with split key delivery and autonomous AI risk assessment.
+A production-grade secure file sharing system implementing X25519 Diffie-Hellman key exchange with Variable Round Hash tamper detection and split-key encryption.
 
-## 🔬 Research Focus
+## 🔬 Core Features
 
-This project implements a novel approach to secure file sharing that combines:
+This project implements a comprehensive secure file sharing system:
 
-1. **Enhanced X25519 ECDH Key Exchange** - Modern elliptic curve cryptography for efficient key establishment
-2. **Split Key Delivery Protocol** - Human-friendly 16-character keys split into in-band and out-of-band halves
-3. **Agentic AI Security Monitoring** - Groq-powered LLM risk assessment with autonomous response capabilities
-4. **Production-Grade Architecture** - Full containerized deployment with comprehensive monitoring
+1. **X25519 Diffie-Hellman Key Exchange** - Modern elliptic curve cryptography for secure key agreement
+2. **Variable Round Hash (VRH)** - Tamper detection with 100-10,000 rounds of SHA-256
+3. **Split-Key File Encryption** - AES-256-GCM with keys split between database and OOB email
+4. **Session Management** - Complete lifecycle management with audit logging
+5. **Role-Based Access Control** - Admin and user roles with permission enforcement
 
 ## 🏗️ Architecture
 
 ### Core Components
 
-- **FastAPI Application** - RESTful API with async support
-- **PostgreSQL Database** - Relational data with ACID compliance
-- **Redis Cache** - Session storage and Celery broker
-- **Celery Workers** - Background task processing
-- **MailHog** - Email delivery testing (development)
-- **AI Agent Service** - Groq LLM-based security monitoring
+- **Flask 3.0 Application** - RESTful API with raw PostgreSQL access
+- **PostgreSQL Database** - Direct psycopg2 connection pooling (no ORM)
+- **X25519 Cryptography** - Server-side DH key agreement
+- **AES-256-GCM** - Authenticated encryption with 12-byte nonces
+- **SMTP Email** - Out-of-band key fragment delivery
+- **Audit Logging** - Complete operation trail
 
 ### Security Features
 
-- **X25519 ECDH** - Elliptic curve Diffie-Hellman key exchange
-- **AES-GCM Encryption** - Authenticated encryption for file data
-- **HKDF Key Derivation** - HMAC-based key derivation function
-- **JWT Authentication** - Stateless token-based auth
-- **HMAC Verification** - Key half integrity verification
-- **Anomaly Detection** - Groq LLaMA 3 AI for intelligent risk assessment
+- **X25519 Elliptic Curve DH** - 32-byte ephemeral keys, never stored
+- **Variable Round Hash** - Entropy-based tamper detection (100-10,000 rounds)
+- **Split-Key Encryption** - Server half encrypted, client half via email
+- **AES-256-GCM** - Authenticated encryption with integrity verification
+- **HKDF-SHA256** - Key derivation from shared secrets
+- **JWT Authentication** - Stateless token-based access control
+- **Argon2id Password Hashing** - Memory-hard password storage
+- **Audit Logging** - All operations tracked with user context
 
 ## 🚀 Quick Start
 
