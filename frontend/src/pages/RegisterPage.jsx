@@ -5,6 +5,7 @@ import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowLeft, FiCheck, FiX } from 'reac
 import { authAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
+import Aurora from '../components/Aurora'
 
 const RegisterPage = () => {
   const navigate = useNavigate()
@@ -130,12 +131,22 @@ const RegisterPage = () => {
   const strength = getPasswordStrength()
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-secondary-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gray-950 relative overflow-hidden p-4">
+      {/* Aurora Background */}
+      <div className="fixed inset-0 z-0">
+        <Aurora
+          colorStops={["#3A29FF", "#FF94B4", "#FF3232"]}
+          blend={0.5}
+          amplitude={1.0}
+          speed={0.5}
+        />
+      </div>
+      
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-md"
+        className="w-full max-w-md relative z-10"
       >
         <Link
           to="/"
