@@ -423,7 +423,7 @@ const RegisterPage = () => {
                         Creating...
                       </>
                     ) : (
-                      `Create Account as ${userType === 'admin' ? '👑 Admin' : '👤 User'}`
+                      `Create Account as ${userType === 'admin' ? 'Admin' : 'User'}`
                     )}
                   </button>
                 </div>

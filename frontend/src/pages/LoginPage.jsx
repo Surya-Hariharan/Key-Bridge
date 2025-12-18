@@ -238,10 +238,10 @@ const LoginPage = () => {
               {loading ? (
                 <>
                   <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent mr-2" />
-                  Signing in as {userType === 'admin' ? '👑 Admin' : '👤 User'}...
+                  Signing in as {userType === 'admin' ? 'Admin' : 'User'}...
                 </>
               ) : (
-                `Sign In as ${userType === 'admin' ? '👑 Admin' : '👤 User'}`
+                `Sign In as ${userType === 'admin' ? 'Admin' : 'User'}`
               )}
             </button>
           </form>
