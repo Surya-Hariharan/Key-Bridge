@@ -154,14 +154,18 @@ export const ChromaGrid = ({
             cursor: c.url ? 'pointer' : 'default'
           }}
         >
-          <div className="chroma-img-wrapper">
-            <img src={c.image} alt={c.title} loading="lazy" />
-          </div>
+          {c.image ? (
+            <div className="chroma-img-wrapper">
+              <img src={c.image} alt={c.title} loading="lazy" />
+            </div>
+          ) : (
+            <div className="chroma-number-wrapper">
+              <span className="chroma-number">{c.title}</span>
+            </div>
+          )}
           <footer className="chroma-info">
-            <h3 className="name">{c.title}</h3>
-            {c.handle && <span className="handle">{c.handle}</span>}
-            <p className="role">{c.subtitle}</p>
-            {c.location && <span className="location">{c.location}</span>}
+            <h3 className="name">{c.subtitle}</h3>
+            <p className="role">{c.handle}</p>
           </footer>
         </article>
       ))}

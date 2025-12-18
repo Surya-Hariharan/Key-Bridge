@@ -192,10 +192,10 @@ const LandingPage = () => {
             className="text-center mb-16"
           >
             <h2 className="text-4xl font-bold text-white mb-4">
-              What Makes Key-Bridge Unique?
+              How Key-Bridge Works
             </h2>
             <p className="text-xl text-gray-200 max-w-2xl mx-auto">
-              Revolutionary features that set us apart from traditional file transfer services
+              End-to-end encrypted file transfer in 6 simple steps
             </p>
           </motion.div>
 
@@ -203,50 +203,44 @@ const LandingPage = () => {
             <ChromaGrid 
               items={[
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+agDwvdGV4dD48L3N2Zz4=',
-                  title: '🚀 Client-Side Encryption',
-                  subtitle: 'Files encrypted in your browser before upload. Server NEVER accesses plaintext. True zero-knowledge architecture. Your data, your keys, your control. Industry-first approach to file security.',
-                  handle: 'Innovation #1',
+                  title: 'Step 1',
+                  subtitle: 'Create Session',
+                  handle: 'Enter recipient email and set file expiration time. Upload file with drag-and-drop (up to 100MB).',
                   borderColor: '#8B5CF6',
                   gradient: 'linear-gradient(145deg, #8B5CF6, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+XneKAneKZpO+4jzwvdGV4dD48L3N2Zz4=',
-                  title: '🗝️♤ Out-of-Band Token',
-                  subtitle: 'Unique OOB (Out-of-Band) authentication token sent via separate secure channel. Multi-factor verification ensures only intended recipient accesses files. Patent-pending security protocol.',
-                  handle: 'Innovation #2',
+                  title: 'Step 2',
+                  subtitle: 'Diffie-Hellman Key Exchange',
+                  handle: 'Automatic 2048-bit key generation establishes shared secret. No keys transmitted over network.',
                   borderColor: '#EC4899',
                   gradient: 'linear-gradient(180deg, #EC4899, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+4pqh77iPPC90ZXh0Pjwvc3ZnPg==',
-                  title: '⚡ Real-Time MITM Detection',
-                  subtitle: 'Advanced cryptographic signature verification detects man-in-the-middle attacks in real-time. Automated alerts and session termination. First file transfer service with active threat monitoring.',
-                  handle: 'Innovation #3',
+                  title: 'Step 3',
+                  subtitle: 'Client-Side Encryption',
+                  handle: 'File encrypted in your browser using AES-256-GCM. Server never sees plaintext. Zero-knowledge.',
                   borderColor: '#A78BFA',
                   gradient: 'linear-gradient(165deg, #A78BFA, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+MkzwvdGV4dD48L3N2Zz4=',
-                  title: '🌓 Perfect Forward Secrecy',
-                  subtitle: 'Each session generates unique ephemeral keys using Diffie-Hellman 2048-bit protocol. Compromised future keys cannot decrypt past sessions. Military-grade protection for your sensitive data.',
-                  handle: 'Innovation #4',
+                  title: 'Step 4',
+                  subtitle: 'Secure Upload',
+                  handle: 'Encrypted file transferred via TLS 1.3. Progress tracking with pause/resume support.',
                   borderColor: '#F472B6',
                   gradient: 'linear-gradient(195deg, #F472B6, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+TiTwvdGV4dD48L3N2Zz4=',
-                  title: '📉 Automated Expiration',
-                  subtitle: 'Smart auto-deletion system removes encrypted files after expiry or successful download. Configurable retention policies. Zero data persistence. Compliance-ready for GDPR, HIPAA, and SOC 2.',
-                  handle: 'Innovation #5',
+                  title: 'Step 5',
+                  subtitle: 'OOB Token Delivery',
+                  handle: 'Recipient receives secure email with authentication token. One-time access link included.',
                   borderColor: '#C084FC',
                   gradient: 'linear-gradient(225deg, #C084FC, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+TizwvdGV4dD48L3N2Zz4=',
-                  title: '📋 Immutable Audit Trail',
-                  subtitle: 'Blockchain-inspired immutable logging tracks every action. Tamper-proof records for compliance and forensics. Complete transparency without compromising privacy. Enterprise-grade accountability.',
-                  handle: 'Innovation #6',
+                  title: 'Step 6',
+                  subtitle: 'Decrypt & Download',
+                  handle: 'Recipient authenticates and downloads. File decrypted client-side. Session auto-expires.',
                   borderColor: '#E879F9',
                   gradient: 'linear-gradient(135deg, #E879F9, #000)',
                 }

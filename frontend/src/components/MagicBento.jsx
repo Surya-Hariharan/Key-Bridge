@@ -10,39 +10,45 @@ const MOBILE_BREAKPOINT = 768;
 const cardData = [
   {
     color: '#060010',
-    title: '🔐 Create Session',
-    description: 'Start by entering recipient email address. Our system validates and creates a unique session ID. You can upload files up to 100MB with drag-and-drop support. Set expiration time and add optional password protection for extra security.',
-    label: 'Step 1'
+    title: '�️ Zero-Knowledge Architecture',
+    description: 'Server never sees your plaintext data. All encryption happens in your browser before upload.',
+    label: 'Core Innovation',
+    size: 'small'
   },
   {
     color: '#060010',
-    title: '🔑 Key Exchange',
-    description: 'Diffie-Hellman protocol (2048-bit) automatically establishes shared secret between sender and recipient. No keys are transmitted over network. Perfect forward secrecy ensures past sessions remain secure even if future keys are compromised.',
-    label: 'Step 2'
+    title: '🔐 Military-Grade Encryption',
+    description: 'AES-256-GCM with authenticated encryption. Each file gets unique IV and authentication tag.',
+    label: 'Security First',
+    size: 'small'
   },
   {
     color: '#060010',
-    title: '🔒 Encryption',
-    description: 'Your file is encrypted client-side using AES-256-GCM with authenticated encryption. Server never sees plaintext. Each file gets unique IV (Initialization Vector) and authentication tag for tamper detection. Zero-knowledge architecture.',
-    label: 'Step 3'
+    title: '🗝️ Out-of-Band Authentication',
+    description: 'Revolutionary OOB token system delivers decryption keys through separate secure channel via email. This patent-pending dual-channel approach means even if someone intercepts your file, they cannot access it without the separately delivered authentication token. Multi-factor verification ensures only the intended recipient can decrypt and download. No other file transfer service offers this level of protection.',
+    label: 'Patent Pending',
+    size: 'large'
   },
   {
     color: '#060010',
-    title: '📤 Upload Transfer',
-    description: 'Encrypted payload is transferred to secure servers via TLS 1.3. Files are stored with end-to-end encryption. Auto-deletion after expiry. Progress tracking, pause/resume support, and retry on failure ensure reliable delivery.',
-    label: 'Step 4'
+    title: '⚡ Real-Time MITM Detection',
+    description: 'Advanced cryptographic signature verification continuously monitors for man-in-the-middle attacks during every phase of file transfer. Our system uses asymmetric key verification and blockchain-inspired integrity checks to detect tampering in milliseconds. Automated alerts immediately notify both parties and terminate compromised sessions. Industry-first active threat monitoring provides unprecedented security confidence.',
+    label: 'Active Monitoring',
+    size: 'large'
   },
   {
     color: '#060010',
-    title: '📧 Secure Notification',
-    description: 'Recipient receives Out-of-Band (OOB) token via email. Token contains session ID and decryption parameters. Multi-factor authentication required. Email includes expiration time and sender verification. One-time access link provided.',
-    label: 'Step 5'
+    title: '🌓 Perfect Forward Secrecy',
+    description: 'Diffie-Hellman 2048-bit ephemeral keys ensure past sessions stay secure even if future keys are compromised.',
+    label: 'Future Proof',
+    size: 'small'
   },
   {
     color: '#060010',
-    title: '✅ Decrypt & Download',
-    description: 'Recipient authenticates with OOB token. File is decrypted client-side with shared secret. Integrity verified via HMAC. Recipient confirms file authenticity. Download completes and session auto-expires. Full audit trail maintained.',
-    label: 'Step 6'
+    title: '📋 Immutable Audit Trail',
+    description: 'Blockchain-inspired tamper-proof logging. Every action is cryptographically signed and timestamped.',
+    label: 'Full Transparency',
+    size: 'small'
   }
 ];
 
