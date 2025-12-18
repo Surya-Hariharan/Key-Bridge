@@ -4,8 +4,19 @@ import { FiShield, FiLock, FiZap, FiArrowRight, FiCheck } from 'react-icons/fi'
 import Aurora from '../components/Aurora'
 import ChromaGrid from '../components/ChromaGrid'
 import MagicBento from '../components/MagicBento'
+import { Navbar, NavBody, NavItems, MobileNav, MobileNavHeader, MobileNavMenu, MobileNavToggle, NavbarLogo, NavbarButton } from '../components/AnimatedNavbar'
+import { useState } from 'react'
+import Logo from '../components/Logo'
 
 const LandingPage = () => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const navItems = [
+    { name: "Features", link: "#features" },
+    { name: "How It Works", link: "#how-it-works" },
+    { name: "Why Us", link: "#why-us" },
+  ];
+
   const features = [
     {
       icon: FiShield,
@@ -38,35 +49,58 @@ const LandingPage = () => {
       
       {/* Content overlay */}
       <div className="relative z-10">
-      {/* Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-gray-950/40 backdrop-blur-xl border-b border-purple-500/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center shadow-lg shadow-purple-500/50">
-                <span className="text-white font-bold text-xl">KB</span>
-              </div>
-              <span className="ml-3 text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-                Key-Bridge
-              </span>
-            </div>
-            <div className="flex items-center space-x-4">
+      {/* Animated Glass Navbar */}
+      <Navbar>
+        {/* Desktop Navbar */}
+        <NavBody>
+          <NavbarLogo />
+          <NavItems items={navItems} />
+          <div className="flex items-center space-x-3 relative z-20">
+            <NavbarButton href="/login" as={Link} to="/login" variant="secondary">
+              Login
+            </NavbarButton>
+            <NavbarButton href="/register" as={Link} to="/register" variant="primary">
+              Get Started
+            </NavbarButton>
+          </div>
+        </NavBody>
+
+        {/* Mobile Navbar */}
+        <MobileNav>
+          <MobileNavHeader>
+            <NavbarLogo />
+            <MobileNavToggle isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
+          </MobileNavHeader>
+          <MobileNavMenu isOpen={isOpen} onClose={() => setIsOpen(false)}>
+            {navItems.map((item, idx) => (
+              <a
+                key={idx}
+                href={item.link}
+                onClick={() => setIsOpen(false)}
+                className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
+              >
+                {item.name}
+              </a>
+            ))}
+            <div className="flex flex-col gap-3 w-full pt-4 border-t border-purple-500/20">
               <Link
                 to="/login"
-                className="px-5 py-2 text-gray-300 hover:text-purple-400 border border-purple-500/30 rounded-lg hover:bg-purple-500/10 transition-all font-medium"
+                onClick={() => setIsOpen(false)}
+                className="w-full text-center px-5 py-2 text-gray-300 border border-purple-500/30 rounded-lg hover:bg-purple-500/10 transition-all font-medium"
               >
                 Login
               </Link>
               <Link
                 to="/register"
-                className="px-5 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all font-medium"
+                onClick={() => setIsOpen(false)}
+                className="w-full text-center px-5 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all font-medium"
               >
-                Get Started Free
+                Get Started
               </Link>
             </div>
-          </div>
-        </div>
-      </nav>
+          </MobileNavMenu>
+        </MobileNav>
+      </Navbar>
 
       {/* Hero Section */}
       <section className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
@@ -282,9 +316,7 @@ const LandingPage = () => {
       <footer className="bg-gray-950/60 backdrop-blur-xl text-gray-400 py-12 px-4 sm:px-6 lg:px-8 border-t border-purple-500/20">
         <div className="max-w-7xl mx-auto text-center">
           <div className="flex items-center justify-center mb-4">
-            <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center shadow-lg shadow-purple-500/50">
-              <span className="text-white font-bold">KB</span>
-            </div>
+            <Logo size="small" />
             <span className="ml-3 text-xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">Key-Bridge</span>
           </div>
           <p className="mb-4 text-gray-300">

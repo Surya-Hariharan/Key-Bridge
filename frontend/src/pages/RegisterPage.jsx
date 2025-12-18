@@ -6,6 +6,7 @@ import { authAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
 import Aurora from '../components/Aurora'
+import Logo from '../components/Logo'
 
 const RegisterPage = () => {
   const navigate = useNavigate()
@@ -159,8 +160,8 @@ const RegisterPage = () => {
 
         <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl shadow-purple-500/20 p-8">
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/50">
-              <span className="text-white font-bold text-2xl">KB</span>
+            <div className="flex items-center justify-center mx-auto mb-4">
+              <Logo size="large" />
             </div>
             <h1 className="text-3xl font-bold text-white mb-2">
               Create Account
