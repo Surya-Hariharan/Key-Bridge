@@ -199,7 +199,7 @@ const LandingPage = () => {
             </p>
           </motion.div>
 
-          <div style={{ height: '600px', position: 'relative' }}>
+          <div style={{ height: '700px', position: 'relative' }}>
             <ChromaGrid 
               items={[
                 {
