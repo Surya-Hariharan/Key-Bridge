@@ -10,15 +10,15 @@ const MOBILE_BREAKPOINT = 768;
 const cardData = [
   {
     color: '#060010',
-    title: '�️ Zero-Knowledge Architecture',
-    description: 'Server never sees your plaintext data. All encryption happens in your browser before upload.',
+    title: '🛡️ Zero-Knowledge Architecture',
+    description: 'Files encrypted in your browser before upload. Server never sees plaintext data or encryption keys.',
     label: 'Core Innovation',
     size: 'small'
   },
   {
     color: '#060010',
     title: '🔐 Military-Grade Encryption',
-    description: 'AES-256-GCM with authenticated encryption. Each file gets unique IV and authentication tag.',
+    description: 'AES-256-GCM with authenticated encryption. Unique IV and authentication tag for every file transfer.',
     label: 'Security First',
     size: 'small'
   },
@@ -39,14 +39,14 @@ const cardData = [
   {
     color: '#060010',
     title: '🌓 Perfect Forward Secrecy',
-    description: 'Diffie-Hellman 2048-bit ephemeral keys ensure past sessions stay secure even if future keys are compromised.',
+    description: 'Ephemeral Diffie-Hellman 2048-bit keys destroyed after use. Past sessions stay secure forever.',
     label: 'Future Proof',
     size: 'small'
   },
   {
     color: '#060010',
     title: '📋 Immutable Audit Trail',
-    description: 'Blockchain-inspired tamper-proof logging. Every action is cryptographically signed and timestamped.',
+    description: 'Blockchain-inspired tamper-proof logging. Every action cryptographically signed and timestamped.',
     label: 'Full Transparency',
     size: 'small'
   }

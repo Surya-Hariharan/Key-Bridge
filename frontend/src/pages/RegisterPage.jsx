@@ -211,7 +211,7 @@ const RegisterPage = () => {
                           : 'border-purple-500/30 bg-gray-800/40 text-gray-300 hover:border-purple-500/50 hover:bg-purple-500/10'
                       }`}
                     >
-                      👤 Regular User
+                      User
                     </button>
                     <button
                       type="button"
@@ -222,7 +222,7 @@ const RegisterPage = () => {
                           : 'border-pink-500/30 bg-gray-800/40 text-gray-300 hover:border-pink-500/50 hover:bg-pink-500/10'
                       }`}
                     >
-                      👑 Admin
+                      Admin
                     </button>
                   </div>
                 </div>
