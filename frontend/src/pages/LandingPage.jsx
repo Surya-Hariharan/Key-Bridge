@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { FiShield, FiLock, FiZap, FiArrowRight, FiCheck } from 'react-icons/fi'
 import Aurora from '../components/Aurora'
+import ChromaGrid from '../components/ChromaGrid'
 
 const LandingPage = () => {
   const features = [
@@ -210,6 +211,84 @@ const LandingPage = () => {
                 </p>
               </motion.div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Security Features with ChromaGrid */}
+      <section className="py-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            viewport={{ once: true }}
+            className="text-center mb-16"
+          >
+            <h2 className="text-4xl font-bold text-white mb-4">
+              Security at Every Layer
+            </h2>
+            <p className="text-xl text-gray-200 max-w-2xl mx-auto">
+              Explore our comprehensive security features designed to protect your data
+            </p>
+          </motion.div>
+
+          <div style={{ height: '600px', position: 'relative' }}>
+            <ChromaGrid 
+              items={[
+                {
+                  image: 'https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=300&h=300&fit=crop',
+                  title: 'AES-256-GCM',
+                  subtitle: 'Military-Grade Encryption',
+                  handle: 'Encryption',
+                  borderColor: '#3B82F6',
+                  gradient: 'linear-gradient(145deg, #3B82F6, #000)',
+                },
+                {
+                  image: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=300&h=300&fit=crop',
+                  title: 'Diffie-Hellman',
+                  subtitle: 'Secure Key Exchange',
+                  handle: 'Key Exchange',
+                  borderColor: '#10B981',
+                  gradient: 'linear-gradient(180deg, #10B981, #000)',
+                },
+                {
+                  image: 'https://images.unsplash.com/photo-1614064641938-3bbee52942c7?w=300&h=300&fit=crop',
+                  title: 'Zero Knowledge',
+                  subtitle: 'Privacy First Design',
+                  handle: 'Privacy',
+                  borderColor: '#F59E0B',
+                  gradient: 'linear-gradient(165deg, #F59E0B, #000)',
+                },
+                {
+                  image: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=300&h=300&fit=crop',
+                  title: 'MITM Detection',
+                  subtitle: 'Attack Prevention',
+                  handle: 'Security',
+                  borderColor: '#EF4444',
+                  gradient: 'linear-gradient(195deg, #EF4444, #000)',
+                },
+                {
+                  image: 'https://images.unsplash.com/photo-1633265486064-086b219458ec?w=300&h=300&fit=crop',
+                  title: 'Session Control',
+                  subtitle: 'Full Session Management',
+                  handle: 'Management',
+                  borderColor: '#8B5CF6',
+                  gradient: 'linear-gradient(225deg, #8B5CF6, #000)',
+                },
+                {
+                  image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=300&h=300&fit=crop',
+                  title: 'Audit Logs',
+                  subtitle: 'Complete Traceability',
+                  handle: 'Compliance',
+                  borderColor: '#06B6D4',
+                  gradient: 'linear-gradient(135deg, #06B6D4, #000)',
+                }
+              ]}
+              radius={300}
+              damping={0.45}
+              fadeOut={0.6}
+              ease="power3.out"
+            />
           </div>
         </div>
       </section>
