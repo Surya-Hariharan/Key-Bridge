@@ -11,6 +11,7 @@ const LoginPage = () => {
   const navigate = useNavigate()
   const { setAuth } = useAuthStore()
   const [formData, setFormData] = useState({ email: '', password: '' })
+  const [userType, setUserType] = useState('user')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
@@ -84,30 +85,61 @@ const LoginPage = () => {
         {/* Back button */}
         <Link
           to="/"
-          className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 mb-6 transition-colors"
+          className="inline-flex items-center text-white hover:text-purple-400 mb-6 transition-colors"
         >
           <FiArrowLeft className="mr-2" />
           Back to home
         </Link>
 
         {/* Login card */}
-        <div className="card">
+        <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl shadow-purple-500/20 p-8">
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-gradient-to-br from-primary-500 to-secondary-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/50">
               <span className="text-white font-bold text-2xl">KB</span>
             </div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+            <h1 className="text-3xl font-bold text-white mb-2">
               Welcome Back
             </h1>
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-gray-300">
               Sign in to your account to continue
             </p>
+          </div>
+
+          {/* User Type Selection */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-white mb-3">
+              Login As
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setUserType('user')}
+                className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${
+                  userType === 'user'
+                    ? 'border-purple-500 bg-purple-500/20 text-white shadow-lg shadow-purple-500/30'
+                    : 'border-purple-500/30 bg-gray-800/40 text-gray-300 hover:border-purple-500/50 hover:bg-purple-500/10'
+                }`}
+              >
+                👤 Regular User
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserType('admin')}
+                className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${
+                  userType === 'admin'
+                    ? 'border-pink-500 bg-pink-500/20 text-white shadow-lg shadow-pink-500/30'
+                    : 'border-pink-500/30 bg-gray-800/40 text-gray-300 hover:border-pink-500/50 hover:bg-pink-500/10'
+                }`}
+              >
+                👑 Admin
+              </button>
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Email field */}
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
                 Email Address
               </label>
               <div className="relative">
@@ -118,7 +150,11 @@ const LoginPage = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className={`input pl-12 ${errors.email ? 'border-red-500 focus:ring-red-500' : ''}`}
+                  className={`w-full pl-12 pr-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
+                    errors.email
+                      ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                      : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                  }`}
                   placeholder="you@example.com"
                   autoComplete="email"
                 />
@@ -127,7 +163,7 @@ const LoginPage = () => {
                 <motion.p
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="mt-1 text-sm text-red-600 dark:text-red-400"
+                  className="mt-1 text-sm text-red-400"
                 >
                   {errors.email}
                 </motion.p>
@@ -136,7 +172,7 @@ const LoginPage = () => {
 
             {/* Password field */}
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
                 Password
               </label>
               <div className="relative">
@@ -147,14 +183,18 @@ const LoginPage = () => {
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
-                  className={`input pl-12 pr-12 ${errors.password ? 'border-red-500 focus:ring-red-500' : ''}`}
+                  className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
+                    errors.password
+                      ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                      : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                  }`}
                   placeholder="Enter your password"
                   autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
                 >
                   {showPassword ? <FiEyeOff /> : <FiEye />}
                 </button>
@@ -163,7 +203,7 @@ const LoginPage = () => {
                 <motion.p
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="mt-1 text-sm text-red-600 dark:text-red-400"
+                  className="mt-1 text-sm text-red-400"
                 >
                   {errors.password}
                 </motion.p>
@@ -172,18 +212,18 @@ const LoginPage = () => {
 
             {/* Forgot password */}
             <div className="flex items-center justify-between">
-              <label className="flex items-center">
+              <label className="flex items-center cursor-pointer">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                  className="w-4 h-4 text-purple-500 bg-gray-800/60 border-purple-500/30 rounded focus:ring-purple-500/50"
                 />
-                <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">
+                <span className="ml-2 text-sm text-gray-300">
                   Remember me
                 </span>
               </label>
               <Link
                 to="/forgot-password"
-                className="text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+                className="text-sm text-purple-400 hover:text-purple-300 transition-colors"
               >
                 Forgot password?
               </Link>
@@ -193,26 +233,26 @@ const LoginPage = () => {
             <button
               type="submit"
               disabled={loading}
-              className="btn btn-primary w-full flex items-center justify-center"
+              className="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
             >
               {loading ? (
                 <>
-                  <div className="spinner mr-2" />
-                  Signing in...
+                  <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent mr-2" />
+                  Signing in as {userType === 'admin' ? '👑 Admin' : '👤 User'}...
                 </>
               ) : (
-                'Sign In'
+                `Sign In as ${userType === 'admin' ? '👑 Admin' : '👤 User'}`
               )}
             </button>
           </form>
 
           {/* Register link */}
           <div className="mt-6 text-center">
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-gray-300">
               Don't have an account?{' '}
               <Link
                 to="/register"
-                className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium"
+                className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
               >
                 Sign up
               </Link>

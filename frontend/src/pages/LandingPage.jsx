@@ -192,10 +192,10 @@ const LandingPage = () => {
             className="text-center mb-16"
           >
             <h2 className="text-4xl font-bold text-white mb-4">
-              Security at Every Layer
+              What Makes Key-Bridge Unique?
             </h2>
             <p className="text-xl text-gray-200 max-w-2xl mx-auto">
-              Explore our comprehensive security features designed to protect your data
+              Revolutionary features that set us apart from traditional file transfer services
             </p>
           </motion.div>
 
@@ -203,50 +203,50 @@ const LandingPage = () => {
             <ChromaGrid 
               items={[
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+UkjwvdGV4dD48L3N2Zz4=',
-                  title: '🔒 AES-256-GCM Encryption',
-                  subtitle: 'Military-grade encryption | 256-bit key | Authenticated encryption | Integrity protection',
-                  handle: 'Encryption',
+                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+agDwvdGV4dD48L3N2Zz4=',
+                  title: '🚀 Client-Side Encryption',
+                  subtitle: 'Files encrypted in your browser before upload. Server NEVER accesses plaintext. True zero-knowledge architecture. Your data, your keys, your control. Industry-first approach to file security.',
+                  handle: 'Innovation #1',
                   borderColor: '#8B5CF6',
                   gradient: 'linear-gradient(145deg, #8B5CF6, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+UkTwvdGV4dD48L3N2Zz4=',
-                  title: '🔑 Diffie-Hellman Protocol',
-                  subtitle: 'Secure key exchange | 2048-bit keys | Perfect forward secrecy | No key transmission',
-                  handle: 'Key Exchange',
+                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+XneKAneKZpO+4jzwvdGV4dD48L3N2Zz4=',
+                  title: '🗝️♤ Out-of-Band Token',
+                  subtitle: 'Unique OOB (Out-of-Band) authentication token sent via separate secure channel. Multi-factor verification ensures only intended recipient accesses files. Patent-pending security protocol.',
+                  handle: 'Innovation #2',
                   borderColor: '#EC4899',
                   gradient: 'linear-gradient(180deg, #EC4899, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+boeKAjeKYoO+4jzwvdGV4dD48L3N2Zz4=',
-                  title: '🛡️ Zero Knowledge Architecture',
-                  subtitle: 'Complete privacy | Server never sees plaintext | Client-side encryption | End-to-end security',
-                  handle: 'Privacy',
+                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+4pqh77iPPC90ZXh0Pjwvc3ZnPg==',
+                  title: '⚡ Real-Time MITM Detection',
+                  subtitle: 'Advanced cryptographic signature verification detects man-in-the-middle attacks in real-time. Automated alerts and session termination. First file transfer service with active threat monitoring.',
+                  handle: 'Innovation #3',
                   borderColor: '#A78BFA',
                   gradient: 'linear-gradient(165deg, #A78BFA, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+4pqg77iPPC90ZXh0Pjwvc3ZnPg==',
-                  title: '⚠️ MITM Attack Detection',
-                  subtitle: 'Real-time monitoring | Signature verification | Tamper detection | Attack prevention',
-                  handle: 'Security',
+                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+MkzwvdGV4dD48L3N2Zz4=',
+                  title: '🌓 Perfect Forward Secrecy',
+                  subtitle: 'Each session generates unique ephemeral keys using Diffie-Hellman 2048-bit protocol. Compromised future keys cannot decrypt past sessions. Military-grade protection for your sensitive data.',
+                  handle: 'Innovation #4',
                   borderColor: '#F472B6',
                   gradient: 'linear-gradient(195deg, #F472B6, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+OmjwvdGV4dD48L3N2Zz4=',
-                  title: '🎚️ Session Control Panel',
-                  subtitle: 'Full management | Create, pause, resume | Multi-factor auth | Access revocation',
-                  handle: 'Management',
+                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+TiTwvdGV4dD48L3N2Zz4=',
+                  title: '📉 Automated Expiration',
+                  subtitle: 'Smart auto-deletion system removes encrypted files after expiry or successful download. Configurable retention policies. Zero data persistence. Compliance-ready for GDPR, HIPAA, and SOC 2.',
+                  handle: 'Innovation #5',
                   borderColor: '#C084FC',
                   gradient: 'linear-gradient(225deg, #C084FC, #000)',
                 },
                 {
-                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+TnDwvdGV4dD48L3N2Zz4=',
-                  title: '📜 Comprehensive Audit Logs',
-                  subtitle: 'Complete traceability | Immutable records | Compliance ready | Activity monitoring',
-                  handle: 'Compliance',
+                  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSIwIDAgMzAwIDMwMCI+PHJlY3Qgd2lkdGg9IjMwMCIgaGVpZ2h0PSIzMDAiIGZpbGw9IiMwNjAwMTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZm9udC1zaXplPSI4MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+TizwvdGV4dD48L3N2Zz4=',
+                  title: '📋 Immutable Audit Trail',
+                  subtitle: 'Blockchain-inspired immutable logging tracks every action. Tamper-proof records for compliance and forensics. Complete transparency without compromising privacy. Enterprise-grade accountability.',
+                  handle: 'Innovation #6',
                   borderColor: '#E879F9',
                   gradient: 'linear-gradient(135deg, #E879F9, #000)',
                 }

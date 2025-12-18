@@ -11,37 +11,37 @@ const cardData = [
   {
     color: '#060010',
     title: '🔐 Create Session',
-    description: 'Enter recipient email and initiate secure transfer',
+    description: 'Start by entering recipient email address. Our system validates and creates a unique session ID. You can upload files up to 100MB with drag-and-drop support. Set expiration time and add optional password protection for extra security.',
     label: 'Step 1'
   },
   {
     color: '#060010',
     title: '🔑 Key Exchange',
-    description: 'Diffie-Hellman protocol establishes shared secret',
+    description: 'Diffie-Hellman protocol (2048-bit) automatically establishes shared secret between sender and recipient. No keys are transmitted over network. Perfect forward secrecy ensures past sessions remain secure even if future keys are compromised.',
     label: 'Step 2'
   },
   {
     color: '#060010',
     title: '🔒 Encryption',
-    description: 'AES-256-GCM encrypts your file end-to-end',
+    description: 'Your file is encrypted client-side using AES-256-GCM with authenticated encryption. Server never sees plaintext. Each file gets unique IV (Initialization Vector) and authentication tag for tamper detection. Zero-knowledge architecture.',
     label: 'Step 3'
   },
   {
     color: '#060010',
-    title: '📤 Upload',
-    description: 'Encrypted file securely stored on our servers',
+    title: '📤 Upload Transfer',
+    description: 'Encrypted payload is transferred to secure servers via TLS 1.3. Files are stored with end-to-end encryption. Auto-deletion after expiry. Progress tracking, pause/resume support, and retry on failure ensure reliable delivery.',
     label: 'Step 4'
   },
   {
     color: '#060010',
-    title: '📧 Notify',
-    description: 'Recipient receives secure OOB token via email',
+    title: '📧 Secure Notification',
+    description: 'Recipient receives Out-of-Band (OOB) token via email. Token contains session ID and decryption parameters. Multi-factor authentication required. Email includes expiration time and sender verification. One-time access link provided.',
     label: 'Step 5'
   },
   {
     color: '#060010',
-    title: '✅ Download',
-    description: 'Recipient decrypts and downloads file safely',
+    title: '✅ Decrypt & Download',
+    description: 'Recipient authenticates with OOB token. File is decrypted client-side with shared secret. Integrity verified via HMAC. Recipient confirms file authenticity. Download completes and session auto-expires. Full audit trail maintained.',
     label: 'Step 6'
   }
 ];

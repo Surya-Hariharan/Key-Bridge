@@ -92,9 +92,12 @@ export const sessionAPI = {
 // Admin API
 export const adminAPI = {
   getUsers: () => api.get('/admin/users'),
+  getStatistics: () => api.get('/admin/statistics'),
+  getSessions: () => api.get('/admin/sessions'),
   getMitmStatistics: () => api.get('/admin/mitm/statistics'),
   ingestMitm: (data) => api.post('/admin/mitm/ingest', data),
   triggerCleanup: (cleanupType) => api.post('/admin/cleanup/trigger', { cleanup_type: cleanupType }),
+  updateUser: (userId, data) => api.put(`/admin/users/${userId}`, data),
 }
 
 // Health API

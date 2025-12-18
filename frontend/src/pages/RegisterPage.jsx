@@ -12,6 +12,7 @@ const RegisterPage = () => {
   const { setAuth } = useAuthStore()
   const [step, setStep] = useState(1)
   const [formData, setFormData] = useState({ email: '', password: '', confirmPassword: '' })
+  const [userType, setUserType] = useState('user')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -150,42 +151,44 @@ const RegisterPage = () => {
       >
         <Link
           to="/"
-          className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 mb-6 transition-colors"
+          className="inline-flex items-center text-white hover:text-purple-400 mb-6 transition-colors"
         >
           <FiArrowLeft className="mr-2" />
           Back to home
         </Link>
 
-        <div className="card">
+        <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl shadow-purple-500/20 p-8">
           <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-gradient-to-br from-primary-500 to-secondary-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-purple-500/50">
               <span className="text-white font-bold text-2xl">KB</span>
             </div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+            <h1 className="text-3xl font-bold text-white mb-2">
               Create Account
             </h1>
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-gray-300">
               Join Key-Bridge for secure file transfers
             </p>
           </div>
 
           {/* Progress indicator */}
           <div className="flex items-center justify-center mb-8">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step >= 1 ? 'bg-primary-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
+              step >= 1 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
             }`}>
               1
             </div>
-            <div className={`w-16 h-1 ${step >= 2 ? 'bg-primary-500' : 'bg-gray-200 dark:bg-gray-700'}`} />
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-              step >= 2 ? 'bg-primary-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+            <div className={`w-16 h-1 ${
+              step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-800/60'
+            }`} />
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
+              step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
             }`}>
               2
             </div>
           </div>
 
           <form onSubmit={step === 1 ? (e) => { e.preventDefault(); handleNext(); } : handleSubmit}>
-            {/* Step 1: Email */}
+            {/* Step 1: Email & User Type */}
             {step === 1 && (
               <motion.div
                 initial={{ opacity: 0, x: -20 }}
@@ -193,8 +196,39 @@ const RegisterPage = () => {
                 exit={{ opacity: 0, x: 20 }}
                 className="space-y-6"
               >
+                {/* User Type Selection */}
                 <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-medium text-white mb-3">
+                    Register As
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setUserType('user')}
+                      className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${
+                        userType === 'user'
+                          ? 'border-purple-500 bg-purple-500/20 text-white shadow-lg shadow-purple-500/30'
+                          : 'border-purple-500/30 bg-gray-800/40 text-gray-300 hover:border-purple-500/50 hover:bg-purple-500/10'
+                      }`}
+                    >
+                      👤 Regular User
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUserType('admin')}
+                      className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${
+                        userType === 'admin'
+                          ? 'border-pink-500 bg-pink-500/20 text-white shadow-lg shadow-pink-500/30'
+                          : 'border-pink-500/30 bg-gray-800/40 text-gray-300 hover:border-pink-500/50 hover:bg-pink-500/10'
+                      }`}
+                    >
+                      👑 Admin
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
                     Email Address
                   </label>
                   <div className="relative">
@@ -205,7 +239,11 @@ const RegisterPage = () => {
                       name="email"
                       value={formData.email}
                       onChange={handleChange}
-                      className={`input pl-12 ${errors.email ? 'border-red-500 focus:ring-red-500' : ''}`}
+                      className={`w-full pl-12 pr-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
+                        errors.email
+                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                      }`}
                       placeholder="you@example.com"
                       autoComplete="email"
                       autoFocus
@@ -215,14 +253,14 @@ const RegisterPage = () => {
                     <motion.p
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-600 dark:text-red-400"
+                      className="mt-1 text-sm text-red-400"
                     >
                       {errors.email}
                     </motion.p>
                   )}
                 </div>
 
-                <button type="submit" className="btn btn-primary w-full">
+                <button type="submit" className="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/50 transition-all">
                   Continue
                 </button>
               </motion.div>
@@ -236,7 +274,7 @@ const RegisterPage = () => {
                 className="space-y-6"
               >
                 <div>
-                  <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
                     Password
                   </label>
                   <div className="relative">
@@ -247,7 +285,11 @@ const RegisterPage = () => {
                       name="password"
                       value={formData.password}
                       onChange={handleChange}
-                      className={`input pl-12 pr-12 ${errors.password ? 'border-red-500 focus:ring-red-500' : ''}`}
+                      className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
+                        errors.password
+                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                      }`}
                       placeholder="Create a strong password"
                       autoComplete="new-password"
                       autoFocus
@@ -255,7 +297,7 @@ const RegisterPage = () => {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
                     >
                       {showPassword ? <FiEyeOff /> : <FiEye />}
                     </button>
@@ -264,7 +306,7 @@ const RegisterPage = () => {
                     <motion.p
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-600 dark:text-red-400"
+                      className="mt-1 text-sm text-red-400"
                     >
                       {errors.password}
                     </motion.p>
@@ -278,20 +320,20 @@ const RegisterPage = () => {
                       className="mt-3"
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm text-gray-600 dark:text-gray-400">Password strength:</span>
+                        <span className="text-sm text-white">Password strength:</span>
                         <span className={`text-sm font-medium ${
-                          strength.score >= 4 ? 'text-green-600' : 
-                          strength.score >= 3 ? 'text-blue-600' :
-                          strength.score >= 2 ? 'text-yellow-600' : 'text-red-600'
+                          strength.score >= 4 ? 'text-pink-400' : 
+                          strength.score >= 3 ? 'text-purple-400' :
+                          strength.score >= 2 ? 'text-purple-300' : 'text-red-400'
                         }`}>
                           {strength.label}
                         </span>
                       </div>
-                      <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                      <div className="h-2 bg-gray-800/60 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${(strength.score / 5) * 100}%` }}
-                          className={`h-full ${strength.color}`}
+                          className="h-full bg-gradient-to-r from-purple-500 to-pink-500"
                         />
                       </div>
                     </motion.div>
@@ -310,11 +352,11 @@ const RegisterPage = () => {
                           className="flex items-center text-sm"
                         >
                           <div className={`w-5 h-5 rounded-full flex items-center justify-center mr-2 ${
-                            met ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
+                            met ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-700/60'
                           }`}>
-                            {met ? <FiCheck className="text-white" size={12} /> : <FiX className="text-gray-500" size={12} />}
+                            {met ? <FiCheck className="text-white" size={12} /> : <FiX className="text-gray-400" size={12} />}
                           </div>
-                          <span className={met ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}>
+                          <span className={met ? 'text-white font-medium' : 'text-gray-400'}>
                             {req.label}
                           </span>
                         </motion.div>
@@ -324,7 +366,7 @@ const RegisterPage = () => {
                 </div>
 
                 <div>
-                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-white mb-2">
                     Confirm Password
                   </label>
                   <div className="relative">
@@ -335,14 +377,18 @@ const RegisterPage = () => {
                       name="confirmPassword"
                       value={formData.confirmPassword}
                       onChange={handleChange}
-                      className={`input pl-12 pr-12 ${errors.confirmPassword ? 'border-red-500 focus:ring-red-500' : ''}`}
+                      className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
+                        errors.confirmPassword
+                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                      }`}
                       placeholder="Confirm your password"
                       autoComplete="new-password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
                     >
                       {showConfirmPassword ? <FiEyeOff /> : <FiEye />}
                     </button>
@@ -351,7 +397,7 @@ const RegisterPage = () => {
                     <motion.p
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-600 dark:text-red-400"
+                      className="mt-1 text-sm text-red-400"
                     >
                       {errors.confirmPassword}
                     </motion.p>
@@ -362,22 +408,22 @@ const RegisterPage = () => {
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="btn btn-secondary flex-1"
+                    className="flex-1 py-3 px-6 bg-transparent border-2 border-purple-500/50 text-white rounded-lg font-medium hover:bg-purple-500/20 hover:border-purple-400 transition-all shadow-md"
                   >
                     Back
                   </button>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn btn-primary flex-1"
+                    className="flex-1 py-3 px-6 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                   >
                     {loading ? (
                       <>
-                        <div className="spinner mr-2" />
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
                         Creating...
                       </>
                     ) : (
-                      'Create Account'
+                      `Create Account as ${userType === 'admin' ? '👑 Admin' : '👤 User'}`
                     )}
                   </button>
                 </div>
@@ -386,11 +432,11 @@ const RegisterPage = () => {
           </form>
 
           <div className="mt-6 text-center">
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-white">
               Already have an account?{' '}
               <Link
                 to="/login"
-                className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium"
+                className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
               >
                 Sign in
               </Link>
