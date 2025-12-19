@@ -61,20 +61,20 @@ const Dashboard = () => {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-3xl font-bold text-white">
             Welcome back, {user?.email?.split('@')[0]}!
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
+          <p className="text-gray-300 mt-1">
             Here's what's happening with your secure transfers
           </p>
         </div>
         <button
           onClick={handleCreateSession}
-          className="btn btn-primary flex items-center"
+          className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all flex items-center"
         >
           <FiPlus className="mr-2" />
           New Session
@@ -89,14 +89,14 @@ const Dashboard = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="card hover:shadow-xl transition-shadow"
+            className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/20 rounded-2xl p-6 hover:shadow-xl hover:shadow-purple-500/20 transition-all"
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm font-medium mb-1">
+                <p className="text-gray-400 text-sm font-medium mb-1">
                   {stat.label}
                 </p>
-                <p className="text-3xl font-bold text-gray-900 dark:text-white">
+                <p className="text-3xl font-bold text-white">
                   {stat.value}
                 </p>
               </div>
@@ -109,9 +109,9 @@ const Dashboard = () => {
       </div>
 
       {/* Recent sessions */}
-      <div className="card">
+      <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/20 rounded-2xl p-6">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h2 className="text-2xl font-bold text-white">
             Recent Sessions
           </h2>
         </div>
@@ -123,12 +123,12 @@ const Dashboard = () => {
         ) : sessions.length === 0 ? (
           <div className="text-center py-12">
             <FiLayers className="mx-auto text-gray-400 mb-4" size={48} />
-            <p className="text-gray-600 dark:text-gray-400 mb-4">
+            <p className="text-gray-300 mb-4">
               No sessions yet. Create your first secure transfer!
             </p>
             <button
               onClick={handleCreateSession}
-              className="btn btn-primary"
+              className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all"
             >
               Create Session
             </button>

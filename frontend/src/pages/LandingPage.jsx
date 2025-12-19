@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { FiShield, FiLock, FiZap, FiArrowRight, FiCheck } from 'react-icons/fi'
 import Aurora from '../components/Aurora'
@@ -7,11 +7,14 @@ import MagicBento from '../components/MagicBento'
 import { Navbar, NavBody, NavItems, MobileNav, MobileNavHeader, MobileNavMenu, MobileNavToggle, NavbarLogo, NavbarButton } from '../components/AnimatedNavbar'
 import { useState, useRef } from 'react'
 import Logo from '../components/Logo'
+import { useAuthStore } from '../store/authStore'
 
 const LandingPage = () => {
   const [isOpen, setIsOpen] = useState(false);
   const featuresRef = useRef(null);
   const howItWorksRef = useRef(null);
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const handleNavScroll = (section) => {
     const offset = 100; // Offset to account for navbar height
@@ -26,7 +29,11 @@ const LandingPage = () => {
   };
 
   const navItems = [
-    { name: "Dashboard", link: "/dashboard" },
+    { 
+      name: "Dashboard", 
+      link: "/dashboard",
+      requireAuth: true // Will redirect to login if not authenticated
+    },
     { name: "Features", link: "#features", onClick: () => handleNavScroll("features") },
     { name: "How It Works", link: "#how-it-works", onClick: () => handleNavScroll("how-it-works") },
   ];
@@ -86,16 +93,33 @@ const LandingPage = () => {
             <MobileNavToggle isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
           </MobileNavHeader>
           <MobileNavMenu isOpen={isOpen} onClose={() => setIsOpen(false)}>
-            {navItems.map((item, idx) => (
-              <a
-                key={idx}
-                href={item.link}
-                onClick={() => setIsOpen(false)}
-                className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
-              >
-                {item.name}
-              </a>
-            ))}
+            {navItems.map((item, idx) => {
+              const handleClick = (e) => {
+                setIsOpen(false);
+                if (item.requireAuth && !user) {
+                  e.preventDefault();
+                  navigate('/login');
+                } else if (item.onClick) {
+                  e.preventDefault();
+                  item.onClick();
+                }
+              };
+              
+              const isInternalLink = item.link.startsWith('/');
+              const Component = isInternalLink ? Link : 'a';
+              const linkProps = isInternalLink ? { to: item.link } : { href: item.link };
+              
+              return (
+                <Component
+                  key={idx}
+                  {...linkProps}
+                  onClick={handleClick}
+                  className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
+                >
+                  {item.name}
+                </Component>
+              );
+            })}
             <div className="flex flex-col gap-3 w-full pt-4 border-t border-purple-500/20">
               <Link
                 to="/login"

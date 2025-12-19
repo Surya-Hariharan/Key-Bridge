@@ -35,13 +35,13 @@ const Sidebar = ({ isOpen, onClose }) => {
         initial={{ x: -300 }}
         animate={{ x: isOpen ? 0 : -300 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        className="fixed left-0 top-16 bottom-0 w-64 bg-white dark:bg-gray-800 shadow-lg z-40 lg:translate-x-0 border-r border-gray-200 dark:border-gray-700 overflow-y-auto"
+        className="fixed left-0 top-16 bottom-0 w-64 bg-gray-900/40 backdrop-blur-xl shadow-lg z-40 lg:translate-x-0 border-r border-purple-500/20 overflow-y-auto"
       >
         {/* Close button for mobile */}
         <div className="lg:hidden flex justify-end p-4">
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="p-2 rounded-lg text-gray-300 hover:bg-purple-500/10 hover:text-purple-400"
           >
             <FiX size={20} />
           </button>
@@ -57,8 +57,8 @@ const Sidebar = ({ isOpen, onClose }) => {
               className={({ isActive }) =>
                 `flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-200 ${
                   isActive
-                    ? 'bg-primary-500 text-white shadow-lg'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50'
+                    : 'text-gray-300 hover:bg-purple-500/10 hover:text-purple-400'
                 }`
               }
             >
@@ -69,7 +69,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                   {isActive && (
                     <motion.div
                       layoutId="activeNav"
-                      className="absolute left-0 w-1 h-full bg-primary-600 rounded-r"
+                      className="absolute left-0 w-1 h-full bg-purple-600 rounded-r"
                       initial={false}
                       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
                     />

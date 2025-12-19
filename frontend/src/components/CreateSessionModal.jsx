@@ -56,17 +56,17 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md"
+          className="bg-gray-900/90 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl w-full max-w-md"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <div className="flex items-center justify-between p-6 border-b border-purple-500/20">
+            <h2 className="text-2xl font-bold text-white">
               Create New Session
             </h2>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+              className="text-gray-400 hover:text-purple-400 hover:bg-purple-500/10 rounded-lg p-1 transition-colors"
             >
               <FiX size={24} />
             </button>
@@ -75,7 +75,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
           {/* Form */}
           <form onSubmit={handleSubmit} className="p-6 space-y-6">
             <div>
-              <label htmlFor="receiver_email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label htmlFor="receiver_email" className="block text-sm font-medium text-gray-300 mb-2">
                 Receiver's Email Address
               </label>
               <div className="relative">
@@ -86,7 +86,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                   name="receiver_email"
                   value={formData.receiver_email}
                   onChange={handleChange}
-                  className={`input pl-12 ${errors.receiver_email ? 'border-red-500 focus:ring-red-500' : ''}`}
+                  className={`w-full pl-12 pr-4 py-3 bg-gray-800/50 border ${errors.receiver_email ? 'border-red-500' : 'border-purple-500/30'} rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all`}
                   placeholder="receiver@example.com"
                   autoFocus
                 />
@@ -95,7 +95,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                 <motion.p
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="mt-1 text-sm text-red-600 dark:text-red-400"
+                  className="mt-1 text-sm text-red-400"
                 >
                   {errors.receiver_email}
                 </motion.p>
@@ -106,14 +106,14 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"
+                className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg"
               >
-                <p className="text-sm text-red-600 dark:text-red-400">{errors.submit}</p>
+                <p className="text-sm text-red-400">{errors.submit}</p>
               </motion.div>
             )}
 
-            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-              <p className="text-sm text-blue-800 dark:text-blue-200">
+            <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4">
+              <p className="text-sm text-purple-200">
                 <strong>Note:</strong> The receiver will receive an OOB token to their email to establish a secure connection.
               </p>
             </div>
@@ -123,14 +123,14 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
               <button
                 type="button"
                 onClick={onClose}
-                className="btn btn-secondary flex-1"
+                className="flex-1 px-4 py-3 bg-gray-800/50 border border-purple-500/30 text-gray-300 rounded-lg font-semibold hover:bg-gray-700/50 transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="btn btn-primary flex-1"
+                className="flex-1 px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>

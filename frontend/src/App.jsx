@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import Dashboard from './pages/Dashboard'
 import SessionsPage from './pages/SessionsPage'
+import Profile from './pages/Profile'
 import AdminPanel from './pages/AdminPanel'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -31,6 +32,7 @@ function App() {
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/sessions" element={<SessionsPage />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/admin" element={
             <ProtectedRoute requireAdmin>
               <AdminPanel />

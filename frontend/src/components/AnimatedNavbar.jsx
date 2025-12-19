@@ -8,7 +8,8 @@ import {
 } from "motion/react";
 import React, { useRef, useState } from "react";
 import Logo from "./Logo";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuthStore } from "../store/authStore";
 
 export const Navbar = ({ children, className }) => {
   const ref = useRef(null);
@@ -75,6 +76,24 @@ export const NavBody = ({ children, className, visible }) => {
 
 export const NavItems = ({ items, className, onItemClick }) => {
   const [hovered, setHovered] = useState(null);
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+
+  const handleItemClick = (e, item) => {
+    // Check if item requires authentication
+    if (item.requireAuth && !user) {
+      e.preventDefault();
+      navigate('/login');
+      return;
+    }
+
+    if (item.onClick) {
+      e.preventDefault();
+      item.onClick();
+    } else if (onItemClick) {
+      onItemClick();
+    }
+  };
 
   return (
     <motion.div
@@ -93,14 +112,7 @@ export const NavItems = ({ items, className, onItemClick }) => {
           <Component
             {...linkProps}
             onMouseEnter={() => setHovered(idx)}
-            onClick={(e) => {
-              if (item.onClick) {
-                e.preventDefault();
-                item.onClick();
-              } else if (onItemClick) {
-                onItemClick();
-              }
-            }}
+            onClick={(e) => handleItemClick(e, item)}
             className="relative px-4 py-2 text-gray-300 hover:text-white transition-colors cursor-pointer"
             key={`link-${idx}`}
           >

@@ -72,12 +72,12 @@ const SessionCard = ({ session, onUpdate }) => {
   return (
     <motion.div
       layout
-      className="card hover:shadow-lg transition-shadow"
+      className="bg-gray-800/40 backdrop-blur-xl border border-purple-500/20 rounded-xl p-4 hover:shadow-lg hover:shadow-purple-500/20 transition-all"
     >
       <div className="flex items-center justify-between">
         <div className="flex-1">
           <div className="flex items-center space-x-3 mb-2">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h3 className="text-lg font-semibold text-white">
               Session: {session.session_id}
             </h3>
             <span className={`badge ${getStatusColor(session.status)}`}>
@@ -86,20 +86,20 @@ const SessionCard = ({ session, onUpdate }) => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-            <div className="flex items-center text-gray-600 dark:text-gray-400">
+            <div className="flex items-center text-gray-300">
               <FiUser className="mr-2" />
               <span>Sender: {session.sender_email || 'N/A'}</span>
             </div>
-            <div className="flex items-center text-gray-600 dark:text-gray-400">
+            <div className="flex items-center text-gray-300">
               <FiMail className="mr-2" />
               <span>Receiver: {session.receiver_email || 'N/A'}</span>
             </div>
-            <div className="flex items-center text-gray-600 dark:text-gray-400">
+            <div className="flex items-center text-gray-300">
               <FiClock className="mr-2" />
               <span>Created: {formatDate(session.created_at)}</span>
             </div>
             {session.expires_at && (
-              <div className="flex items-center text-gray-600 dark:text-gray-400">
+              <div className="flex items-center text-gray-300">
                 <FiClock className="mr-2" />
                 <span>Expires: {formatDate(session.expires_at)}</span>
               </div>
