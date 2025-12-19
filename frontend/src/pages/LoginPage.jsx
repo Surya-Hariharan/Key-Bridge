@@ -261,6 +261,15 @@ const LoginPage = () => {
           </div>
         </div>
       </motion.div>
+
+      {/* Footer */}
+      <footer className="absolute bottom-0 left-0 right-0 bg-gray-950/60 backdrop-blur-xl text-gray-400 py-6 px-4 border-t border-purple-500/20 z-10">
+        <div className="max-w-7xl mx-auto text-center">
+          <p className="text-sm text-gray-400">
+            © 2025 Key-Bridge. All rights reserved.
+          </p>
+        </div>
+      </footer>
     </div>
   )
 }
