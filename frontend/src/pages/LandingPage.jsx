@@ -135,12 +135,11 @@ const LandingPage = () => {
               </button>
             </div>
           </motion.div>
-
-
         </div>
       </section>
+          
 
-      {/* Features Section */}
+      {/* Feature Overview Section*/}
       <section className="py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <motion.div
@@ -150,53 +149,8 @@ const LandingPage = () => {
             className="text-center mb-16"
           >
             <h2 className="text-4xl font-bold text-white mb-4">
-              Why Choose Key-Bridge?
+              Features Overview
             </h2>
-            <p className="text-xl text-gray-200 max-w-2xl mx-auto">
-              Enterprise-grade security meets user-friendly design
-            </p>
-          </motion.div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {features.map((feature, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.2 }}
-                className="bg-gray-900/40 backdrop-blur-lg border border-purple-500/20 rounded-xl shadow-lg p-6 hover:shadow-2xl hover:shadow-purple-500/20 hover:bg-gray-900/60 transition-all duration-300"
-              >
-                <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-purple-500/50">
-                  <feature.icon size={32} className="text-white" />
-                </div>
-                <h3 className="text-2xl font-bold text-white mb-2">
-                  {feature.title}
-                </h3>
-                <p className="text-gray-300">
-                  {feature.description}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works Section */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <h2 className="text-4xl font-bold text-white mb-4">
-              How It Works
-            </h2>
-            <p className="text-xl text-gray-200 max-w-2xl mx-auto">
-              Six simple steps to secure file transfer
-            </p>
           </motion.div>
 
           <div className="flex justify-center">
