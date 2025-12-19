@@ -8,6 +8,7 @@ import {
 } from "motion/react";
 import React, { useRef, useState } from "react";
 import Logo from "./Logo";
+import { Link } from "react-router-dom";
 
 export const Navbar = ({ children, className }) => {
   const ref = useRef(null);
@@ -83,23 +84,36 @@ export const NavItems = ({ items, className, onItemClick }) => {
         className
       )}
     >
-      {items.map((item, idx) => (
-        <a
-          onMouseEnter={() => setHovered(idx)}
-          onClick={onItemClick}
-          className="relative px-4 py-2 text-gray-300 hover:text-white transition-colors"
-          key={`link-${idx}`}
-          href={item.link}
-        >
-          {hovered === idx && (
-            <motion.div
-              layoutId="hovered"
-              className="absolute inset-0 h-full w-full rounded-full bg-purple-500/20"
-            />
-          )}
-          <span className="relative z-20">{item.name}</span>
-        </a>
-      ))}
+      {items.map((item, idx) => {
+        const isInternalLink = item.link.startsWith('/');
+        const Component = isInternalLink ? Link : 'a';
+        const linkProps = isInternalLink ? { to: item.link } : { href: item.link };
+        
+        return (
+          <Component
+            {...linkProps}
+            onMouseEnter={() => setHovered(idx)}
+            onClick={(e) => {
+              if (item.onClick) {
+                e.preventDefault();
+                item.onClick();
+              } else if (onItemClick) {
+                onItemClick();
+              }
+            }}
+            className="relative px-4 py-2 text-gray-300 hover:text-white transition-colors cursor-pointer"
+            key={`link-${idx}`}
+          >
+            {hovered === idx && (
+              <motion.div
+                layoutId="hovered"
+                className="absolute inset-0 h-full w-full rounded-full bg-purple-500/20"
+              />
+            )}
+            <span className="relative z-20">{item.name}</span>
+          </Component>
+        );
+      })}
     </motion.div>
   );
 };

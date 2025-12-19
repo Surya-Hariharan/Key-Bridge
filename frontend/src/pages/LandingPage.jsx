@@ -5,16 +5,30 @@ import Aurora from '../components/Aurora'
 import ChromaGrid from '../components/ChromaGrid'
 import MagicBento from '../components/MagicBento'
 import { Navbar, NavBody, NavItems, MobileNav, MobileNavHeader, MobileNavMenu, MobileNavToggle, NavbarLogo, NavbarButton } from '../components/AnimatedNavbar'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Logo from '../components/Logo'
 
 const LandingPage = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const featuresRef = useRef(null);
+  const howItWorksRef = useRef(null);
+
+  const handleNavScroll = (section) => {
+    const offset = 100; // Offset to account for navbar height
+    if (section === "features" && featuresRef.current) {
+      const elementPosition = featuresRef.current.getBoundingClientRect().top + window.pageYOffset;
+      window.scrollTo({ top: elementPosition - offset, behavior: "smooth" });
+    }
+    if (section === "how-it-works" && howItWorksRef.current) {
+      const elementPosition = howItWorksRef.current.getBoundingClientRect().top + window.pageYOffset;
+      window.scrollTo({ top: elementPosition - offset, behavior: "smooth" });
+    }
+  };
 
   const navItems = [
-    { name: "Features", link: "#features" },
-    { name: "How It Works", link: "#how-it-works" },
-    { name: "Why Us", link: "#why-us" },
+    { name: "Dashboard", link: "/dashboard" },
+    { name: "Features", link: "#features", onClick: () => handleNavScroll("features") },
+    { name: "How It Works", link: "#how-it-works", onClick: () => handleNavScroll("how-it-works") },
   ];
 
   const features = [
@@ -48,7 +62,7 @@ const LandingPage = () => {
       </div>
       
       {/* Content overlay */}
-      <div className="relative z-10">
+      <div className="relative z-10" style={{ marginTop: '45px' }}>
       {/* Animated Glass Navbar */}
       <Navbar>
         {/* Desktop Navbar */}
@@ -140,7 +154,7 @@ const LandingPage = () => {
           
 
       {/* Feature Overview Section*/}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
+      <section ref={featuresRef} id="features" className="py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <motion.div
             initial={{ opacity: 0 }}
@@ -171,7 +185,7 @@ const LandingPage = () => {
       </section>
 
       {/* Security Features with ChromaGrid */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8">
+      <section ref={howItWorksRef} id="how-it-works" className="py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <motion.div
             initial={{ opacity: 0 }}
