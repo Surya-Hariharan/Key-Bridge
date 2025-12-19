@@ -7,6 +7,7 @@ NO SQLAlchemy - raw PostgreSQL with psycopg2
 import os
 from datetime import datetime, timezone
 from flask import Flask, jsonify, request, g
+from flask_cors import CORS
 import structlog
 from dotenv import load_dotenv
 from flask_limiter import Limiter
@@ -38,6 +39,17 @@ def create_app():
     
     # Create Flask app
     app = Flask(__name__)
+    
+    # Configure CORS for frontend communication
+    CORS(app, resources={
+        r"/*": {
+            "origins": ["http://localhost:3000", "http://localhost:5173"],
+            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization"],
+            "expose_headers": ["Content-Type", "Authorization"],
+            "supports_credentials": True
+        }
+    })
     
     # Initialize rate limiter
     limiter = Limiter(
