@@ -55,55 +55,262 @@ api.interceptors.response.use(
   }
 )
 
-// Auth API
+// ============================================
+// AUTH API - Authentication & Authorization
+// ============================================
 export const authAPI = {
+  /**
+   * Register a new user
+   * @param {Object} data - { email, password }
+   * @returns {Promise} User data
+   */
   register: (data) => api.post('/auth/register', data),
+  
+  /**
+   * Login user
+   * @param {Object} data - { email, password }
+   * @returns {Promise} { access_token, refresh_token, token_type, user }
+   */
   login: (data) => api.post('/auth/login', data),
+  
+  /**
+   * Logout current user
+   * @returns {Promise} Resolved promise
+   */
   logout: () => {
     useAuthStore.getState().logout()
     return Promise.resolve()
   },
+  
+  /**
+   * Get current user profile
+   * @returns {Promise} User profile data
+   */
   getProfile: () => api.get('/auth/me'),
+  
+  /**
+   * Change user password
+   * @param {Object} data - { current_password, new_password }
+   * @returns {Promise} Success message
+   */
   changePassword: (data) => api.post('/auth/change-password', data),
+  
+  /**
+   * Refresh access token
+   * @param {string} refreshToken - Refresh token
+   * @returns {Promise} { access_token, token_type }
+   */
   refresh: (refreshToken) => api.post('/auth/refresh', { refresh_token: refreshToken }),
 }
 
-// Session API
+// ============================================
+// SESSION API - Session Management & File Transfer
+// ============================================
 export const sessionAPI = {
+  /**
+   * Create a new session (sender only)
+   * @param {Object} data - { receiver_email, expires_hours?, file_name?, file_size?, encrypted_key?, metadata? }
+   * @returns {Promise} Created session data
+   */
   create: (data) => api.post('/sessions/create', data),
-  getAll: () => api.get('/sessions/my-sessions'),
+  
+  /**
+   * Get all sessions for current user
+   * @param {string} role - Filter by role: 'sender', 'receiver', or 'all'
+   * @param {string} status - Filter by status: 'PENDING', 'ACTIVE', 'COMPLETED', 'SUSPENDED', 'EXPIRED'
+   * @returns {Promise} { sessions: [], total: number }
+   */
+  getAll: (role = 'all', status = null) => {
+    const params = new URLSearchParams()
+    if (role) params.append('role', role)
+    if (status) params.append('status', status)
+    const queryString = params.toString()
+    return api.get(`/sessions/my-sessions${queryString ? `?${queryString}` : ''}`)
+  },
+  
+  /**
+   * Get session status
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} Session details
+   */
   getStatus: (sessionId) => api.get(`/sessions/${sessionId}/status`),
+  
+  /**
+   * Suspend a session (sender only)
+   * @param {string} sessionId - Session UUID
+   * @param {string} reason - Suspension reason
+   * @returns {Promise} Success message
+   */
   suspend: (sessionId, reason) => api.post(`/sessions/${sessionId}/suspend`, { reason }),
+  
+  /**
+   * Activate a pending session (receiver only)
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} Success message
+   */
   activate: (sessionId) => api.post(`/sessions/${sessionId}/activate`),
+  
+  /**
+   * Mark session as completed
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} Success message
+   */
   complete: (sessionId) => api.post(`/sessions/${sessionId}/complete`),
+  
+  /**
+   * Upload encrypted file to session
+   * @param {string} sessionId - Session UUID
+   * @param {FormData} formData - Form data with file, file_hash, encrypted_key, max_downloads, key_expiry_hours, private_key
+   * @returns {Promise} Upload details
+   */
   upload: (sessionId, formData) => api.post(`/sessions/${sessionId}/upload`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),
+  
+  /**
+   * Access encrypted file (provide client key half)
+   * @param {string} sessionId - Session UUID
+   * @param {string} clientKeyHalf - Client key half (from OOB email)
+   * @returns {Promise} Access granted message with file details
+   */
+  access: (sessionId, clientKeyHalf) => api.post(`/sessions/${sessionId}/access`, { client_key_half: clientKeyHalf }),
+  
+  /**
+   * Download encrypted file (after access granted)
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} File blob
+   */
   download: (sessionId) => api.get(`/sessions/${sessionId}/download`, {
     responseType: 'blob',
   }),
-  access: (sessionId, accessKey) => api.post(`/sessions/${sessionId}/access`, { access_key: accessKey }),
+  
+  /**
+   * Revoke key fragment (sender only)
+   * @param {string} sessionId - Session UUID
+   * @param {string} reason - Revocation reason
+   * @returns {Promise} Success message
+   */
   revokeKey: (sessionId, reason) => api.post(`/sessions/${sessionId}/revoke-key`, { reason }),
+  
+  /**
+   * Get session audit logs (admin only)
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} Audit trail
+   */
   getAudit: (sessionId) => api.get(`/sessions/${sessionId}/audit`),
+  
+  /**
+   * Get session cryptographic status
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} Crypto readiness status
+   */
   getCryptoStatus: (sessionId) => api.get(`/internal/sessions/${sessionId}/crypto-status`),
+  
+  /**
+   * Validate session cryptographic integrity
+   * @param {string} sessionId - Session UUID
+   * @param {Object} data - { checksum, verification_data }
+   * @returns {Promise} Validation result
+   */
   validateIntegrity: (sessionId, data) => api.post(`/internal/sessions/${sessionId}/validate-integrity`, data),
 }
 
-// Admin API
+// ============================================
+// ADMIN API - Admin-Only Endpoints
+// ============================================
 export const adminAPI = {
+  /**
+   * Get all users (admin only)
+   * @returns {Promise} { users: [], total: number }
+   */
   getUsers: () => api.get('/admin/users'),
-  getStatistics: () => api.get('/admin/statistics'),
-  getSessions: () => api.get('/admin/sessions'),
-  getMitmStatistics: () => api.get('/admin/mitm/statistics'),
-  ingestMitm: (data) => api.post('/admin/mitm/ingest', data),
-  triggerCleanup: (cleanupType) => api.post('/admin/cleanup/trigger', { cleanup_type: cleanupType }),
+  
+  /**
+   * Update user (admin only)
+   * @param {string} userId - User UUID
+   * @param {Object} data - Update data (role, is_active, etc.)
+   * @returns {Promise} Updated user data
+   */
   updateUser: (userId, data) => api.put(`/admin/users/${userId}`, data),
+  
+  /**
+   * Get MITM detection statistics (admin only)
+   * @returns {Promise} MITM statistics
+   */
+  getMitmStatistics: () => api.get('/admin/mitm/statistics'),
+  
+  /**
+   * Ingest MITM detection report (admin only)
+   * @param {Object} data - { session_id, failure_reason, metadata }
+   * @returns {Promise} Success message
+   */
+  ingestMitm: (data) => api.post('/admin/mitm/ingest', data),
+  
+  /**
+   * Trigger cleanup tasks manually (admin only)
+   * @param {string} cleanupType - Type of cleanup: 'expired_sessions', 'orphaned_files', 'old_audit_logs'
+   * @returns {Promise} Cleanup summary
+   */
+  triggerCleanup: (cleanupType) => api.post('/admin/cleanup/trigger', { cleanup_type: cleanupType }),
 }
 
-// Health API
+// ============================================
+// HEALTH API - System Health & Info
+// ============================================
 export const healthAPI = {
+  /**
+   * Health check endpoint
+   * @returns {Promise} { status, database, service, timestamp }
+   */
   check: () => api.get('/health'),
+  
+  /**
+   * API information
+   * @returns {Promise} { name, version, description, framework, database }
+   */
   info: () => api.get('/api/info'),
+}
+
+// ============================================
+// UTILITY FUNCTIONS
+// ============================================
+
+/**
+ * Download file from blob
+ * @param {Blob} blob - File blob
+ * @param {string} filename - Filename for download
+ */
+export const downloadFile = (blob, filename) => {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.setAttribute('download', filename)
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+/**
+ * Handle API errors with toast notifications
+ * @param {Error} error - Axios error object
+ * @param {string} defaultMessage - Default error message
+ */
+export const handleApiError = (error, defaultMessage = 'An error occurred') => {
+  if (error.response) {
+    // Server responded with error
+    const message = error.response.data?.error || error.response.data?.message || defaultMessage
+    toast.error(message)
+    console.error('API Error:', error.response.status, message)
+  } else if (error.request) {
+    // Request made but no response
+    toast.error('No response from server. Please check your connection.')
+    console.error('Network Error:', error.request)
+  } else {
+    // Something else happened
+    toast.error(defaultMessage)
+    console.error('Error:', error.message)
+  }
 }
 
 export default api
