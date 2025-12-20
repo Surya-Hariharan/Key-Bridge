@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { FiUser, FiMail, FiShield, FiCalendar, FiLock, FiCheckCircle, FiXCircle, FiClock } from 'react-icons/fi';
+import { FiUser, FiMail, FiShield, FiCalendar, FiLock, FiCheckCircle, FiXCircle, FiClock, FiRefreshCw } from 'react-icons/fi';
 import { authAPI, sessionAPI } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import toast from 'react-hot-toast';
 
 const Profile = () => {
-  const { user } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingSessions, setLoadingSessions] = useState(true);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [showNameChange, setShowNameChange] = useState(false);
   const [passwordData, setPasswordData] = useState({
@@ -19,19 +20,36 @@ const Profile = () => {
   const [nameData, setNameData] = useState({ newName: '' });
 
   useEffect(() => {
+    // Fetch latest user profile data from database
+    fetchUserProfile();
+    // Fetch session history
     fetchUserSessions();
   }, []);
 
-  const fetchUserSessions = async () => {
+  const fetchUserProfile = async () => {
     try {
       setLoading(true);
+      const response = await authAPI.getProfile();
+      // Update the auth store with the latest user data from database
+      updateUser(response.data.user);
+    } catch (error) {
+      console.error('Failed to fetch user profile:', error);
+      toast.error('Failed to load profile data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchUserSessions = async () => {
+    try {
+      setLoadingSessions(true);
       const response = await sessionAPI.getAll();
       setSessions(response.data.sessions || []);
     } catch (error) {
       console.error('Failed to fetch sessions:', error);
       toast.error('Failed to load session history');
     } finally {
-      setLoading(false);
+      setLoadingSessions(false);
     }
   };
 
@@ -59,14 +77,14 @@ const Profile = () => {
   const handleNameChange = async (e) => {
     e.preventDefault();
     try {
-      await authAPI.updateProfile({ name: nameData.newName });
+      const response = await authAPI.updateProfile({ name: nameData.newName });
       toast.success('Name updated successfully');
       setShowNameChange(false);
       setNameData({ newName: '' });
-      // Refresh user data
-      window.location.reload();
+      // Refresh user data from database
+      await fetchUserProfile();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to update name');
+      toast.error(error.response?.data?.error || error.response?.data?.detail || 'Failed to update name');
     }
   };
 
@@ -133,16 +151,30 @@ const Profile = () => {
         className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl p-8 mb-8"
       >
         <h2 className="text-2xl font-bold text-white mb-6">Account Information</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
-              <FiUser className="text-white text-xl" />
-            </div>
-            <div>
-              <p className="text-gray-400 text-sm">Name</p>
-              <p className="text-white font-semibold">{user?.name || 'Not set'}</p>
+        
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center gap-4 animate-pulse">
+                <div className="w-12 h-12 bg-gray-700 rounded-full" />
+                <div className="flex-1">
+                  <div className="h-4 bg-gray-700 rounded w-20 mb-2" />
+                  <div className="h-5 bg-gray-700 rounded w-32" />
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                <FiUser className="text-white text-xl" />
+              </div>
+              <div>
+                <p className="text-gray-400 text-sm">Name</p>
+                <p className="text-white font-semibold">{user?.name || 'Not set'}</p>
+              </div>
+            </div>
 
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
@@ -170,22 +202,14 @@ const Profile = () => {
           </div>
           <div>
             <p className="text-gray-400 text-sm">Account Created</p>
-            <p className="text-white font-semibold">{user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
-            <FiCalendar className="text-white text-xl" />
-          </div>
-          <div>
-            <p className="text-gray-400 text-sm">Account Created</p>
             <p className="text-white font-semibold">
               {user?.created_at ? formatDate(user.created_at) : 'N/A'}
             </p>
           </div>
         </div>
       </div>
+        )}
+
 
       <div className="mt-6 flex gap-4">
         <button
@@ -300,15 +324,31 @@ const Profile = () => {
       transition={{ delay: 0.2 }}
       className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl p-8"
     >
-      <h2 className="text-2xl font-bold text-white mb-6">Session History</h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+          <FiClock className="text-purple-400" />
+          Session History
+        </h2>
+        <button
+          onClick={fetchUserSessions}
+          disabled={loadingSessions}
+          className="px-4 py-2 bg-purple-500/20 text-purple-400 border border-purple-500/30 rounded-lg hover:bg-purple-500/30 transition-all font-medium flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <FiRefreshCw className={loadingSessions ? 'animate-spin' : ''} />
+          Refresh
+        </button>
+      </div>
 
-      {loading ? (
+      {loadingSessions ? (
         <div className="text-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent mx-auto" />
+          <p className="text-gray-400 mt-4">Loading session history...</p>
         </div>
       ) : sessions.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
+          <FiClock className="mx-auto text-gray-500 mb-4" size={48} />
           <p>No session history available</p>
+          <p className="text-sm mt-2">Your file transfer sessions will appear here</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
