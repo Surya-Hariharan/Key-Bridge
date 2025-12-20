@@ -286,7 +286,7 @@ class AuthService:
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT id, email, role, is_active, created_at, last_login_at
+                    SELECT id, email, name, role, is_active, created_at, last_login_at
                     FROM users
                     WHERE id = %s
                     """,
@@ -299,6 +299,7 @@ class AuthService:
                     return {
                         'user_id': user['id'],
                         'email': user['email'],
+                        'name': user.get('name'),
                         'role': user['role'],
                         'is_active': user['is_active'],
                         'created_at': user['created_at'].isoformat() if user['created_at'] else None,
@@ -370,3 +371,61 @@ class AuthService:
         except Exception as e:
             logger.error("Password change failed", error=str(e), user_id=user_id)
             raise Exception(f"Password change failed: {str(e)}")
+    
+    @staticmethod
+    def update_profile(user_id: str, name: str) -> Dict[str, Any]:
+        """
+        Update user profile (name).
+        
+        Args:
+            user_id: User UUID
+            name: New display name
+            
+        Returns:
+            Updated user dictionary
+            
+        Raises:
+            ValueError: If validation fails
+        """
+        if not name or len(name.strip()) == 0:
+            raise ValueError("Name cannot be empty")
+        
+        if len(name) > 128:
+            raise ValueError("Name cannot exceed 128 characters")
+        
+        name = name.strip()
+        
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Update user name
+                cursor.execute(
+                    """
+                    UPDATE users 
+                    SET name = %s, updated_at = %s 
+                    WHERE id = %s
+                    RETURNING id, email, name, role, is_active, created_at
+                    """,
+                    (name, datetime.now(timezone.utc), user_id)
+                )
+                
+                user = cursor.fetchone()
+                
+                if not user:
+                    raise ValueError("User not found")
+                
+                logger.info("User profile updated", user_id=user_id, name=name)
+                
+                return {
+                    'user_id': user['id'],
+                    'email': user['email'],
+                    'name': user['name'],
+                    'role': user['role'],
+                    'is_active': user['is_active'],
+                    'created_at': user['created_at'].isoformat() if user['created_at'] else None
+                }
+                
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error("Profile update failed", error=str(e), user_id=user_id)
+            raise Exception(f"Profile update failed: {str(e)}")

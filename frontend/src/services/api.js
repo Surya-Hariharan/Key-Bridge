@@ -165,6 +165,13 @@ export const sessionAPI = {
   complete: (sessionId) => api.post(`/sessions/${sessionId}/complete`),
   
   /**
+   * Join a session as receiver
+   * @param {Object} data - { session_id, client_half_key }
+   * @returns {Promise} Session details
+   */
+  joinSession: (data) => api.post('/sessions/join', data),
+  
+  /**
    * Upload encrypted file to session
    * @param {string} sessionId - Session UUID
    * @param {FormData} formData - Form data with file, file_hash, encrypted_key, max_downloads, key_expiry_hours, private_key

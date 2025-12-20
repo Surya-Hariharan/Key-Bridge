@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { FiPlus, FiLayers, FiUsers, FiClock, FiTrendingUp } from 'react-icons/fi'
+import { FiPlus, FiLayers, FiUsers, FiClock, FiTrendingUp, FiLogIn } from 'react-icons/fi'
 import { useAuthStore } from '../store/authStore'
 import { sessionAPI } from '../services/api'
 import toast from 'react-hot-toast'
 import CreateSessionModal from '../components/CreateSessionModal'
+import JoinSessionModal from '../components/JoinSessionModal'
 import SessionCard from '../components/SessionCard'
 
 const Dashboard = () => {
@@ -12,6 +13,7 @@ const Dashboard = () => {
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [showJoinModal, setShowJoinModal] = useState(false)
   const [stats, setStats] = useState({
     total: 0,
     active: 0,
@@ -53,6 +55,12 @@ const Dashboard = () => {
     toast.success('Session created successfully!')
   }
 
+  const handleSessionJoined = (sessionData) => {
+    setShowJoinModal(false)
+    fetchSessions() // Refresh the list
+    toast.success(`Joined session: ${sessionData.file_name}`)
+  }
+
   const statCards = [
     { label: 'Total Sessions', value: stats.total, icon: FiLayers, color: 'from-blue-500 to-blue-600' },
     { label: 'Active', value: stats.active, icon: FiTrendingUp, color: 'from-green-500 to-green-600' },
@@ -72,13 +80,22 @@ const Dashboard = () => {
             Here's what's happening with your secure transfers
           </p>
         </div>
-        <button
-          onClick={handleCreateSession}
-          className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all flex items-center"
-        >
-          <FiPlus className="mr-2" />
-          New Session
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setShowJoinModal(true)}
+            className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-blue-500/50 transition-all flex items-center"
+          >
+            <FiLogIn className="mr-2" />
+            Join Session
+          </button>
+          <button
+            onClick={handleCreateSession}
+            className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all flex items-center"
+          >
+            <FiPlus className="mr-2" />
+            New Session
+          </button>
+        </div>
       </div>
 
       {/* Stats grid */}
@@ -151,6 +168,15 @@ const Dashboard = () => {
         <CreateSessionModal
           onClose={() => setShowCreateModal(false)}
           onSuccess={handleSessionCreated}
+        />
+      )}
+      
+      {/* Join session modal */}
+      {showJoinModal && (
+        <JoinSessionModal
+          isOpen={showJoinModal}
+          onClose={() => setShowJoinModal(false)}
+          onSessionJoined={handleSessionJoined}
         />
       )}
     </div>

@@ -292,6 +292,35 @@ def create_app():
             logger.error("Change password endpoint error", error=str(e))
             return jsonify({'error': 'Password change failed'}), 500
     
+    @app.route('/auth/profile', methods=['PATCH'])
+    @require_auth
+    def update_profile():
+        """Update user profile (name)."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            name = data.get('name')
+            
+            if not name:
+                return jsonify({'error': 'Name is required'}), 400
+            
+            # Update profile
+            user = AuthService.update_profile(g.user_id, name)
+            
+            return jsonify({
+                'message': 'Profile updated successfully',
+                'user': user
+            }), 200
+            
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        except Exception as e:
+            logger.error("Update profile endpoint error", error=str(e))
+            return jsonify({'error': 'Profile update failed'}), 500
+    
     # ============================================
     # ADMIN ENDPOINTS (Example)
     # ============================================
@@ -518,6 +547,64 @@ def create_app():
         except Exception as e:
             logger.error("Complete session endpoint error", error=str(e))
             return jsonify({'error': 'Failed to complete session'}), 500
+    
+    @app.route('/sessions/join', methods=['POST'])
+    @require_auth
+    def join_session():
+        """Join a session as receiver using session ID and client half-key."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            session_id = data.get('session_id')
+            client_half_key = data.get('client_half_key')
+            
+            if not session_id or not client_half_key:
+                return jsonify({
+                    'error': 'session_id and client_half_key are required'
+                }), 400
+            
+            # Join session
+            session = SessionService.join_session(
+                session_id=session_id,
+                receiver_id=g.user_id,
+                client_half_key=client_half_key
+            )
+            
+            if not session:
+                # Log failed attempt
+                AuditLogger.log_unauthorized_access(
+                    user_id=g.user_id,
+                    session_id=session_id,
+                    reason='Failed to join session - invalid credentials or expired',
+                    ip_address=request.remote_addr,
+                    user_agent=request.headers.get('User-Agent')
+                )
+                return jsonify({
+                    'error': 'Failed to join session. Invalid session ID, key, or session expired.'
+                }), 403
+            
+            # Log successful join
+            AuditLogger.log_event(
+                action='SESSION_JOINED',
+                resource_type='session',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': 'Session joined successfully',
+                'session': session
+            }), 200
+            
+        except Exception as e:
+            logger.error("Join session endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to join session'}), 500
     
     @app.route('/sessions/my-sessions', methods=['GET'])
     @require_auth

@@ -579,3 +579,101 @@ class SessionService:
                 'crypto_ready': False,
                 'message': f'Validation error: {str(e)}'
             }
+    
+    @staticmethod
+    def join_session(
+        session_id: str,
+        receiver_id: str,
+        client_half_key: str
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Join a session as receiver using session ID and client half-key.
+        
+        Args:
+            session_id: Session UUID
+            receiver_id: Receiver's user ID
+            client_half_key: Client's half of the encryption key (from email)
+            
+        Returns:
+            Session details with file info if successful, None otherwise
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Get session
+                cursor.execute(
+                    """
+                    SELECT 
+                        session_id, sender_id, receiver_id, status,
+                        file_name, file_size, encrypted_key,
+                        created_at, expires_at
+                    FROM sessions
+                    WHERE session_id = %s
+                    """,
+                    (session_id,)
+                )
+                
+                session = cursor.fetchone()
+                
+                if not session:
+                    logger.warning("Session not found", session_id=session_id)
+                    return None
+                
+                # Verify receiver
+                if session['receiver_id'] != receiver_id:
+                    logger.warning(
+                        "Unauthorized join attempt",
+                        session_id=session_id,
+                        attempted_by=receiver_id,
+                        actual_receiver=session['receiver_id']
+                    )
+                    return None
+                
+                # Check if session is still valid
+                if session['expires_at'] < datetime.now(timezone.utc):
+                    logger.warning("Session expired", session_id=session_id)
+                    return None
+                
+                if session['status'] not in ['PENDING', 'ACTIVE']:
+                    logger.warning(
+                        "Session not available for join",
+                        session_id=session_id,
+                        status=session['status']
+                    )
+                    return None
+                
+                # Verify client half-key (simplified - in production, verify against stored hash)
+                if not client_half_key or len(client_half_key) < 16:
+                    logger.warning("Invalid client half-key", session_id=session_id)
+                    return None
+                
+                # Activate session if pending
+                if session['status'] == 'PENDING':
+                    cursor.execute(
+                        """
+                        UPDATE sessions
+                        SET status = 'ACTIVE', activated_at = %s
+                        WHERE session_id = %s
+                        """,
+                        (datetime.now(timezone.utc), session_id)
+                    )
+                
+                logger.info(
+                    "Receiver joined session",
+                    session_id=session_id,
+                    receiver_id=receiver_id
+                )
+                
+                return {
+                    'session_id': session['session_id'],
+                    'sender_id': session['sender_id'],
+                    'file_name': session['file_name'],
+                    'file_size': session['file_size'],
+                    'status': 'ACTIVE',
+                    'created_at': session['created_at'].isoformat(),
+                    'expires_at': session['expires_at'].isoformat(),
+                    'message': 'Session joined successfully'
+                }
+                
+        except Exception as e:
+            logger.error("Failed to join session", error=str(e), session_id=session_id)
+            return None
