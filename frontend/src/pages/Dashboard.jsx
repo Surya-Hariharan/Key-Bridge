@@ -21,6 +21,8 @@ const Dashboard = () => {
     suspended: 0
   })
 
+  const isAdmin = user?.role === 'ADMIN'
+
   useEffect(() => {
     fetchSessions()
   }, [])
@@ -77,25 +79,27 @@ const Dashboard = () => {
             Welcome back, {user?.email?.split('@')[0]}!
           </h1>
           <p className="text-gray-300 mt-1">
-            Here's what's happening with your secure transfers
+            {isAdmin ? 'Admin access: Use Admin Dashboard for full controls' : "Here's what's happening with your secure transfers"}
           </p>
         </div>
-        <div className="flex gap-3">
-          <button
-            onClick={() => setShowJoinModal(true)}
-            className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-blue-500/50 transition-all flex items-center"
-          >
-            <FiLogIn className="mr-2" />
-            Join Session
-          </button>
-          <button
-            onClick={handleCreateSession}
-            className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all flex items-center"
-          >
-            <FiPlus className="mr-2" />
-            New Session
-          </button>
-        </div>
+        {!isAdmin && (
+          <div className="flex gap-3">
+            <button
+              onClick={() => setShowJoinModal(true)}
+              className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-blue-500/50 transition-all flex items-center"
+            >
+              <FiLogIn className="mr-2" />
+              Join Session
+            </button>
+            <button
+              onClick={handleCreateSession}
+              className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all flex items-center"
+            >
+              <FiPlus className="mr-2" />
+              New Session
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Stats grid */}

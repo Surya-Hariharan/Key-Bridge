@@ -9,35 +9,62 @@ import RegisterPage from './pages/RegisterPage'
 import Dashboard from './pages/Dashboard'
 import SessionsPage from './pages/SessionsPage'
 import Profile from './pages/Profile'
-import AdminPanel from './pages/AdminPanel'
+import AdminDashboard from './pages/AdminDashboard'
 import NotFoundPage from './pages/NotFoundPage'
 
 // Components
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminRoute from './components/AdminRoute'
 import Layout from './components/Layout'
 
 function App() {
-  const { isAuthenticated } = useAuthStore()
+  const { isAuthenticated, user } = useAuthStore()
   const { theme } = useThemeStore()
+
+  const isAdmin = user?.role === 'ADMIN'
 
   return (
     <div className={theme}>
       <Routes>
         {/* Public routes */}
-        <Route path="/" element={isAuthenticated ? <Navigate to="/dashboard" /> : <LandingPage />} />
-        <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" /> : <LoginPage />} />
-        <Route path="/register" element={isAuthenticated ? <Navigate to="/dashboard" /> : <RegisterPage />} />
+        <Route 
+          path="/" 
+          element={
+            isAuthenticated 
+              ? <Navigate to={isAdmin ? "/admin" : "/dashboard"} /> 
+              : <LandingPage />
+          } 
+        />
+        <Route 
+          path="/login" 
+          element={
+            isAuthenticated 
+              ? <Navigate to={isAdmin ? "/admin" : "/dashboard"} /> 
+              : <LoginPage />
+          } 
+        />
+        <Route 
+          path="/register" 
+          element={
+            isAuthenticated 
+              ? <Navigate to={isAdmin ? "/admin" : "/dashboard"} /> 
+              : <RegisterPage />
+          } 
+        />
         
         {/* Protected routes */}
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/admin" element={
-            <ProtectedRoute requireAdmin>
-              <AdminPanel />
-            </ProtectedRoute>
-          } />
+          <Route 
+            path="/admin" 
+            element={
+              <AdminRoute>
+                <AdminDashboard />
+              </AdminRoute>
+            } 
+          />
         </Route>
         
         {/* 404 */}

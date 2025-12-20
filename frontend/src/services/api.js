@@ -234,10 +234,50 @@ export const sessionAPI = {
 // ============================================
 export const adminAPI = {
   /**
-   * Get all users (admin only)
-   * @returns {Promise} { users: [], total: number }
+   * Get dashboard summary statistics (admin only)
+   * @returns {Promise} Dashboard summary
    */
-  getUsers: () => api.get('/admin/users'),
+  getDashboardSummary: () => api.get('/admin/dashboard/summary'),
+  
+  /**
+   * Get all users with statistics (admin only)
+   * @param {string} sortBy - Sort criteria: 'files_sent', 'created_at', 'last_login'
+   * @param {number} limit - Maximum number of users to return
+   * @returns {Promise} { users: [], count: number }
+   */
+  getUsers: (sortBy = null, limit = null) => {
+    const params = new URLSearchParams()
+    if (sortBy) params.append('sort_by', sortBy)
+    if (limit) params.append('limit', limit)
+    const queryString = params.toString()
+    return api.get(`/admin/users${queryString ? `?${queryString}` : ''}`)
+  },
+  
+  /**
+   * Get all sessions with filtering (admin only)
+   * @param {string} status - Filter by status: 'IN_PROGRESS', 'COMPLETED', 'FAILED'
+   * @param {number} limit - Maximum number of sessions to return
+   * @returns {Promise} { sessions: [], count: number }
+   */
+  getSessions: (status = null, limit = null) => {
+    const params = new URLSearchParams()
+    if (status) params.append('status', status)
+    if (limit) params.append('limit', limit)
+    const queryString = params.toString()
+    return api.get(`/admin/sessions${queryString ? `?${queryString}` : ''}`)
+  },
+  
+  /**
+   * Get security insights including MITM detection (admin only)
+   * @returns {Promise} Security insights with trends
+   */
+  getSecurityInsights: () => api.get('/admin/security/insights'),
+  
+  /**
+   * Purge all users and sessions (admin only - DANGEROUS)
+   * @returns {Promise} Success message
+   */
+  purgeAllData: () => api.delete('/admin/purge?confirm=DELETE_ALL_DATA'),
   
   /**
    * Update user (admin only)

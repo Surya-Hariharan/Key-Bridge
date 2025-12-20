@@ -53,7 +53,13 @@ const LoginPage = () => {
       const { access_token, refresh_token, user } = response.data
       setAuth(user, access_token, refresh_token)
       toast.success('Login successful!')
-      navigate('/dashboard')
+      
+      // Redirect admins to admin dashboard, normal users to dashboard
+      if (user.role === 'ADMIN') {
+        navigate('/admin')
+      } else {
+        navigate('/dashboard')
+      }
     } catch (error) {
       const message = error.response?.data?.error || 'Login failed'
       toast.error(message)

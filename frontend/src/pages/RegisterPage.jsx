@@ -117,7 +117,12 @@ const RegisterPage = () => {
       const { access_token, refresh_token, user } = loginResponse.data
       setAuth(user, access_token, refresh_token)
       
-      navigate('/dashboard')
+      // Redirect admins to admin dashboard, normal users to dashboard
+      if (user.role === 'ADMIN') {
+        navigate('/admin')
+      } else {
+        navigate('/dashboard')
+      }
     } catch (error) {
       const message = error.response?.data?.error || 'Registration failed'
       toast.error(message)

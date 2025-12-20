@@ -4,22 +4,29 @@ import Logo from './Logo'
 import { useState } from 'react'
 import { Navbar, NavBody, NavItems, MobileNav, MobileNavHeader, MobileNavMenu, MobileNavToggle, NavbarLogo, NavbarButton } from './AnimatedNavbar'
 import { useAuthStore } from '../store/authStore'
-import { FiUser, FiLogOut, FiSettings, FiLayers } from 'react-icons/fi'
+import { FiUser, FiLogOut, FiSettings, FiLayers, FiShield } from 'react-icons/fi'
 
 const Layout = () => {
   const [isOpen, setIsOpen] = useState(false)
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
 
-  // Always show Features and How it Works, conditionally show Dashboard/Sessions/Profile if logged in
+  const isAdmin = user?.role === 'ADMIN'
+
+  // Show different nav items for admin vs regular users
   const navItems = [
     { name: "Features", link: "/#features" },
     { name: "How it Works", link: "/#how-it-works" },
-    ...(user ? [
-      { name: "Dashboard", link: "/dashboard" },
-      { name: "Sessions", link: "/sessions" },
-      { name: "Profile", link: "/profile" },
-    ] : [])
+    ...(user ? (
+      isAdmin ? [
+        { name: "Admin Dashboard", link: "/admin" },
+        { name: "Profile", link: "/profile" },
+      ] : [
+        { name: "Dashboard", link: "/dashboard" },
+        { name: "Sessions", link: "/sessions" },
+        { name: "Profile", link: "/profile" },
+      ]
+    ) : [])
   ]
 
   const handleLogout = () => {

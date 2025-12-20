@@ -1293,6 +1293,132 @@ def create_app():
             logger.error("Manual cleanup failed", error=str(e))
             return jsonify({'error': 'Cleanup failed'}), 500
     
+    # ============================================
+    # ADMIN DASHBOARD ENDPOINTS
+    # ============================================
+    
+    if RUNNING_AS_MODULE:
+        from .services.admin_service import AdminService
+    else:
+        from app.services.admin_service import AdminService
+    
+    @app.route('/admin/dashboard/summary', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_admin_dashboard_summary():
+        """Get summary statistics for admin dashboard."""
+        try:
+            summary, error = AdminService.get_dashboard_summary()
+            
+            if error:
+                return jsonify({'error': error}), 500
+            
+            return jsonify(summary), 200
+            
+        except Exception as e:
+            logger.error("Failed to fetch dashboard summary", error=str(e))
+            return jsonify({'error': 'Failed to fetch dashboard summary'}), 500
+    
+    @app.route('/admin/users', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_all_users():
+        """Get all users with statistics and filtering."""
+        try:
+            sort_by = request.args.get('sort_by')  # 'files_sent', 'created_at', 'last_login'
+            limit = request.args.get('limit', type=int)
+            
+            users, error = AdminService.get_users_with_stats(sort_by=sort_by, limit=limit)
+            
+            if error:
+                return jsonify({'error': error}), 500
+            
+            return jsonify({
+                'users': users,
+                'count': len(users)
+            }), 200
+            
+        except Exception as e:
+            logger.error("Failed to fetch users", error=str(e))
+            return jsonify({'error': 'Failed to fetch users'}), 500
+    
+    @app.route('/admin/sessions', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_all_sessions():
+        """Get all sessions with filtering."""
+        try:
+            status_filter = request.args.get('status')  # 'IN_PROGRESS', 'COMPLETED', 'FAILED'
+            limit = request.args.get('limit', type=int)
+            
+            sessions, error = AdminService.get_sessions_with_filters(
+                status_filter=status_filter,
+                limit=limit
+            )
+            
+            if error:
+                return jsonify({'error': error}), 500
+            
+            return jsonify({
+                'sessions': sessions,
+                'count': len(sessions)
+            }), 200
+            
+        except Exception as e:
+            logger.error("Failed to fetch sessions", error=str(e))
+            return jsonify({'error': 'Failed to fetch sessions'}), 500
+    
+    @app.route('/admin/security/insights', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_security_insights():
+        """Get security insights including MITM detection trends."""
+        try:
+            insights, error = AdminService.get_security_insights()
+            
+            if error:
+                return jsonify({'error': error}), 500
+            
+            return jsonify(insights), 200
+            
+        except Exception as e:
+            logger.error("Failed to fetch security insights", error=str(e))
+            return jsonify({'error': 'Failed to fetch security insights'}), 500
+    
+    @app.route('/admin/purge', methods=['DELETE'])
+    @require_auth
+    @admin_only
+    def purge_all_data():
+        """
+        Dangerous endpoint: Delete all non-admin users and all sessions.
+        Requires admin authentication.
+        """
+        try:
+            # Require confirmation parameter
+            confirm = request.args.get('confirm')
+            
+            if confirm != 'DELETE_ALL_DATA':
+                return jsonify({
+                    'error': 'Confirmation required',
+                    'message': 'Add query parameter: ?confirm=DELETE_ALL_DATA'
+                }), 400
+            
+            success, error = AdminService.purge_all_data()
+            
+            if not success:
+                return jsonify({'error': error}), 500
+            
+            logger.warning("Admin purged all data", admin_id=g.user_id)
+            
+            return jsonify({
+                'message': 'All users and sessions have been deleted',
+                'warning': 'This action cannot be undone'
+            }), 200
+            
+        except Exception as e:
+            logger.error("Failed to purge data", error=str(e))
+            return jsonify({'error': 'Failed to purge data'}), 500
+    
     logger.info("Flask application initialized successfully")
     return app
 
