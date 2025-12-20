@@ -13,10 +13,22 @@ const Layout = () => {
 
   const isAdmin = user?.role === 'ADMIN'
 
+  // Handle navigation to landing page sections
+  const handleSectionClick = (sectionId) => {
+    navigate('/')
+    // Wait for navigation to complete, then scroll to section
+    setTimeout(() => {
+      const element = document.getElementById(sectionId)
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }, 100)
+  }
+
   // Show different nav items for admin vs regular users
   const navItems = [
-    { name: "Features", link: "/#features" },
-    { name: "How it Works", link: "/#how-it-works" },
+    { name: "Features", link: "/", onClick: () => handleSectionClick('features') },
+    { name: "How it Works", link: "/", onClick: () => handleSectionClick('how-it-works') },
     ...(user ? (
       isAdmin ? [
         { name: "Admin Dashboard", link: "/admin" },
@@ -90,14 +102,27 @@ const Layout = () => {
             </MobileNavHeader>
             <MobileNavMenu isOpen={isOpen} onClose={() => setIsOpen(false)}>
               {navItems.map((item, idx) => (
-                <Link
-                  key={idx}
-                  to={item.link}
-                  onClick={() => setIsOpen(false)}
-                  className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
-                >
-                  {item.name}
-                </Link>
+                item.onClick ? (
+                  <button
+                    key={idx}
+                    onClick={() => {
+                      setIsOpen(false)
+                      item.onClick()
+                    }}
+                    className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
+                  >
+                    {item.name}
+                  </button>
+                ) : (
+                  <Link
+                    key={idx}
+                    to={item.link}
+                    onClick={() => setIsOpen(false)}
+                    className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
+                  >
+                    {item.name}
+                  </Link>
+                )
               ))}
               <div className="flex flex-col gap-3 w-full pt-4 border-t border-purple-500/20">
                 <Link

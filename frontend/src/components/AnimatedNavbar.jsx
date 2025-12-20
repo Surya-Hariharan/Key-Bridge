@@ -87,10 +87,17 @@ export const NavItems = ({ items, className, onItemClick }) => {
       return;
     }
 
+    // If item has onClick handler, use it
     if (item.onClick) {
       e.preventDefault();
       item.onClick();
-    } else if (onItemClick) {
+      if (onItemClick) {
+        onItemClick();
+      }
+      return;
+    }
+    
+    if (onItemClick) {
       onItemClick();
     }
   };

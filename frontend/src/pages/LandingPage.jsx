@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { FiShield, FiLock, FiZap, FiArrowRight, FiCheck } from 'react-icons/fi'
+import { FiShield, FiLock, FiZap, FiArrowRight, FiCheck, FiLogOut } from 'react-icons/fi'
 import Aurora from '../components/Aurora'
 import ChromaGrid from '../components/ChromaGrid'
 import MagicBento from '../components/MagicBento'
@@ -14,7 +14,16 @@ const LandingPage = () => {
   const featuresRef = useRef(null);
   const howItWorksRef = useRef(null);
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
+
+  const isAdmin = user?.role === 'ADMIN';
+
+  const isAdmin = user?.role === 'ADMIN';
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
 
   const handleNavScroll = (section) => {
     const offset = 100; // Offset to account for navbar height
@@ -28,12 +37,17 @@ const LandingPage = () => {
     }
   };
 
-  const navItems = [
-    { 
-      name: "Dashboard", 
-      link: "/dashboard",
-      requireAuth: true // Will redirect to login if not authenticated
-    },
+  const navItems = user ? [
+    ...(isAdmin ? [
+      { name: "Admin Dashboard", link: "/admin" },
+    ] : [
+      { name: "Dashboard", link: "/dashboard" },
+      { name: "Sessions", link: "/sessions" },
+    ]),
+    { name: "Features", link: "#features", onClick: () => handleNavScroll("features") },
+    { name: "How It Works", link: "#how-it-works", onClick: () => handleNavScroll("how-it-works") },
+    { name: "Profile", link: "/profile" },
+  ] : [
     { name: "Features", link: "#features", onClick: () => handleNavScroll("features") },
     { name: "How It Works", link: "#how-it-works", onClick: () => handleNavScroll("how-it-works") },
   ];
@@ -77,12 +91,33 @@ const LandingPage = () => {
           <NavbarLogo />
           <NavItems items={navItems} />
           <div className="flex items-center space-x-3 relative z-20">
-            <NavbarButton href="/login" as={Link} to="/login" variant="secondary">
-              Login
-            </NavbarButton>
-            <NavbarButton href="/register" as={Link} to="/register" variant="primary">
-              Get Started
-            </NavbarButton>
+            {user ? (
+              <>
+                <Link to="/profile" className="text-gray-300 hover:text-white transition-colors">
+                  <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center shadow-lg shadow-purple-500/30">
+                    <span className="text-white text-sm font-medium">
+                      {user?.email?.charAt(0).toUpperCase()}
+                    </span>
+                  </div>
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  className="px-4 py-2 bg-gray-800/60 border border-purple-500/30 text-gray-300 rounded-lg font-medium hover:bg-gray-700/60 hover:text-white transition-all flex items-center"
+                >
+                  <FiLogOut className="mr-2" />
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <NavbarButton href="/login" as={Link} to="/login" variant="secondary">
+                  Login
+                </NavbarButton>
+                <NavbarButton href="/register" as={Link} to="/register" variant="primary">
+                  Get Started
+                </NavbarButton>
+              </>
+            )}
           </div>
         </NavBody>
 
@@ -94,47 +129,70 @@ const LandingPage = () => {
           </MobileNavHeader>
           <MobileNavMenu isOpen={isOpen} onClose={() => setIsOpen(false)}>
             {navItems.map((item, idx) => {
-              const handleClick = (e) => {
-                setIsOpen(false);
-                if (item.requireAuth && !user) {
-                  e.preventDefault();
-                  navigate('/login');
-                } else if (item.onClick) {
-                  e.preventDefault();
-                  item.onClick();
-                }
-              };
-              
-              const isInternalLink = item.link.startsWith('/');
-              const Component = isInternalLink ? Link : 'a';
-              const linkProps = isInternalLink ? { to: item.link } : { href: item.link };
+              if (item.onClick) {
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => {
+                      setIsOpen(false)
+                      item.onClick()
+                    }}
+                    className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
+                  >
+                    {item.name}
+                  </button>
+                )
+              }
               
               return (
-                <Component
+                <Link
                   key={idx}
-                  {...linkProps}
-                  onClick={handleClick}
+                  to={item.link}
+                  onClick={() => setIsOpen(false)}
                   className="w-full text-left px-4 py-2 text-gray-300 hover:text-white hover:bg-purple-500/10 rounded-lg transition-colors"
                 >
                   {item.name}
-                </Component>
-              );
+                </Link>
+              )
             })}
             <div className="flex flex-col gap-3 w-full pt-4 border-t border-purple-500/20">
-              <Link
-                to="/login"
-                onClick={() => setIsOpen(false)}
-                className="w-full text-center px-5 py-2 text-gray-300 border border-purple-500/30 rounded-lg hover:bg-purple-500/10 transition-all font-medium"
-              >
-                Login
-              </Link>
-              <Link
-                to="/register"
-                onClick={() => setIsOpen(false)}
-                className="w-full text-center px-5 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all font-medium"
-              >
-                Get Started
-              </Link>
+              {user ? (
+                <>
+                  <Link
+                    to="/profile"
+                    onClick={() => setIsOpen(false)}
+                    className="w-full text-center px-5 py-2 text-gray-300 border border-purple-500/30 rounded-lg hover:bg-purple-500/10 transition-all font-medium"
+                  >
+                    Profile
+                  </Link>
+                  <button
+                    onClick={() => {
+                      setIsOpen(false)
+                      handleLogout()
+                    }}
+                    className="w-full text-center px-5 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all font-medium"
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={() => setIsOpen(false)}
+                    className="w-full text-center px-5 py-2 text-gray-300 border border-purple-500/30 rounded-lg hover:bg-purple-500/10 transition-all font-medium"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setIsOpen(false)}
+                    className="w-full text-center px-5 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all font-medium"
+                  >
+                    Get Started
+                  </Link>
+                </>
+              )}
             </div>
           </MobileNavMenu>
         </MobileNav>

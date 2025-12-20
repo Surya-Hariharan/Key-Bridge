@@ -5,7 +5,7 @@ Handles administrative operations like user management, session monitoring, and 
 
 from typing import Dict, List, Optional, Tuple, Any
 from datetime import datetime, timedelta
-from app.dependencies.database import db_manager
+from app.database import db_manager
 
 
 class AdminService:
