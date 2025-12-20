@@ -11,10 +11,15 @@ const Layout = () => {
   const { user, logout } = useAuthStore()
   const navigate = useNavigate()
 
+  // Always show Features and How it Works, conditionally show Dashboard/Sessions/Profile if logged in
   const navItems = [
-    { name: "Dashboard", link: "/dashboard" },
-    { name: "Sessions", link: "/sessions" },
-    { name: "Profile", link: "/profile" },
+    { name: "Features", link: "/#features" },
+    { name: "How it Works", link: "/#how-it-works" },
+    ...(user ? [
+      { name: "Dashboard", link: "/dashboard" },
+      { name: "Sessions", link: "/sessions" },
+      { name: "Profile", link: "/profile" },
+    ] : [])
   ]
 
   const handleLogout = () => {
@@ -40,7 +45,12 @@ const Layout = () => {
         <Navbar>
           {/* Desktop Navbar */}
           <NavBody>
-            <NavbarLogo />
+            <Link to="/" className="relative z-20 flex items-center space-x-3 px-2 py-1">
+              <Logo size="default" />
+              <span className="text-xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                Key-Bridge
+              </span>
+            </Link>
             <NavItems items={navItems} />
             <div className="flex items-center space-x-3 relative z-20">
               <Link to="/profile" className="text-gray-300 hover:text-white transition-colors">
@@ -63,7 +73,12 @@ const Layout = () => {
           {/* Mobile Navbar */}
           <MobileNav>
             <MobileNavHeader>
-              <NavbarLogo />
+              <Link to="/" className="relative z-20 flex items-center space-x-3 px-2 py-1">
+                <Logo size="default" />
+                <span className="text-xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                  Key-Bridge
+                </span>
+              </Link>
               <MobileNavToggle isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
             </MobileNavHeader>
             <MobileNavMenu isOpen={isOpen} onClose={() => setIsOpen(false)}>

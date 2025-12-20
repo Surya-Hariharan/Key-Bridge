@@ -96,6 +96,13 @@ export const authAPI = {
   changePassword: (data) => api.post('/auth/change-password', data),
   
   /**
+   * Update user profile
+   * @param {Object} data - { name }
+   * @returns {Promise} Success message
+   */
+  updateProfile: (data) => api.patch('/auth/profile', data),
+  
+  /**
    * Refresh access token
    * @param {string} refreshToken - Refresh token
    * @returns {Promise} { access_token, token_type }

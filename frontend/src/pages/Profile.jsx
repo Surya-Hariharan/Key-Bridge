@@ -10,11 +10,13 @@ const Profile = () => {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [showNameChange, setShowNameChange] = useState(false);
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: '',
   });
+  const [nameData, setNameData] = useState({ newName: '' });
 
   useEffect(() => {
     fetchUserSessions();
@@ -54,6 +56,28 @@ const Profile = () => {
     }
   };
 
+  const handleNameChange = async (e) => {
+    e.preventDefault();
+    try {
+      await authAPI.updateProfile({ name: nameData.newName });
+      toast.success('Name updated successfully');
+      setShowNameChange(false);
+      setNameData({ newName: '' });
+      // Refresh user data
+      window.location.reload();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to update name');
+    }
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-US', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+  };
+
   const getStatusColor = (status) => {
     const colors = {
       active: 'text-green-400',
@@ -88,18 +112,8 @@ const Profile = () => {
     return colors[status?.toLowerCase()] || 'bg-gray-500';
   };
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pt-20">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -156,6 +170,16 @@ const Profile = () => {
           </div>
           <div>
             <p className="text-gray-400 text-sm">Account Created</p>
+            <p className="text-white font-semibold">{user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+            <FiCalendar className="text-white text-xl" />
+          </div>
+          <div>
+            <p className="text-gray-400 text-sm">Account Created</p>
             <p className="text-white font-semibold">
               {user?.created_at ? formatDate(user.created_at) : 'N/A'}
             </p>
@@ -163,65 +187,111 @@ const Profile = () => {
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 flex gap-4">
+        <button
+          onClick={() => setShowNameChange(!showNameChange)}
+          className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-blue-500/50 transition-all"
+        >
+          {showNameChange ? 'Cancel' : 'Change Name'}
+        </button>
         <button
           onClick={() => setShowPasswordChange(!showPasswordChange)}
-          className="px-6 py-2 bg-purple-500/20 text-purple-400 border border-purple-500/30 rounded-lg hover:bg-purple-500/30 transition-all font-medium"
+          className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/50 transition-all"
         >
-          <FiLock className="inline mr-2" />
-          Change Password
+          {showPasswordChange ? 'Cancel' : 'Change Password'}
         </button>
       </div>
+    </motion.div>
 
-      {showPasswordChange && (
-        <motion.form
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={{ opacity: 0, height: 0 }}
-          onSubmit={handlePasswordChange}
-          className="mt-6 pt-6 border-t border-purple-500/20"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    {/* Name Change Form */}
+    {showNameChange && (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="bg-gray-900/40 backdrop-blur-xl border border-blue-500/30 rounded-2xl p-8"
+      >
+        <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+          <FiUser className="text-blue-400" />
+          Change Name
+        </h2>
+        <form onSubmit={handleNameChange} className="space-y-6">
+          <div>
+            <label className="block text-gray-300 mb-2">New Name</label>
             <input
-              type="password"
-              placeholder="Current Password"
-              value={passwordData.currentPassword}
-              onChange={(e) =>
-                setPasswordData({ ...passwordData, currentPassword: e.target.value })
-              }
-              className="px-4 py-2 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:border-purple-500"
-              required
-            />
-            <input
-              type="password"
-              placeholder="New Password"
-              value={passwordData.newPassword}
-              onChange={(e) =>
-                setPasswordData({ ...passwordData, newPassword: e.target.value })
-              }
-              className="px-4 py-2 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:border-purple-500"
-              required
-            />
-            <input
-              type="password"
-              placeholder="Confirm Password"
-              value={passwordData.confirmPassword}
-              onChange={(e) =>
-                setPasswordData({ ...passwordData, confirmPassword: e.target.value })
-              }
-              className="px-4 py-2 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:border-purple-500"
+              type="text"
+              value={nameData.newName}
+              onChange={(e) => setNameData({ ...nameData, newName: e.target.value })}
+              className="w-full px-4 py-3 bg-gray-800/50 border border-blue-500/30 rounded-lg text-white focus:outline-none focus:border-blue-500 transition-colors"
+              placeholder="Enter your new name"
               required
             />
           </div>
           <button
             type="submit"
-            className="mt-4 px-6 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all font-medium"
+            className="w-full px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-blue-500/50 transition-all"
+          >
+            Update Name
+          </button>
+        </form>
+      </motion.div>
+    )}
+
+    {/* Password Change Form */}
+    {showPasswordChange && (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2 }}
+        className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl p-8"
+      >
+        <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+          <FiLock className="text-purple-400" />
+          Change Password
+        </h2>
+        <form onSubmit={handlePasswordChange} className="space-y-6">
+          <div>
+            <label className="block text-gray-300 mb-2">Current Password</label>
+            <input
+              type="password"
+              value={passwordData.currentPassword}
+              onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+              className="w-full px-4 py-3 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:border-purple-500 transition-colors"
+              placeholder="Enter current password"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-gray-300 mb-2">New Password</label>
+            <input
+              type="password"
+              value={passwordData.newPassword}
+              onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+              className="w-full px-4 py-3 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:border-purple-500 transition-colors"
+              placeholder="Enter new password"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-gray-300 mb-2">Confirm New Password</label>
+            <input
+              type="password"
+              value={passwordData.confirmPassword}
+              onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+              className="w-full px-4 py-3 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:border-purple-500 transition-colors"
+              placeholder="Confirm new password"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/50 transition-all"
           >
             Update Password
           </button>
-        </motion.form>
-      )}
-    </motion.div>
+        </form>
+      </motion.div>
+    )}
 
     {/* Session History Table */}
     <motion.div
