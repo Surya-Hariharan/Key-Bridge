@@ -43,7 +43,7 @@ const Layout = () => {
 
   const handleLogout = () => {
     logout()
-    navigate('/login')
+    navigate('/')  // Redirect to landing page for smooth UX
   }
 
   return (

@@ -20,7 +20,7 @@ const LandingPage = () => {
 
   const handleLogout = () => {
     logout()
-    navigate('/login')
+    navigate('/')  // Stay on landing page after logout
   }
 
   const handleNavScroll = (section) => {
@@ -35,19 +35,19 @@ const LandingPage = () => {
     }
   };
 
-  const navItems = user ? [
-    ...(isAdmin ? [
-      { name: "Admin Dashboard", link: "/admin" },
-    ] : [
-      { name: "Dashboard", link: "/dashboard" },
-      { name: "Sessions", link: "/sessions" },
-    ]),
+  const navItems = [
     { name: "Features", link: "#features", onClick: () => handleNavScroll("features") },
     { name: "How It Works", link: "#how-it-works", onClick: () => handleNavScroll("how-it-works") },
-    { name: "Profile", link: "/profile" },
-  ] : [
-    { name: "Features", link: "#features", onClick: () => handleNavScroll("features") },
-    { name: "How It Works", link: "#how-it-works", onClick: () => handleNavScroll("how-it-works") },
+    ...(user ? (
+      isAdmin ? [
+        { name: "Admin Dashboard", link: "/admin" },
+        { name: "Profile", link: "/profile" },
+      ] : [
+        { name: "Dashboard", link: "/dashboard" },
+        { name: "Sessions", link: "/sessions" },
+        { name: "Profile", link: "/profile" },
+      ]
+    ) : [])
   ];
 
   const features = [

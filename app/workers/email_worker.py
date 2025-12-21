@@ -1,0 +1,387 @@
+"""
+Email notification worker
+Sends formatted emails for session invites with countdown timer
+"""
+
+import smtplib
+import json
+import os
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from datetime import datetime
+import structlog
+
+logger = structlog.get_logger(__name__)
+
+
+def load_smtp_config():
+    """Load SMTP configuration from config/smtp.json"""
+    config_path = os.path.join(os.path.dirname(__file__), '..', '..', 'config', 'smtp.json')
+    try:
+        with open(config_path, 'r') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        logger.warning("SMTP config not found, using defaults")
+        return {
+            "server": os.getenv("SMTP_SERVER", "smtp.gmail.com"),
+            "port": int(os.getenv("SMTP_PORT", 587)),
+            "username": os.getenv("SMTP_USERNAME", ""),
+            "password": os.getenv("SMTP_PASSWORD", ""),
+            "from_email": os.getenv("SMTP_FROM_EMAIL", "noreply@keybridge.local"),
+            "from_name": os.getenv("SMTP_FROM_NAME", "Key-Bridge Secure Transfer")
+        }
+
+
+def generate_session_invite_html(
+    receiver_email: str,
+    sender_email: str,
+    session_id: str,
+    key_share: str,
+    message: str,
+    expires_at: str,
+    file_count: int
+):
+    """
+    Generate beautiful HTML email with countdown timer.
+    
+    Args:
+        receiver_email: Receiver's email address
+        sender_email: Sender's email address
+        session_id: Unique session ID
+        key_share: Second half of encryption key
+        message: Message from sender
+        expires_at: ISO format expiry timestamp
+        file_count: Number of files shared
+    
+    Returns:
+        HTML email content
+    """
+    # Parse expiry timestamp
+    expiry_js = expires_at  # ISO format works directly in JavaScript
+    
+    html = f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure File Transfer - Key-Bridge</title>
+    <style>
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 40px 20px;
+        }}
+        .container {{
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }}
+        .header {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }}
+        .header h1 {{
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+        }}
+        .header p {{
+            margin: 10px 0 0 0;
+            font-size: 16px;
+            opacity: 0.9;
+        }}
+        .content {{
+            padding: 40px 30px;
+        }}
+        .info-box {{
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }}
+        .info-box h3 {{
+            margin: 0 0 10px 0;
+            color: #667eea;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }}
+        .info-box p {{
+            margin: 5px 0;
+            font-size: 16px;
+            color: #333;
+        }}
+        .key-box {{
+            background: #1a1a2e;
+            color: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            margin: 20px 0;
+        }}
+        .key-box h3 {{
+            margin: 0 0 10px 0;
+            color: #667eea;
+            font-size: 14px;
+        }}
+        .key-value {{
+            background: #0f0f1e;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }}
+        .countdown {{
+            text-align: center;
+            margin: 30px 0;
+            padding: 30px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 12px;
+            color: white;
+        }}
+        .countdown h3 {{
+            margin: 0 0 15px 0;
+            font-size: 18px;
+        }}
+        .timer {{
+            font-size: 36px;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+        }}
+        .message-box {{
+            background: #fff4e6;
+            border: 2px solid #ffa726;
+            padding: 20px;
+            border-radius: 12px;
+            margin: 20px 0;
+        }}
+        .message-box h3 {{
+            margin: 0 0 10px 0;
+            color: #f57c00;
+        }}
+        .message-box p {{
+            margin: 0;
+            color: #333;
+            line-height: 1.6;
+        }}
+        .cta-button {{
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 16px 40px;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 16px;
+            margin: 20px 0;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+            transition: transform 0.2s;
+        }}
+        .cta-button:hover {{
+            transform: translateY(-2px);
+        }}
+        .footer {{
+            text-align: center;
+            padding: 30px;
+            background: #f8f9fa;
+            color: #666;
+            font-size: 14px;
+        }}
+        .warning {{
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }}
+        .warning strong {{
+            color: #f57c00;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Secure File Transfer</h1>
+            <p>You've received files from <strong>{sender_email}</strong></p>
+        </div>
+        
+        <div class="content">
+            <div class="info-box">
+                <h3>📦 Transfer Details</h3>
+                <p><strong>From:</strong> {sender_email}</p>
+                <p><strong>To:</strong> {receiver_email}</p>
+                <p><strong>Files:</strong> {file_count} file(s)</p>
+            </div>
+            
+            {f'''
+            <div class="message-box">
+                <h3>💬 Message from Sender</h3>
+                <p>{message}</p>
+            </div>
+            ''' if message else ''}
+            
+            <div class="key-box">
+                <h3>🔑 Session ID</h3>
+                <div class="key-value">{session_id}</div>
+            </div>
+            
+            <div class="key-box">
+                <h3>🔐 Access Key (Keep this secure!)</h3>
+                <div class="key-value">{key_share}</div>
+            </div>
+            
+            <div class="countdown">
+                <h3>⏰ Time Remaining</h3>
+                <div class="timer" id="countdown">Calculating...</div>
+            </div>
+            
+            <div style="text-align: center;">
+                <a href="https://keybridge.local/sessions/join?session_id={session_id}" class="cta-button">
+                    Access Files Now
+                </a>
+            </div>
+            
+            <div class="warning">
+                <strong>⚠️ Security Notice:</strong> This link expires soon. Copy both the Session ID and Access Key to join the secure session. Never share these credentials with anyone except through secure channels.
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>This is an automated message from Key-Bridge Secure File Transfer.</p>
+            <p>If you did not expect this email, please ignore it.</p>
+            <p>&copy; 2024 Key-Bridge. All rights reserved.</p>
+        </div>
+    </div>
+    
+    <script>
+        // Real-time countdown timer
+        function updateCountdown() {{
+            const expiresAt = new Date("{expiry_js}").getTime();
+            const now = new Date().getTime();
+            const distance = expiresAt - now;
+            
+            if (distance < 0) {{
+                document.getElementById("countdown").innerHTML = "EXPIRED";
+                document.getElementById("countdown").style.color = "#ff4444";
+                return;
+            }}
+            
+            const hours = Math.floor(distance / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+            
+            document.getElementById("countdown").innerHTML = 
+                String(hours).padStart(2, '0') + ":" + 
+                String(minutes).padStart(2, '0') + ":" + 
+                String(seconds).padStart(2, '0');
+        }}
+        
+        // Update every second
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+    </script>
+</body>
+</html>
+    """
+    return html
+
+
+def send_session_invite_email(
+    receiver_email: str,
+    sender_email: str,
+    session_id: str,
+    key_share: str,
+    message: str,
+    expires_at: str,
+    file_count: int
+):
+    """
+    Send session invite email to receiver.
+    
+    Args:
+        receiver_email: Receiver's email address
+        sender_email: Sender's email address
+        session_id: Unique session ID
+        key_share: Second half of encryption key
+        message: Message from sender
+        expires_at: ISO format expiry timestamp
+        file_count: Number of files
+    """
+    try:
+        config = load_smtp_config()
+        
+        # Create message
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = f'🔐 Secure Files from {sender_email} - Key-Bridge'
+        msg['From'] = f"{config['from_name']} <{config['from_email']}>"
+        msg['To'] = receiver_email
+        
+        # Generate HTML content
+        html_content = generate_session_invite_html(
+            receiver_email=receiver_email,
+            sender_email=sender_email,
+            session_id=session_id,
+            key_share=key_share,
+            message=message,
+            expires_at=expires_at,
+            file_count=file_count
+        )
+        
+        # Plain text fallback
+        text_content = f"""
+Secure File Transfer - Key-Bridge
+
+You've received {file_count} file(s) from {sender_email}.
+
+Session ID: {session_id}
+Access Key: {key_share}
+
+{f'Message: {message}' if message else ''}
+
+This session expires at: {expires_at}
+
+Visit https://keybridge.local/sessions/join to access your files.
+
+Never share these credentials with anyone.
+
+---
+Key-Bridge Secure File Transfer
+        """
+        
+        # Attach parts
+        msg.attach(MIMEText(text_content, 'plain'))
+        msg.attach(MIMEText(html_content, 'html'))
+        
+        # Send email
+        with smtplib.SMTP(config['server'], config['port']) as server:
+            server.starttls()
+            if config['username'] and config['password']:
+                server.login(config['username'], config['password'])
+            server.send_message(msg)
+        
+        logger.info(
+            "Session invite email sent successfully",
+            receiver_email=receiver_email,
+            session_id=session_id
+        )
+        return True
+        
+    except Exception as e:
+        logger.error(
+            "Failed to send session invite email",
+            error=str(e),
+            receiver_email=receiver_email,
+            session_id=session_id
+        )
+        raise

@@ -374,32 +374,64 @@ def create_app():
     @app.route('/sessions/create', methods=['POST'])
     @require_auth
     def create_session():
-        """Create a new session (sender only)."""
+        """Create a new session with multi-file upload support (sender only)."""
         try:
-            data = request.get_json()
+            # Handle both JSON and multipart/form-data
+            if request.is_json:
+                # Legacy JSON support
+                data = request.get_json()
+                files_data = []
+            else:
+                # Modern multipart form with file uploads
+                data = request.form.to_dict()
+                files = request.files.getlist('files')
+                
+                # Validate file count (max 5 files)
+                if len(files) > 5:
+                    return jsonify({'error': 'Maximum 5 files allowed per session'}), 400
+                
+                # Calculate total size and validate (max 50MB)
+                total_size = sum(len(f.read()) for f in files)
+                for f in files:
+                    f.seek(0)  # Reset file pointers
+                
+                MAX_SIZE = 50 * 1024 * 1024  # 50MB
+                if total_size > MAX_SIZE:
+                    return jsonify({'error': f'Total file size exceeds 50MB limit. Current: {total_size / 1024 / 1024:.2f}MB'}), 400
+                
+                # Process files
+                files_data = []
+                for file in files:
+                    if file.filename:
+                        file_content = file.read()
+                        files_data.append({
+                            'name': file.filename,
+                            'size': len(file_content),
+                            'content': file_content
+                        })
             
             if not data:
                 return jsonify({'error': 'Request body is required'}), 400
             
             receiver_email = data.get('receiver_email')
-            expires_hours = data.get('expires_hours', 24)
-            file_name = data.get('file_name')
-            file_size = data.get('file_size')
-            encrypted_key = data.get('encrypted_key')
-            metadata = data.get('metadata')
+            sender_email = data.get('sender_email')  # NEW: Sender's email
+            message = data.get('message', '')  # NEW: Optional message
+            expires_hours = int(data.get('expires_hours', 24))
             
             if not receiver_email:
                 return jsonify({'error': 'receiver_email is required'}), 400
             
-            # Create session
+            if not sender_email:
+                return jsonify({'error': 'sender_email is required'}), 400
+            
+            # Create session with enhanced features
             session = SessionService.create_session(
                 sender_id=g.user_id,
                 receiver_email=receiver_email,
+                sender_email=sender_email,
+                message=message,
                 expires_hours=expires_hours,
-                file_name=file_name,
-                file_size=file_size,
-                encrypted_key=encrypted_key,
-                metadata=metadata
+                files_data=files_data  # Pass files data
             )
             
             if not session:
@@ -413,6 +445,25 @@ def create_app():
                 ip_address=request.remote_addr,
                 user_agent=request.headers.get('User-Agent')
             )
+            
+            # Send email notification to receiver
+            from .workers.email_worker import send_session_invite_email
+            try:
+                send_session_invite_email(
+                    receiver_email=receiver_email,
+                    sender_email=sender_email,
+                    session_id=session['session_id'],
+                    key_share=session.get('key_share', ''),
+                    message=message,
+                    expires_at=session['expires_at'],
+                    file_count=len(files_data)
+                )
+                logger.info("Session invite email sent", 
+                           receiver_email=receiver_email, 
+                           session_id=session['session_id'])
+            except Exception as email_error:
+                logger.error("Failed to send session invite email", error=str(email_error))
+                # Don't fail session creation if email fails
             
             return jsonify({
                 'message': 'Session created successfully',
@@ -551,7 +602,7 @@ def create_app():
     @app.route('/sessions/join', methods=['POST'])
     @require_auth
     def join_session():
-        """Join a session as receiver using session ID and client half-key."""
+        """Join a session as receiver using session ID and access key share."""
         try:
             data = request.get_json()
             
@@ -559,18 +610,18 @@ def create_app():
                 return jsonify({'error': 'Request body is required'}), 400
             
             session_id = data.get('session_id')
-            client_half_key = data.get('client_half_key')
+            key_share = data.get('key_share')  # Updated from client_half_key
             
-            if not session_id or not client_half_key:
+            if not session_id or not key_share:
                 return jsonify({
-                    'error': 'session_id and client_half_key are required'
+                    'error': 'session_id and key_share are required'
                 }), 400
             
-            # Join session
+            # Join session with expiry validation
             session = SessionService.join_session(
                 session_id=session_id,
                 receiver_id=g.user_id,
-                client_half_key=client_half_key
+                key_share=key_share
             )
             
             if not session:
@@ -583,7 +634,7 @@ def create_app():
                     user_agent=request.headers.get('User-Agent')
                 )
                 return jsonify({
-                    'error': 'Failed to join session. Invalid session ID, key, or session expired.'
+                    'error': 'Failed to join session. Invalid session ID, key, or session has expired.'
                 }), 403
             
             # Log successful join

@@ -11,17 +11,19 @@ const SessionCard = ({ session, onUpdate }) => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'ACTIVE':
-        return 'badge-success'
+      case 'IN_PROGRESS':
+        return 'bg-gradient-to-r from-green-500 to-emerald-500 text-white'
       case 'PENDING':
-        return 'badge-warning'
+        return 'bg-gradient-to-r from-yellow-500 to-orange-500 text-white'
       case 'SUSPENDED':
-        return 'badge-info'
+        return 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white'
       case 'COMPLETED':
-        return 'badge-primary'
+        return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
       case 'EXPIRED':
-        return 'badge-danger'
+      case 'FAILED':
+        return 'bg-gradient-to-r from-red-500 to-rose-500 text-white'
       default:
-        return 'badge-secondary'
+        return 'bg-gray-700 text-gray-300'
     }
   }
 
@@ -80,7 +82,7 @@ const SessionCard = ({ session, onUpdate }) => {
             <h3 className="text-lg font-semibold text-white">
               Session: {session.session_id}
             </h3>
-            <span className={`badge ${getStatusColor(session.status)}`}>
+            <span className={`px-3 py-1 rounded-lg text-xs font-semibold shadow-lg ${getStatusColor(session.status)}`}>
               {session.status}
             </span>
           </div>
@@ -113,7 +115,7 @@ const SessionCard = ({ session, onUpdate }) => {
               <button
                 onClick={handleDownload}
                 disabled={loading}
-                className="btn btn-secondary btn-sm"
+                className="p-2 bg-gray-800/50 border border-gray-700 rounded-lg text-purple-400 hover:bg-gray-700/50 hover:border-purple-500 transition-all disabled:opacity-50"
                 title="Download file"
               >
                 <FiDownload />
@@ -121,7 +123,7 @@ const SessionCard = ({ session, onUpdate }) => {
               <button
                 onClick={handleSuspend}
                 disabled={loading}
-                className="btn btn-secondary btn-sm"
+                className="p-2 bg-gray-800/50 border border-gray-700 rounded-lg text-pink-400 hover:bg-gray-700/50 hover:border-pink-500 transition-all disabled:opacity-50"
                 title="Suspend session"
               >
                 <FiPause />
@@ -130,7 +132,7 @@ const SessionCard = ({ session, onUpdate }) => {
           )}
           <button
             onClick={() => setExpanded(!expanded)}
-            className="btn btn-secondary btn-sm"
+            className="p-2 bg-gray-800/50 border border-gray-700 rounded-lg text-gray-300 hover:bg-gray-700/50 hover:border-purple-500 transition-all"
           >
             {expanded ? <FiChevronUp /> : <FiChevronDown />}
           </button>
@@ -143,18 +145,18 @@ const SessionCard = ({ session, onUpdate }) => {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 space-y-3"
+          className="mt-4 pt-4 border-t border-purple-500/30 space-y-3"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
             <div>
-              <span className="font-medium text-gray-700 dark:text-gray-300">Shared Secret:</span>
-              <p className="text-gray-600 dark:text-gray-400 font-mono text-xs mt-1 break-all">
+              <span className="font-medium text-purple-400">Shared Secret:</span>
+              <p className="text-gray-300 font-mono text-xs mt-1 break-all">
                 {session.shared_secret || 'Not established'}
               </p>
             </div>
             <div>
-              <span className="font-medium text-gray-700 dark:text-gray-300">OOB Token:</span>
-              <p className="text-gray-600 dark:text-gray-400 font-mono text-xs mt-1 break-all">
+              <span className="font-medium text-purple-400">OOB Token:</span>
+              <p className="text-gray-300 font-mono text-xs mt-1 break-all">
                 {session.oob_token || 'Not available'}
               </p>
             </div>
@@ -162,8 +164,8 @@ const SessionCard = ({ session, onUpdate }) => {
 
           {session.sender_public_key && (
             <div>
-              <span className="font-medium text-gray-700 dark:text-gray-300">Sender Public Key:</span>
-              <p className="text-gray-600 dark:text-gray-400 font-mono text-xs mt-1 break-all">
+              <span className="font-medium text-purple-400">Sender Public Key:</span>
+              <p className="text-gray-300 font-mono text-xs mt-1 break-all">
                 {session.sender_public_key}
               </p>
             </div>
@@ -171,8 +173,8 @@ const SessionCard = ({ session, onUpdate }) => {
 
           {session.receiver_public_key && (
             <div>
-              <span className="font-medium text-gray-700 dark:text-gray-300">Receiver Public Key:</span>
-              <p className="text-gray-600 dark:text-gray-400 font-mono text-xs mt-1 break-all">
+              <span className="font-medium text-purple-400">Receiver Public Key:</span>
+              <p className="text-gray-300 font-mono text-xs mt-1 break-all">
                 {session.receiver_public_key}
               </p>
             </div>

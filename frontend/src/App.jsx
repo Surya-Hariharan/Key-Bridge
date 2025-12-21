@@ -29,11 +29,7 @@ function App() {
         {/* Public routes */}
         <Route 
           path="/" 
-          element={
-            isAuthenticated 
-              ? <Navigate to={isAdmin ? "/admin" : "/dashboard"} /> 
-              : <LandingPage />
-          } 
+          element={<LandingPage />} 
         />
         <Route 
           path="/login" 

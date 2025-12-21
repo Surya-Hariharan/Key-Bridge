@@ -24,26 +24,32 @@ class SessionService:
     def create_session(
         sender_id: str,
         receiver_email: str,
+        sender_email: str,  # NEW
+        message: str = '',  # NEW
         expires_hours: int = 24,
-        file_name: Optional[str] = None,
-        file_size: Optional[int] = None,
-        encrypted_key: Optional[str] = None,
+        files_data: list = None,  # NEW: List of file dicts
+        file_name: Optional[str] = None,  # Legacy support
+        file_size: Optional[int] = None,  # Legacy support
+        encrypted_key: Optional[str] = None,  # Legacy support
         metadata: Optional[Dict[str, Any]] = None
     ) -> Optional[Dict[str, Any]]:
         """
-        Create a new session.
+        Create a new session with enhanced multi-file support.
         
         Args:
             sender_id: ID of user creating session
             receiver_email: Email of intended receiver
+            sender_email: Email of sender (for display)
+            message: Optional message from sender to receiver
             expires_hours: Session expiration in hours
-            file_name: Name of file being shared
-            file_size: Size of file in bytes
-            encrypted_key: Encrypted symmetric key for file
+            files_data: List of file dicts [{'name': ..., 'size': ..., 'content': bytes}, ...]
+            file_name: (Legacy) Name of file being shared
+            file_size: (Legacy) Size of file in bytes
+            encrypted_key: (Legacy) Encrypted symmetric key for file
             metadata: Additional session metadata
             
         Returns:
-            Session details or None if failed
+            Session details including key_share for receiver
         """
         try:
             # Check if receiver exists
@@ -69,35 +75,60 @@ class SessionService:
                 logger.warning("Cannot create session with self", sender_id=sender_id)
                 return None
             
+            # Process files
+            files_metadata = []
+            if files_data:
+                # Store files securely (implementation depends on storage strategy)
+                # For now, we'll store metadata and handle file storage separately
+                for file_data in files_data:
+                    files_metadata.append({
+                        'name': file_data.get('name'),
+                        'size': file_data.get('size'),
+                        'uploaded': False  # Will be set to True after upload
+                    })
+            elif file_name:  # Legacy support
+                files_metadata.append({
+                    'name': file_name,
+                    'size': file_size,
+                    'encrypted_key': encrypted_key
+                })
+            
+            # Generate key share for receiver (second half of encryption key)
+            import secrets
+            key_share = secrets.token_urlsafe(32)  # 256-bit key share
+            
             # Create session (commit first)
             session_id = str(uuid.uuid4())
             now = datetime.now(timezone.utc)
             expires_at = now + timedelta(hours=expires_hours)
             
+            # Prepare metadata
+            session_metadata = metadata or {}
+            session_metadata['files'] = files_metadata
+            session_metadata['key_share'] = key_share  # Store securely
+            
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
                     """
                     INSERT INTO sessions (
-                        session_id, sender_id, receiver_id, receiver_email,
-                        status, file_name, file_size, encrypted_key,
-                        created_at, expires_at, metadata
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        session_id, sender_id, receiver_id, receiver_email, sender_email,
+                        status, message, created_at, expires_at, metadata
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING 
-                        session_id, sender_id, receiver_id, receiver_email,
-                        status, file_name, file_size, created_at, expires_at
+                        session_id, sender_id, receiver_id, receiver_email, sender_email,
+                        status, message, created_at, expires_at
                     """,
                     (
                         session_id,
                         sender_id,
                         receiver_id,
                         receiver_email,
+                        sender_email,  # NEW
                         'PENDING',
-                        file_name,
-                        file_size,
-                        encrypted_key,
+                        message,  # NEW
                         now,
                         expires_at,
-                        json.dumps(metadata or {})
+                        json.dumps(session_metadata)
                     )
                 )
                 
@@ -121,17 +152,21 @@ class SessionService:
                         vrh_hash=crypto_result['vrh_hash'][:16] + '...'
                     )
                     
-                    # Return session details with public key (private key handled separately)
+                    # Return session details with public key and key_share
                     return {
                         'session_id': session['session_id'],
                         'sender_id': session['sender_id'],
                         'receiver_id': session['receiver_id'],
                         'receiver_email': session['receiver_email'],
+                        'sender_email': session.get('sender_email'),  # NEW
+                        'message': session.get('message'),  # NEW
                         'status': session['status'],
-                        'file_name': session['file_name'],
-                        'file_size': session['file_size'],
+                        'file_name': session.get('file_name'),
+                        'file_size': session.get('file_size'),
+                        'file_count': len(files_metadata),  # NEW
                         'created_at': session['created_at'].isoformat(),
                         'expires_at': session['expires_at'].isoformat(),
+                        'key_share': key_share,  # NEW: Second half of key for receiver
                         'crypto': {
                             'public_key': crypto_result['public_key'].hex(),
                             'private_key': crypto_result['private_key'].hex(),  # Client must store securely!
@@ -584,27 +619,28 @@ class SessionService:
     def join_session(
         session_id: str,
         receiver_id: str,
-        client_half_key: str
+        key_share: str  # Updated from client_half_key
     ) -> Optional[Dict[str, Any]]:
         """
-        Join a session as receiver using session ID and client half-key.
+        Join a session as receiver using session ID and access key share.
+        Validates expiry time before granting access.
         
         Args:
             session_id: Session UUID
             receiver_id: Receiver's user ID
-            client_half_key: Client's half of the encryption key (from email)
+            key_share: Access key (second half of encryption key from email)
             
         Returns:
             Session details with file info if successful, None otherwise
         """
         try:
             with db_manager.get_cursor() as cursor:
-                # Get session
+                # Get session with metadata
                 cursor.execute(
                     """
                     SELECT 
-                        session_id, sender_id, receiver_id, status,
-                        file_name, file_size, encrypted_key,
+                        session_id, sender_id, receiver_id, sender_email,
+                        status, message, metadata,
                         created_at, expires_at
                     FROM sessions
                     WHERE session_id = %s
@@ -628,9 +664,18 @@ class SessionService:
                     )
                     return None
                 
-                # Check if session is still valid
-                if session['expires_at'] < datetime.now(timezone.utc):
-                    logger.warning("Session expired", session_id=session_id)
+                # Check if session has expired (CRITICAL)
+                now = datetime.now(timezone.utc)
+                if session['expires_at'] < now:
+                    logger.warning("Session expired", 
+                                  session_id=session_id,
+                                  expired_at=session['expires_at'].isoformat(),
+                                  current_time=now.isoformat())
+                    # Update session status to EXPIRED
+                    cursor.execute(
+                        "UPDATE sessions SET status = 'EXPIRED' WHERE session_id = %s",
+                        (session_id,)
+                    )
                     return None
                 
                 if session['status'] not in ['PENDING', 'ACTIVE']:
@@ -641,9 +686,16 @@ class SessionService:
                     )
                     return None
                 
-                # Verify client half-key (simplified - in production, verify against stored hash)
-                if not client_half_key or len(client_half_key) < 16:
-                    logger.warning("Invalid client half-key", session_id=session_id)
+                # Verify key_share against stored value in metadata
+                metadata = json.loads(session['metadata']) if session['metadata'] else {}
+                stored_key_share = metadata.get('key_share', '')
+                
+                if not stored_key_share or key_share != stored_key_share:
+                    logger.warning(
+                        "Invalid key share provided",
+                        session_id=session_id,
+                        receiver_id=receiver_id
+                    )
                     return None
                 
                 # Activate session if pending

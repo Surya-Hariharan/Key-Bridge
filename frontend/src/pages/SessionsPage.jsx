@@ -69,20 +69,20 @@ const SessionsPage = () => {
   ]
 
   return (
-    <div className="space-y-6 pt-20">
+    <div className="space-y-6 pb-8 pt-20">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+          <h1 className="text-3xl font-bold text-white">
             Sessions
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
+          <p className="text-gray-300 mt-1">
             Manage your secure file transfer sessions
           </p>
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
-          className="btn btn-primary flex items-center justify-center"
+          className="px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all flex items-center"
         >
           <FiPlus className="mr-2" />
           New Session
@@ -90,7 +90,7 @@ const SessionsPage = () => {
       </div>
 
       {/* Filters */}
-      <div className="card">
+      <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-6">
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search */}
           <div className="flex-1">
@@ -101,7 +101,7 @@ const SessionsPage = () => {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search by session ID or email..."
-                className="input pl-12 w-full"
+                className="w-full pl-12 pr-4 py-3 bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-purple-500 transition-colors"
               />
             </div>
           </div>
@@ -113,10 +113,10 @@ const SessionsPage = () => {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="input pl-12 w-full"
+                className="w-full pl-12 pr-4 py-3 bg-gray-800/50 border border-gray-700 rounded-lg text-white focus:outline-none focus:border-purple-500 transition-colors appearance-none cursor-pointer"
               >
                 {statusOptions.map(option => (
-                  <option key={option.value} value={option.value}>
+                  <option key={option.value} value={option.value} className="bg-gray-800">
                     {option.label} ({option.count})
                   </option>
                 ))}
@@ -134,8 +134,8 @@ const SessionsPage = () => {
             onClick={() => setStatusFilter(option.value)}
             className={`px-4 py-2 rounded-lg font-medium transition-all ${
               statusFilter === option.value
-                ? 'bg-primary-500 text-white shadow-lg'
-                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600'
+                ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50'
+                : 'bg-gray-800/50 border border-gray-700 text-gray-300 hover:bg-gray-700/50 hover:border-purple-500/50'
             }`}
           >
             {option.label} <span className="ml-1">({option.count})</span>
@@ -147,15 +147,15 @@ const SessionsPage = () => {
       <div className="space-y-4">
         {loading ? (
           <div className="flex justify-center py-12">
-            <div className="spinner" />
+            <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-purple-500" />
           </div>
         ) : filteredSessions.length === 0 ? (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="card text-center py-12"
+            className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-12 text-center"
           >
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-gray-300 text-lg">
               {searchTerm || statusFilter !== 'ALL' 
                 ? 'No sessions match your filters'
                 : 'No sessions yet. Create your first one!'}
