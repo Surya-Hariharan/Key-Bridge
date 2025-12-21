@@ -120,7 +120,7 @@ const RegisterPage = () => {
       
       // Redirect admins to admin dashboard, normal users to dashboard
       if (user.role === 'ADMIN') {
-        navigate('/admin')
+        navigate('/admin/users')
       } else {
         navigate('/dashboard')
       }
