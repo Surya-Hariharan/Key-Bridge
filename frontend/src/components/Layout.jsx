@@ -26,20 +26,19 @@ const Layout = () => {
   }
 
   // Show different nav items for admin vs regular users
-  const navItems = [
+  const navItems = user ? (
+    isAdmin ? [
+      { name: "User Data", link: "/admin/users" },
+      { name: "Session Data", link: "/admin/sessions" },
+      { name: "Profile", link: "/profile" },
+    ] : [
+      { name: "Dashboard", link: "/dashboard" },
+      { name: "Sessions", link: "/sessions" },
+      { name: "Profile", link: "/profile" },
+    ]
+  ) : [
     { name: "Features", link: "/", onClick: () => handleSectionClick('features') },
     { name: "How it Works", link: "/", onClick: () => handleSectionClick('how-it-works') },
-    ...(user ? (
-      isAdmin ? [
-        { name: "User Data", link: "/admin/users" },
-        { name: "Session Data", link: "/admin/sessions" },
-        { name: "Profile", link: "/profile" },
-      ] : [
-        { name: "Dashboard", link: "/dashboard" },
-        { name: "Sessions", link: "/sessions" },
-        { name: "Profile", link: "/profile" },
-      ]
-    ) : [])
   ]
 
   const handleLogout = () => {
