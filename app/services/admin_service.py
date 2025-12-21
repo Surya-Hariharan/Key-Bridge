@@ -267,13 +267,13 @@ class AdminService:
             return {}, f"Failed to fetch security insights: {str(e)}"
     
     @staticmethod
-    def delete_user(user_id: int) -> Tuple[bool, Optional[str]]:
+    def delete_user(user_id: str) -> Tuple[bool, Optional[str]]:
         """
         Delete a specific user and all their associated data.
         Admin users cannot be deleted.
         
         Args:
-            user_id: ID of the user to delete
+            user_id: UUID of the user to delete
             
         Returns:
             Tuple of (success boolean, error message)

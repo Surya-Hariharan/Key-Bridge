@@ -92,7 +92,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
         users.forEach(user => {
           const lastLogin = new Date(user.last_login)
           if (now - lastLogin < onlineThreshold) {
-            online.add(user.user_id)
+            online.add(user.id)
           }
         })
         
@@ -557,7 +557,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                                 </div>
                                 <div>
                                   <p className="text-sm font-medium text-white">{user.email}</p>
-                                  <p className="text-xs text-gray-500">ID: {user.user_id}</p>
+                                  <p className="text-xs text-gray-500">ID: {user.id}</p>
                                 </div>
                               </div>
                             </td>
@@ -575,7 +575,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                               )}
                             </td>
                             <td className="px-6 py-4">
-                              {onlineUsers.has(user.user_id) ? (
+                              {onlineUsers.has(user.id) ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-500/20 text-green-400 border border-green-500/30">
                                   <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
                                   Online
@@ -599,7 +599,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                             <td className="px-6 py-4 text-right">
                               {user.role !== 'ADMIN' && (
                                 <button
-                                  onClick={() => handleDeleteUser(user.user_id)}
+                                  onClick={() => handleDeleteUser(user.id)}
                                   className="px-3 py-1 bg-red-500/20 border border-red-500/50 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors text-sm flex items-center gap-1 ml-auto"
                                 >
                                   <FiUserX size={14} />

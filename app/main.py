@@ -1475,7 +1475,7 @@ def create_app():
             logger.error("Failed to purge data", error=str(e))
             return jsonify({'error': 'Failed to purge data'}), 500
     
-    @app.route('/admin/users/<int:user_id>', methods=['DELETE'])
+    @app.route('/admin/users/<user_id>', methods=['DELETE'])
     @require_auth
     @admin_only
     def delete_user(user_id):
