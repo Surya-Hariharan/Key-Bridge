@@ -18,8 +18,6 @@ const LandingPage = () => {
 
   const isAdmin = user?.role === 'ADMIN';
 
-  const isAdmin = user?.role === 'ADMIN';
-
   const handleLogout = () => {
     logout()
     navigate('/login')
