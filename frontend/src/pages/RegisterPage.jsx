@@ -104,6 +104,7 @@ const RegisterPage = () => {
       const registerResponse = await authAPI.register({
         email: formData.email,
         password: formData.password,
+        role: userType === 'admin' ? 'ADMIN' : 'NORMAL_USER',
       })
       
       toast.success('Registration successful! Logging you in...')

@@ -181,12 +181,17 @@ def create_app():
             
             email = data.get('email')
             password = data.get('password')
+            role = data.get('role', 'NORMAL_USER')  # Default to NORMAL_USER if not specified
             
             if not email or not password:
                 return jsonify({'error': 'Email and password are required'}), 400
             
-            # Register user (default role: NORMAL_USER)
-            user = AuthService.register_user(email, password)
+            # Validate role
+            if role not in ['NORMAL_USER', 'ADMIN']:
+                return jsonify({'error': 'Invalid role. Must be NORMAL_USER or ADMIN'}), 400
+            
+            # Register user with specified role
+            user = AuthService.register_user(email, password, role=role)
             
             return jsonify({
                 'message': 'User registered successfully',
