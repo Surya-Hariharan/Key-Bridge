@@ -179,6 +179,73 @@ class DatabaseManager:
                 "database": "connection_failed",
                 "error": str(e)
             }
+    
+    def execute_query(self, query: str, params: tuple = None):
+        """
+        Execute a SELECT query and return results as tuples.
+        
+        Args:
+            query: SQL query string
+            params: Query parameters tuple
+            
+        Returns:
+            List of tuples containing query results
+        """
+        conn = None
+        cursor = None
+        
+        try:
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            cursor.execute(query, params)
+            results = cursor.fetchall()
+            return results
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            logger.error("Query execution failed", error=str(e), query=query)
+            raise
+            
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                self.put_connection(conn)
+    
+    def execute_update(self, query: str, params: tuple = None):
+        """
+        Execute an INSERT, UPDATE, or DELETE query.
+        
+        Args:
+            query: SQL query string
+            params: Query parameters tuple
+            
+        Returns:
+            Number of rows affected
+        """
+        conn = None
+        cursor = None
+        
+        try:
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            cursor.execute(query, params)
+            affected_rows = cursor.rowcount
+            conn.commit()
+            return affected_rows
+            
+        except Exception as e:
+            if conn:
+                conn.rollback()
+            logger.error("Update execution failed", error=str(e), query=query)
+            raise
+            
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                self.put_connection(conn)
 
 
 # Global database manager instance

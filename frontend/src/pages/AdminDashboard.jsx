@@ -83,19 +83,17 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
       const response = await adminAPI.getDashboardSummary()
       setSummary(response.data)
       
-      // Extract online users from last_login timestamps
+      // Extract online users from last_login_at timestamps
       if (response.data.users) {
         const now = new Date()
         const onlineThreshold = 15 * 60 * 1000 // 15 minutes
         const online = new Set()
-        
-        users.forEach(user => {
-          const lastLogin = new Date(user.last_login)
-          if (now - lastLogin < onlineThreshold) {
+        response.data.users.forEach(user => {
+          const lastLogin = new Date(user.last_login_at)
+          if (user.last_login_at && now - lastLogin < onlineThreshold) {
             online.add(user.id)
           }
         })
-        
         setOnlineUsers(online)
       }
     } catch (error) {
@@ -135,7 +133,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
       // Calculate user statistics
       const stats = {
         totalUsers: response.data.users?.length || 0,
-        activeUsers: response.data.users?.filter(u => onlineUsers.has(u.user_id)).length || 0,
+        activeUsers: response.data.users?.filter(u => onlineUsers.has(u.id)).length || 0,
         admins: response.data.users?.filter(u => u.role === 'ADMIN').length || 0,
       }
       setUserStats(stats)
@@ -591,7 +589,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                               {user.sessions_sent || 0}
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-400">
-                              {formatRelativeTime(user.last_login)}
+                              {formatRelativeTime(user.last_login_at)}
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-400">
                               {formatDate(user.created_at)}

@@ -43,7 +43,6 @@ class AdminService:
                 FROM users u
                 LEFT JOIN sessions s ON (u.id = s.sender_id OR u.id = s.receiver_id)
                 LEFT JOIN encrypted_files ef ON u.id = ef.uploaded_by
-                WHERE u.role != 'ADMIN'
                 GROUP BY u.id, u.email, u.name, u.role, u.is_active, u.created_at, u.last_login_at
             """
             
@@ -284,91 +283,76 @@ class AdminService:
                 "SELECT role, email FROM users WHERE id = %s",
                 (user_id,)
             )
-            
             if not user_check:
                 return False, "User not found"
-            
             if user_check[0][0] == 'ADMIN':
                 return False, "Cannot delete admin users"
-            
+
             # Delete in reverse order of dependencies
-            
-            # 1. Delete VRH records for user's sessions
-            db_manager.execute_update(
-                """
-                DELETE FROM vrh_records 
-                WHERE session_id IN (
-                    SELECT session_id FROM sessions 
-                    WHERE sender_id = %s OR receiver_id = %s
+            try:
+                db_manager.execute_update(
+                    """
+                    DELETE FROM vrh_records 
+                    WHERE session_id IN (
+                        SELECT session_id FROM sessions 
+                        WHERE sender_id = %s OR receiver_id = %s
+                    )
+                    """,
+                    (user_id, user_id)
                 )
-                """,
-                (user_id, user_id)
-            )
-            
-            # 2. Delete key fragments for user's sessions
-            db_manager.execute_update(
-                """
-                DELETE FROM key_fragments 
-                WHERE session_id IN (
-                    SELECT session_id FROM sessions 
-                    WHERE sender_id = %s OR receiver_id = %s
+                db_manager.execute_update(
+                    """
+                    DELETE FROM key_fragments 
+                    WHERE session_id IN (
+                        SELECT session_id FROM sessions 
+                        WHERE sender_id = %s OR receiver_id = %s
+                    )
+                    """,
+                    (user_id, user_id)
                 )
-                """,
-                (user_id, user_id)
-            )
-            
-            # 3. Delete OOB deliveries for user's sessions
-            db_manager.execute_update(
-                """
-                DELETE FROM oob_deliveries 
-                WHERE session_id IN (
-                    SELECT session_id FROM sessions 
-                    WHERE sender_id = %s OR receiver_id = %s
+                db_manager.execute_update(
+                    """
+                    DELETE FROM oob_deliveries 
+                    WHERE session_id IN (
+                        SELECT session_id FROM sessions 
+                        WHERE sender_id = %s OR receiver_id = %s
+                    )
+                    """,
+                    (user_id, user_id)
                 )
-                """,
-                (user_id, user_id)
-            )
-            
-            # 4. Delete encrypted files uploaded by user
-            db_manager.execute_update(
-                "DELETE FROM encrypted_files WHERE uploaded_by = %s",
-                (user_id,)
-            )
-            
-            # 5. Delete user's DH keys
-            db_manager.execute_update(
-                "DELETE FROM dh_keys WHERE user_id = %s",
-                (user_id,)
-            )
-            
-            # 6. Delete sessions where user is sender or receiver
-            db_manager.execute_update(
-                "DELETE FROM sessions WHERE sender_id = %s OR receiver_id = %s",
-                (user_id, user_id)
-            )
-            
-            # 7. Delete refresh tokens
-            db_manager.execute_update(
-                "DELETE FROM refresh_tokens WHERE user_id = %s",
-                (user_id,)
-            )
-            
-            # 8. Delete audit logs
-            db_manager.execute_update(
-                "DELETE FROM audit_logs WHERE user_id = %s",
-                (user_id,)
-            )
-            
-            # 9. Finally, delete the user
-            db_manager.execute_update(
-                "DELETE FROM users WHERE id = %s",
-                (user_id,)
-            )
-            
+                db_manager.execute_update(
+                    "DELETE FROM encrypted_files WHERE uploaded_by = %s",
+                    (user_id,)
+                )
+                db_manager.execute_update(
+                    "DELETE FROM dh_keys WHERE user_id = %s",
+                    (user_id,)
+                )
+                db_manager.execute_update(
+                    "DELETE FROM sessions WHERE sender_id = %s OR receiver_id = %s",
+                    (user_id, user_id)
+                )
+                db_manager.execute_update(
+                    "DELETE FROM refresh_tokens WHERE user_id = %s",
+                    (user_id,)
+                )
+                db_manager.execute_update(
+                    "DELETE FROM audit_logs WHERE user_id = %s",
+                    (user_id,)
+                )
+                db_manager.execute_update(
+                    "DELETE FROM users WHERE id = %s",
+                    (user_id,)
+                )
+            except Exception as sub_e:
+                import traceback
+                tb = traceback.format_exc()
+                return False, f"Failed to delete user (DB error): {str(sub_e)}\n{tb}"
             return True, None
-            
         except Exception as e:
-            return False, f"Failed to delete user: {str(e)}"
+            import traceback
+            tb = traceback.format_exc()
+            return False, f"Failed to delete user (outer error): {str(e)}\n{tb}"
     
     @staticmethod
     def purge_all_data() -> Tuple[bool, Optional[str]]:
