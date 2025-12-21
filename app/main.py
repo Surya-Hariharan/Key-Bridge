@@ -1470,6 +1470,31 @@ def create_app():
             logger.error("Failed to purge data", error=str(e))
             return jsonify({'error': 'Failed to purge data'}), 500
     
+    @app.route('/admin/users/<int:user_id>', methods=['DELETE'])
+    @require_auth
+    @admin_only
+    def delete_user(user_id):
+        """
+        Delete a specific user and all their associated data.
+        Admin users cannot be deleted via this endpoint.
+        """
+        try:
+            success, error = AdminService.delete_user(user_id)
+            
+            if not success:
+                return jsonify({'error': error or 'Failed to delete user'}), 400
+            
+            logger.warning("Admin deleted user", admin_id=g.user_id, deleted_user_id=user_id)
+            
+            return jsonify({
+                'message': 'User deleted successfully',
+                'user_id': user_id
+            }), 200
+            
+        except Exception as e:
+            logger.error("Failed to delete user", error=str(e), user_id=user_id)
+            return jsonify({'error': 'Failed to delete user'}), 500
+    
     logger.info("Flask application initialized successfully")
     return app
 

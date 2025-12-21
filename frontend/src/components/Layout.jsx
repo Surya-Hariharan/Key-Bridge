@@ -31,7 +31,8 @@ const Layout = () => {
     { name: "How it Works", link: "/", onClick: () => handleSectionClick('how-it-works') },
     ...(user ? (
       isAdmin ? [
-        { name: "Admin Dashboard", link: "/admin" },
+        { name: "User Data", link: "/admin/users" },
+        { name: "Session Data", link: "/admin/sessions" },
         { name: "Profile", link: "/profile" },
       ] : [
         { name: "Dashboard", link: "/dashboard" },

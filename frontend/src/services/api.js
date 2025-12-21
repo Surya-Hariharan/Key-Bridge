@@ -288,6 +288,13 @@ export const adminAPI = {
   updateUser: (userId, data) => api.put(`/admin/users/${userId}`, data),
   
   /**
+   * Delete user and all their data (admin only)
+   * @param {string} userId - User ID
+   * @returns {Promise} Success message
+   */
+  deleteUser: (userId) => api.delete(`/admin/users/${userId}`),
+  
+  /**
    * Get MITM detection statistics (admin only)
    * @returns {Promise} MITM statistics
    */

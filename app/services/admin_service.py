@@ -267,6 +267,110 @@ class AdminService:
             return {}, f"Failed to fetch security insights: {str(e)}"
     
     @staticmethod
+    def delete_user(user_id: int) -> Tuple[bool, Optional[str]]:
+        """
+        Delete a specific user and all their associated data.
+        Admin users cannot be deleted.
+        
+        Args:
+            user_id: ID of the user to delete
+            
+        Returns:
+            Tuple of (success boolean, error message)
+        """
+        try:
+            # Check if user exists and is not an admin
+            user_check = db_manager.execute_query(
+                "SELECT role, email FROM users WHERE id = %s",
+                (user_id,)
+            )
+            
+            if not user_check:
+                return False, "User not found"
+            
+            if user_check[0][0] == 'ADMIN':
+                return False, "Cannot delete admin users"
+            
+            # Delete in reverse order of dependencies
+            
+            # 1. Delete VRH records for user's sessions
+            db_manager.execute_update(
+                """
+                DELETE FROM vrh_records 
+                WHERE session_id IN (
+                    SELECT session_id FROM sessions 
+                    WHERE sender_id = %s OR receiver_id = %s
+                )
+                """,
+                (user_id, user_id)
+            )
+            
+            # 2. Delete key fragments for user's sessions
+            db_manager.execute_update(
+                """
+                DELETE FROM key_fragments 
+                WHERE session_id IN (
+                    SELECT session_id FROM sessions 
+                    WHERE sender_id = %s OR receiver_id = %s
+                )
+                """,
+                (user_id, user_id)
+            )
+            
+            # 3. Delete OOB deliveries for user's sessions
+            db_manager.execute_update(
+                """
+                DELETE FROM oob_deliveries 
+                WHERE session_id IN (
+                    SELECT session_id FROM sessions 
+                    WHERE sender_id = %s OR receiver_id = %s
+                )
+                """,
+                (user_id, user_id)
+            )
+            
+            # 4. Delete encrypted files uploaded by user
+            db_manager.execute_update(
+                "DELETE FROM encrypted_files WHERE uploaded_by = %s",
+                (user_id,)
+            )
+            
+            # 5. Delete user's DH keys
+            db_manager.execute_update(
+                "DELETE FROM dh_keys WHERE user_id = %s",
+                (user_id,)
+            )
+            
+            # 6. Delete sessions where user is sender or receiver
+            db_manager.execute_update(
+                "DELETE FROM sessions WHERE sender_id = %s OR receiver_id = %s",
+                (user_id, user_id)
+            )
+            
+            # 7. Delete refresh tokens
+            db_manager.execute_update(
+                "DELETE FROM refresh_tokens WHERE user_id = %s",
+                (user_id,)
+            )
+            
+            # 8. Delete audit logs
+            db_manager.execute_update(
+                "DELETE FROM audit_logs WHERE user_id = %s",
+                (user_id,)
+            )
+            
+            # 9. Finally, delete the user
+            db_manager.execute_update(
+                "DELETE FROM users WHERE id = %s",
+                (user_id,)
+            )
+            
+            return True, None
+            
+        except Exception as e:
+            return False, f"Failed to delete user: {str(e)}"
+    
+    @staticmethod
     def purge_all_data() -> Tuple[bool, Optional[str]]:
         """
         Delete all users (except admins) and all sessions

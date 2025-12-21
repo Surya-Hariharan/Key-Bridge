@@ -35,7 +35,7 @@ function App() {
           path="/login" 
           element={
             isAuthenticated 
-              ? <Navigate to={isAdmin ? "/admin" : "/dashboard"} /> 
+              ? <Navigate to={isAdmin ? "/admin/users" : "/dashboard"} /> 
               : <LoginPage />
           } 
         />
@@ -43,21 +43,40 @@ function App() {
           path="/register" 
           element={
             isAuthenticated 
-              ? <Navigate to={isAdmin ? "/admin" : "/dashboard"} /> 
+              ? <Navigate to={isAdmin ? "/admin/users" : "/dashboard"} /> 
               : <RegisterPage />
           } 
         />
         
         {/* Protected routes */}
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+          {/* Normal user routes */}
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/profile" element={<Profile />} />
+          
+          {/* Admin routes */}
           <Route 
             path="/admin" 
             element={
               <AdminRoute>
-                <AdminDashboard />
+                <Navigate to="/admin/users" replace />
+              </AdminRoute>
+            } 
+          />
+          <Route 
+            path="/admin/users" 
+            element={
+              <AdminRoute>
+                <AdminDashboard activeTab="users" />
+              </AdminRoute>
+            } 
+          />
+          <Route 
+            path="/admin/sessions" 
+            element={
+              <AdminRoute>
+                <AdminDashboard activeTab="sessions" />
               </AdminRoute>
             } 
           />

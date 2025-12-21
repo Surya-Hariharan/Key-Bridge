@@ -1,40 +1,70 @@
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { FiUsers, FiActivity, FiShield, FiAlertTriangle, FiRefreshCw, FiTrash2, FiCheckCircle, FiXCircle, FiClock, FiFilter, FiTrendingUp } from 'react-icons/fi'
-import { LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { motion, AnimatePresence } from 'framer-motion'
+import { 
+  FiUsers, FiActivity, FiShield, FiAlertTriangle, FiRefreshCw, 
+  FiTrash2, FiCheckCircle, FiXCircle, FiClock, FiFilter, 
+  FiTrendingUp, FiDatabase, FiUserX, FiSearch, FiDownload,
+  FiEye, FiEyeOff, FiMoreVertical, FiEdit, FiLock
+} from 'react-icons/fi'
+import { 
+  LineChart, Line, AreaChart, Area, BarChart, Bar, 
+  XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer 
+} from 'recharts'
 import toast from 'react-hot-toast'
 import { adminAPI } from '../services/api'
-import Layout from '../components/Layout'
 
-const AdminDashboard = () => {
+const AdminDashboard = ({ activeTab = 'users' }) => {
+  const [currentTab, setCurrentTab] = useState(activeTab)
   const [loading, setLoading] = useState(true)
+  
+  // Summary data
   const [summary, setSummary] = useState(null)
+  
+  // User data
   const [users, setUsers] = useState([])
-  const [sessions, setSessions] = useState([])
-  const [securityInsights, setSecurityInsights] = useState(null)
-  
-  // Filters
-  const [userSortBy, setUserSortBy] = useState('')
-  const [sessionStatusFilter, setSessionStatusFilter] = useState('')
-  const [usersLimit, setUsersLimit] = useState(10)
-  const [sessionsLimit, setSessionsLimit] = useState(20)
-  
-  // Loading states
+  const [userStats, setUserStats] = useState({})
+  const [userFilter, setUserFilter] = useState('all') // all, top_senders, first_account, oldest, newest
+  const [userSearchQuery, setUserSearchQuery] = useState('')
   const [loadingUsers, setLoadingUsers] = useState(false)
+  
+  // Session data
+  const [sessions, setSessions] = useState([])
+  const [sessionFilter, setSessionFilter] = useState('all') // all, in_progress, completed, failed
+  const [sessionSearchQuery, setSessionSearchQuery] = useState('')
   const [loadingSessions, setLoadingSessions] = useState(false)
-  const [loadingInsights, setLoadingInsights] = useState(false)
+  
+  // Security/MITM data
+  const [mitmStats, setMitmStats] = useState(null)
+  const [securityInsights, setSecurityInsights] = useState(null)
+  const [loadingMitm, setLoadingMitm] = useState(false)
+
+  // Live status tracking
+  const [onlineUsers, setOnlineUsers] = useState(new Set())
+
+  useEffect(() => {
+    setCurrentTab(activeTab)
+  }, [activeTab])
 
   useEffect(() => {
     fetchAllData()
-  }, [])
+    
+    // Set up polling for live status (every 30 seconds)
+    const interval = setInterval(() => {
+      fetchSummary()
+      if (currentTab === 'users') fetchUsers()
+      if (currentTab === 'sessions') fetchSessions()
+    }, 30000)
+    
+    return () => clearInterval(interval)
+  }, [currentTab])
 
   useEffect(() => {
-    fetchUsers()
-  }, [userSortBy, usersLimit])
+    if (currentTab === 'users') fetchUsers()
+  }, [userFilter, currentTab])
 
   useEffect(() => {
-    fetchSessions()
-  }, [sessionStatusFilter, sessionsLimit])
+    if (currentTab === 'sessions') fetchSessions()
+  }, [sessionFilter, currentTab])
 
   const fetchAllData = async () => {
     setLoading(true)
@@ -42,6 +72,7 @@ const AdminDashboard = () => {
       fetchSummary(),
       fetchUsers(),
       fetchSessions(),
+      fetchMitmStats(),
       fetchSecurityInsights()
     ])
     setLoading(false)
@@ -51,16 +82,63 @@ const AdminDashboard = () => {
     try {
       const response = await adminAPI.getDashboardSummary()
       setSummary(response.data)
+      
+      // Extract online users from last_login timestamps
+      if (response.data.users) {
+        const now = new Date()
+        const onlineThreshold = 15 * 60 * 1000 // 15 minutes
+        const online = new Set()
+        
+        users.forEach(user => {
+          const lastLogin = new Date(user.last_login)
+          if (now - lastLogin < onlineThreshold) {
+            online.add(user.user_id)
+          }
+        })
+        
+        setOnlineUsers(online)
+      }
     } catch (error) {
-      toast.error('Failed to load dashboard summary')
+      console.error('Failed to load summary:', error)
     }
   }
 
   const fetchUsers = async () => {
     try {
       setLoadingUsers(true)
-      const response = await adminAPI.getUsers(userSortBy || null, usersLimit)
-      setUsers(response.data.users)
+      
+      let sortBy = null
+      let limit = 100
+      
+      switch (userFilter) {
+        case 'top_senders':
+          sortBy = 'sessions_sent'
+          limit = 20
+          break
+        case 'first_account':
+          sortBy = 'created_at_asc'
+          limit = 1
+          break
+        case 'oldest':
+          sortBy = 'created_at_asc'
+          break
+        case 'newest':
+          sortBy = 'created_at_desc'
+          break
+        default:
+          sortBy = null
+      }
+      
+      const response = await adminAPI.getUsers(sortBy, limit)
+      setUsers(response.data.users || [])
+      
+      // Calculate user statistics
+      const stats = {
+        totalUsers: response.data.users?.length || 0,
+        activeUsers: response.data.users?.filter(u => onlineUsers.has(u.user_id)).length || 0,
+        admins: response.data.users?.filter(u => u.role === 'ADMIN').length || 0,
+      }
+      setUserStats(stats)
     } catch (error) {
       toast.error('Failed to load users')
     } finally {
@@ -71,8 +149,25 @@ const AdminDashboard = () => {
   const fetchSessions = async () => {
     try {
       setLoadingSessions(true)
-      const response = await adminAPI.getSessions(sessionStatusFilter || null, sessionsLimit)
-      setSessions(response.data.sessions)
+      
+      let statusFilter = null
+      
+      switch (sessionFilter) {
+        case 'in_progress':
+          statusFilter = 'PENDING,IN_PROGRESS'
+          break
+        case 'completed':
+          statusFilter = 'COMPLETED'
+          break
+        case 'failed':
+          statusFilter = 'FAILED,EXPIRED'
+          break
+        default:
+          statusFilter = null
+      }
+      
+      const response = await adminAPI.getSessions(statusFilter, 200)
+      setSessions(response.data.sessions || [])
     } catch (error) {
       toast.error('Failed to load sessions')
     } finally {
@@ -80,53 +175,123 @@ const AdminDashboard = () => {
     }
   }
 
-  const fetchSecurityInsights = async () => {
+  const fetchMitmStats = async () => {
     try {
-      setLoadingInsights(true)
-      const response = await adminAPI.getSecurityInsights()
-      setSecurityInsights(response.data)
+      setLoadingMitm(true)
+      const response = await adminAPI.getMitmStatistics()
+      setMitmStats(response.data)
     } catch (error) {
-      toast.error('Failed to load security insights')
+      console.error('Failed to load MITM stats:', error)
     } finally {
-      setLoadingInsights(false)
+      setLoadingMitm(false)
     }
   }
 
-  const handlePurgeData = async () => {
+  const fetchSecurityInsights = async () => {
+    try {
+      const response = await adminAPI.getSecurityInsights()
+      setSecurityInsights(response.data)
+    } catch (error) {
+      console.error('Failed to load security insights:', error)
+    }
+  }
+
+  const handleDeleteUser = async (userId) => {
     const confirmed = window.confirm(
-      '⚠️ DANGER: This will permanently delete ALL users (except admins) and ALL sessions. This action CANNOT be undone. Are you absolutely sure?'
+      'Are you sure you want to delete this user? This will:\n' +
+      '1. Log them out immediately\n' +
+      '2. Delete all their data from the database\n' +
+      '3. Prevent them from logging in again\n\n' +
+      'This action CANNOT be undone!'
     )
     
     if (!confirmed) return
+    
+    try {
+      await adminAPI.deleteUser(userId)
+      toast.success('User deleted successfully')
+      fetchUsers()
+      fetchSummary()
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to delete user')
+    }
+  }
 
-    const doubleConfirm = window.confirm(
-      '⚠️ FINAL WARNING: Type "DELETE" in the next prompt to confirm.'
+  const handlePurgeAllUsers = async () => {
+    const confirmed = window.confirm(
+      '⚠️ EXTREME DANGER: Delete ALL users and sessions?\n\n' +
+      'This will permanently delete:\n' +
+      '- ALL user accounts (except admins)\n' +
+      '- ALL sessions and transaction data\n' +
+      '- ALL associated files and keys\n\n' +
+      'This action is IRREVERSIBLE!\n\n' +
+      'Type "DELETE ALL" in the next prompt to confirm.'
     )
     
-    if (!doubleConfirm) return
-
-    const userInput = prompt('Type DELETE in capital letters to confirm:')
+    if (!confirmed) return
     
-    if (userInput !== 'DELETE') {
-      toast.error('Deletion cancelled - incorrect confirmation')
+    const confirmation = prompt('Type "DELETE ALL" to confirm:')
+    if (confirmation !== 'DELETE ALL') {
+      toast.error('Deletion cancelled - confirmation text did not match')
       return
     }
-
+    
     try {
-      setLoading(true)
       await adminAPI.purgeAllData()
-      toast.success('All data has been purged')
-      await fetchAllData()
+      toast.success('All data purged successfully')
+      fetchAllData()
     } catch (error) {
-      toast.error('Failed to purge data: ' + (error.response?.data?.error || error.message))
-    } finally {
-      setLoading(false)
+      toast.error(error.response?.data?.detail || 'Failed to purge data')
     }
+  }
+
+  const handleRefresh = () => {
+    if (currentTab === 'users') {
+      fetchUsers()
+      fetchSummary()
+    } else {
+      fetchSessions()
+      fetchMitmStats()
+    }
+  }
+
+  // Filter users based on search query
+  const filteredUsers = users.filter(user => 
+    user.email?.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
+    user.user_id?.toString().includes(userSearchQuery)
+  )
+
+  // Filter sessions based on search query
+  const filteredSessions = sessions.filter(session => 
+    session.sender_email?.toLowerCase().includes(sessionSearchQuery.toLowerCase()) ||
+    session.receiver_email?.toLowerCase().includes(sessionSearchQuery.toLowerCase()) ||
+    session.session_id?.toString().includes(sessionSearchQuery)
+  )
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      PENDING: { icon: FiClock, color: 'yellow', text: 'Pending' },
+      IN_PROGRESS: { icon: FiActivity, color: 'blue', text: 'In Progress' },
+      COMPLETED: { icon: FiCheckCircle, color: 'green', text: 'Completed' },
+      FAILED: { icon: FiXCircle, color: 'red', text: 'Failed' },
+      EXPIRED: { icon: FiClock, color: 'gray', text: 'Expired' },
+    }
+    
+    const config = statusConfig[status] || statusConfig.PENDING
+    const Icon = config.icon
+    
+    return (
+      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-${config.color}-500/20 text-${config.color}-400 border border-${config.color}-500/30`}>
+        <Icon size={12} />
+        {config.text}
+      </span>
+    )
   }
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A'
-    return new Date(dateString).toLocaleDateString('en-US', {
+    const date = new Date(dateString)
+    return date.toLocaleString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -135,498 +300,542 @@ const AdminDashboard = () => {
     })
   }
 
-  const getStatusBadge = (status) => {
-    const badges = {
-      PENDING: { bg: 'bg-yellow-500/20', text: 'text-yellow-400', label: 'Pending' },
-      ACTIVE: { bg: 'bg-blue-500/20', text: 'text-blue-400', label: 'Active' },
-      COMPLETED: { bg: 'bg-green-500/20', text: 'text-green-400', label: 'Completed' },
-      FAILED: { bg: 'bg-red-500/20', text: 'text-red-400', label: 'Failed' },
-      EXPIRED: { bg: 'bg-gray-500/20', text: 'text-gray-400', label: 'Expired' },
-    }
+  const formatRelativeTime = (dateString) => {
+    if (!dateString) return 'Never'
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffMs = now - date
+    const diffMins = Math.floor(diffMs / 60000)
     
-    const badge = badges[status] || { bg: 'bg-gray-500/20', text: 'text-gray-400', label: status }
-    
-    return (
-      <span className={`px-2 py-1 rounded-full text-xs font-medium ${badge.bg} ${badge.text}`}>
-        {badge.label}
-      </span>
-    )
-  }
-
-  const getSecurityLevelBadge = (level) => {
-    const levels = {
-      EXCELLENT: { color: 'text-green-400', icon: FiCheckCircle, label: 'Excellent' },
-      GOOD: { color: 'text-blue-400', icon: FiShield, label: 'Good' },
-      MODERATE: { color: 'text-yellow-400', icon: FiAlertTriangle, label: 'Moderate' },
-      NEEDS_ATTENTION: { color: 'text-red-400', icon: FiXCircle, label: 'Needs Attention' },
-    }
-    
-    const levelData = levels[level] || levels.MODERATE
-    const Icon = levelData.icon
-    
-    return (
-      <div className={`flex items-center ${levelData.color}`}>
-        <Icon className="mr-2" />
-        <span className="font-semibold">{levelData.label}</span>
-      </div>
-    )
+    if (diffMins < 1) return 'Just now'
+    if (diffMins < 60) return `${diffMins}m ago`
+    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`
+    return `${Math.floor(diffMins / 1440)}d ago`
   }
 
   if (loading) {
     return (
-      <Layout>
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-purple-500 mx-auto mb-4"></div>
-            <p className="text-gray-400">Loading admin dashboard...</p>
-          </div>
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="text-center">
+          <FiRefreshCw className="w-12 h-12 text-purple-500 animate-spin mx-auto mb-4" />
+          <p className="text-gray-400">Loading admin dashboard...</p>
         </div>
-      </Layout>
+      </div>
     )
   }
 
   return (
-    <Layout>
-      <div className="p-6 pt-24 space-y-6">
+    <div className="min-h-screen bg-gray-950 text-white py-8">
+      <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-white mb-2">Admin Dashboard</h1>
-            <p className="text-gray-400">Manage users, monitor sessions, and track security</p>
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <div>
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent mb-2">
+                Admin Dashboard
+              </h1>
+              <p className="text-gray-400">Manage users, sessions, and security</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleRefresh}
+                className="px-4 py-2 bg-gray-800 border border-purple-500/30 rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2"
+              >
+                <FiRefreshCw size={18} />
+                Refresh
+              </button>
+              <button
+                onClick={handlePurgeAllUsers}
+                className="px-4 py-2 bg-red-500/20 border border-red-500/50 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors flex items-center gap-2"
+              >
+                <FiTrash2 size={18} />
+                Purge All Data
+              </button>
+            </div>
           </div>
-          <button
-            onClick={handlePurgeData}
-            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg flex items-center transition-colors"
+        </motion.div>
+
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.1 }}
+            className="bg-gradient-to-br from-purple-500/20 to-purple-600/10 border border-purple-500/30 rounded-xl p-6"
           >
-            <FiTrash2 className="mr-2" />
-            Purge All Data
+            <div className="flex items-center justify-between mb-2">
+              <FiUsers className="text-purple-400" size={24} />
+              <span className="text-xs text-purple-300 font-medium">TOTAL USERS</span>
+            </div>
+            <p className="text-3xl font-bold text-white">{summary?.total_users || 0}</p>
+            <p className="text-sm text-gray-400 mt-1">
+              {onlineUsers.size} online now
+            </p>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2 }}
+            className="bg-gradient-to-br from-blue-500/20 to-blue-600/10 border border-blue-500/30 rounded-xl p-6"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <FiActivity className="text-blue-400" size={24} />
+              <span className="text-xs text-blue-300 font-medium">TOTAL SESSIONS</span>
+            </div>
+            <p className="text-3xl font-bold text-white">{summary?.total_sessions || 0}</p>
+            <p className="text-sm text-gray-400 mt-1">
+              {summary?.pending_sessions || 0} in progress
+            </p>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.3 }}
+            className="bg-gradient-to-br from-green-500/20 to-green-600/10 border border-green-500/30 rounded-xl p-6"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <FiCheckCircle className="text-green-400" size={24} />
+              <span className="text-xs text-green-300 font-medium">COMPLETED</span>
+            </div>
+            <p className="text-3xl font-bold text-white">{summary?.completed_sessions || 0}</p>
+            <p className="text-sm text-gray-400 mt-1">
+              {summary?.success_rate || 0}% success rate
+            </p>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.4 }}
+            className="bg-gradient-to-br from-red-500/20 to-red-600/10 border border-red-500/30 rounded-xl p-6"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <FiAlertTriangle className="text-red-400" size={24} />
+              <span className="text-xs text-red-300 font-medium">POTENTIAL MITM</span>
+            </div>
+            <p className="text-3xl font-bold text-white">{mitmStats?.total_failed_validations || 0}</p>
+            <p className="text-sm text-gray-400 mt-1">
+              Failed validations detected
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="flex gap-4 mb-6 border-b border-gray-800">
+          <button
+            onClick={() => setCurrentTab('users')}
+            className={`px-6 py-3 font-medium transition-all ${
+              currentTab === 'users'
+                ? 'text-purple-400 border-b-2 border-purple-500'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <FiUsers className="inline mr-2" />
+            User Data
+          </button>
+          <button
+            onClick={() => setCurrentTab('sessions')}
+            className={`px-6 py-3 font-medium transition-all ${
+              currentTab === 'sessions'
+                ? 'text-purple-400 border-b-2 border-purple-500'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            <FiActivity className="inline mr-2" />
+            Session Data
           </button>
         </div>
 
-        {/* Summary Cards */}
-        {summary && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Content */}
+        <AnimatePresence mode="wait">
+          {currentTab === 'users' ? (
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-6"
+              key="users"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              className="space-y-6"
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-400 text-sm">Total Users</p>
-                  <p className="text-3xl font-bold text-white mt-1">{summary.total_users}</p>
-                  <p className="text-green-400 text-xs mt-1">{summary.active_users} active</p>
-                </div>
-                <FiUsers className="text-purple-400 text-3xl" />
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="bg-gray-900/40 backdrop-blur-xl border border-blue-500/30 rounded-xl p-6"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-400 text-sm">Total Sessions</p>
-                  <p className="text-3xl font-bold text-white mt-1">{summary.total_sessions}</p>
-                  <p className="text-blue-400 text-xs mt-1">{summary.active_sessions} active</p>
-                </div>
-                <FiActivity className="text-blue-400 text-3xl" />
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="bg-gray-900/40 backdrop-blur-xl border border-red-500/30 rounded-xl p-6"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-400 text-sm">Failed Sessions</p>
-                  <p className="text-3xl font-bold text-white mt-1">{summary.failed_sessions}</p>
-                  <p className="text-red-400 text-xs mt-1">Potential MITM</p>
-                </div>
-                <FiAlertTriangle className="text-red-400 text-3xl" />
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="bg-gray-900/40 backdrop-blur-xl border border-green-500/30 rounded-xl p-6"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-400 text-sm">Total Files</p>
-                  <p className="text-3xl font-bold text-white mt-1">{summary.total_files}</p>
-                  <p className="text-green-400 text-xs mt-1">Encrypted</p>
-                </div>
-                <FiShield className="text-green-400 text-3xl" />
-              </div>
-            </motion.div>
-          </div>
-        )}
-
-        {/* Security Insights */}
-        {securityInsights && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-6"
-          >
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-xl font-bold text-white flex items-center">
-                  <FiShield className="mr-2" />
-                  Security Insights
-                </h2>
-                <p className="text-gray-400 text-sm mt-1">MITM attack detection and security trends</p>
-              </div>
-              <button
-                onClick={fetchSecurityInsights}
-                disabled={loadingInsights}
-                className="text-purple-400 hover:text-purple-300 disabled:opacity-50"
-              >
-                <FiRefreshCw className={loadingInsights ? 'animate-spin' : ''} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              {/* Security Score */}
-              <div className="bg-gray-800/50 rounded-lg p-4">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-white font-semibold">Security Score</h3>
-                  {getSecurityLevelBadge(securityInsights.security_level)}
-                </div>
-                <div className="flex items-center justify-center">
-                  <div className="relative w-32 h-32">
-                    <svg className="transform -rotate-90 w-32 h-32">
-                      <circle
-                        cx="64"
-                        cy="64"
-                        r="56"
-                        stroke="currentColor"
-                        strokeWidth="8"
-                        fill="none"
-                        className="text-gray-700"
-                      />
-                      <circle
-                        cx="64"
-                        cy="64"
-                        r="56"
-                        stroke="currentColor"
-                        strokeWidth="8"
-                        fill="none"
-                        strokeDasharray={`${2 * Math.PI * 56}`}
-                        strokeDashoffset={`${2 * Math.PI * 56 * (1 - securityInsights.security_score / 100)}`}
-                        className="text-purple-500"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-3xl font-bold text-white">{securityInsights.security_score}</span>
-                    </div>
+              {/* User Filters */}
+              <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-6">
+                <div className="flex flex-col md:flex-row gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiSearch className="inline mr-2" />
+                      Search Users
+                    </label>
+                    <input
+                      type="text"
+                      value={userSearchQuery}
+                      onChange={(e) => setUserSearchQuery(e.target.value)}
+                      placeholder="Search by email or ID..."
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                  <div className="md:w-64">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiFilter className="inline mr-2" />
+                      Filter & Sort
+                    </label>
+                    <select
+                      value={userFilter}
+                      onChange={(e) => setUserFilter(e.target.value)}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    >
+                      <option value="all">All Users</option>
+                      <option value="top_senders">Top Senders (Most Files)</option>
+                      <option value="first_account">First Account Created</option>
+                      <option value="oldest">Oldest Accounts</option>
+                      <option value="newest">Newest Accounts</option>
+                    </select>
                   </div>
                 </div>
               </div>
 
-              {/* Session Stats */}
-              <div className="bg-gray-800/50 rounded-lg p-4">
-                <h3 className="text-white font-semibold mb-4">Session Statistics</h3>
-                <ResponsiveContainer width="100%" height={160}>
-                  <PieChart>
-                    <Pie
-                      data={[
-                        { name: 'Successful', value: securityInsights.session_stats.successful, color: '#10b981' },
-                        { name: 'Failed', value: securityInsights.session_stats.failed, color: '#ef4444' },
-                        { name: 'In Progress', value: securityInsights.session_stats.in_progress, color: '#3b82f6' },
-                      ]}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={40}
-                      outerRadius={60}
-                      dataKey="value"
-                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+              {/* User Table */}
+              <div className="bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-800/50 border-b border-gray-700">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          User
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Role
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Status
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Sessions Sent
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Last Login
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Created
+                        </th>
+                        <th className="px-6 py-4 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
+                      {loadingUsers ? (
+                        <tr>
+                          <td colSpan="7" className="px-6 py-12 text-center">
+                            <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-2" />
+                            <p className="text-gray-400">Loading users...</p>
+                          </td>
+                        </tr>
+                      ) : filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan="7" className="px-6 py-12 text-center text-gray-400">
+                            No users found
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((user, index) => (
+                          <motion.tr
+                            key={user.user_id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.05 }}
+                            className="hover:bg-gray-800/30 transition-colors"
+                          >
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-sm font-medium">
+                                  {user.email?.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                  <p className="text-sm font-medium text-white">{user.email}</p>
+                                  <p className="text-xs text-gray-500">ID: {user.user_id}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4">
+                              {user.role === 'ADMIN' ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                                  <FiShield size={12} />
+                                  Admin
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30">
+                                  <FiUsers size={12} />
+                                  User
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4">
+                              {onlineUsers.has(user.user_id) ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-500/20 text-green-400 border border-green-500/30">
+                                  <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+                                  Online
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30">
+                                  <span className="w-2 h-2 bg-gray-400 rounded-full"></span>
+                                  Offline
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-300">
+                              {user.sessions_sent || 0}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-400">
+                              {formatRelativeTime(user.last_login)}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-400">
+                              {formatDate(user.created_at)}
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              {user.role !== 'ADMIN' && (
+                                <button
+                                  onClick={() => handleDeleteUser(user.user_id)}
+                                  className="px-3 py-1 bg-red-500/20 border border-red-500/50 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors text-sm flex items-center gap-1 ml-auto"
+                                >
+                                  <FiUserX size={14} />
+                                  Delete
+                                </button>
+                              )}
+                            </td>
+                          </motion.tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="sessions"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="space-y-6"
+            >
+              {/* MITM Attack Graph */}
+              <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-6">
+                <h3 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
+                  <FiShield className="text-red-400" />
+                  Potential MITM Attacks & Security Insights
+                </h3>
+                
+                {loadingMitm ? (
+                  <div className="py-12 text-center">
+                    <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-2" />
+                    <p className="text-gray-400">Loading security data...</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* MITM Stats */}
+                    <div>
+                      <div className="grid grid-cols-2 gap-4 mb-6">
+                        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
+                          <p className="text-sm text-red-300 mb-1">Total Failed Validations</p>
+                          <p className="text-3xl font-bold text-red-400">
+                            {mitmStats?.total_failed_validations || 0}
+                          </p>
+                        </div>
+                        <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4">
+                          <p className="text-sm text-orange-300 mb-1">Sessions Affected</p>
+                          <p className="text-3xl font-bold text-orange-400">
+                            {mitmStats?.sessions_with_failures || 0}
+                          </p>
+                        </div>
+                      </div>
+                      
+                      <div className="bg-gray-800/50 rounded-lg p-4">
+                        <h4 className="text-sm font-medium text-gray-300 mb-3">Recent MITM Detections</h4>
+                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                          {mitmStats?.recent_failures?.slice(0, 5).map((failure, idx) => (
+                            <div key={idx} className="flex items-center justify-between p-2 bg-red-500/5 border border-red-500/20 rounded">
+                              <div>
+                                <p className="text-xs text-red-400 font-medium">{failure.failure_type}</p>
+                                <p className="text-xs text-gray-500">Session #{failure.session_id}</p>
+                              </div>
+                              <span className="text-xs text-gray-400">
+                                {formatRelativeTime(failure.detected_at)}
+                              </span>
+                            </div>
+                          )) || (
+                            <p className="text-sm text-gray-500 text-center py-4">No recent MITM attacks detected</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {/* Chart */}
+                    <div>
+                      <ResponsiveContainer width="100%" height={250}>
+                        <AreaChart data={mitmStats?.timeline || []}>
+                          <defs>
+                            <linearGradient id="colorMitm" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                              <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                          <XAxis 
+                            dataKey="date" 
+                            stroke="#9ca3af"
+                            style={{ fontSize: '12px' }}
+                          />
+                          <YAxis 
+                            stroke="#9ca3af"
+                            style={{ fontSize: '12px' }}
+                          />
+                          <Tooltip 
+                            contentStyle={{ 
+                              backgroundColor: '#1f2937', 
+                              border: '1px solid #374151',
+                              borderRadius: '8px'
+                            }}
+                          />
+                          <Area 
+                            type="monotone" 
+                            dataKey="attacks" 
+                            stroke="#ef4444" 
+                            fillOpacity={1} 
+                            fill="url(#colorMitm)"
+                            name="MITM Attacks"
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Session Filters */}
+              <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-6">
+                <div className="flex flex-col md:flex-row gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiSearch className="inline mr-2" />
+                      Search Sessions
+                    </label>
+                    <input
+                      type="text"
+                      value={sessionSearchQuery}
+                      onChange={(e) => setSessionSearchQuery(e.target.value)}
+                      placeholder="Search by sender, receiver, or ID..."
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                  <div className="md:w-64">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiFilter className="inline mr-2" />
+                      Filter by Status
+                    </label>
+                    <select
+                      value={sessionFilter}
+                      onChange={(e) => setSessionFilter(e.target.value)}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                     >
-                      {[
-                        { name: 'Successful', value: securityInsights.session_stats.successful, color: '#10b981' },
-                        { name: 'Failed', value: securityInsights.session_stats.failed, color: '#ef4444' },
-                        { name: 'In Progress', value: securityInsights.session_stats.in_progress, color: '#3b82f6' },
-                      ].map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+                      <option value="all">All Sessions</option>
+                      <option value="in_progress">In Progress / Pending</option>
+                      <option value="completed">Successfully Completed</option>
+                      <option value="failed">Failed / Expired (Potential MITM)</option>
+                    </select>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            {/* MITM Attack Trend */}
-            <div className="bg-gray-800/50 rounded-lg p-4">
-              <h3 className="text-white font-semibold mb-4 flex items-center">
-                <FiTrendingUp className="mr-2" />
-                MITM Attack Trends (Last 30 Days)
-              </h3>
-              <ResponsiveContainer width="100%" height={250}>
-                <AreaChart data={securityInsights.mitm_trend}>
-                  <defs>
-                    <linearGradient id="colorAttacks" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
-                      <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                  <XAxis dataKey="date" stroke="#9ca3af" />
-                  <YAxis stroke="#9ca3af" />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: '#1f2937', border: '1px solid #4b5563' }}
-                    labelStyle={{ color: '#f3f4f6' }}
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="attacks" 
-                    stroke="#ef4444" 
-                    fillOpacity={1} 
-                    fill="url(#colorAttacks)" 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-              <div className="mt-4 text-center">
-                <p className="text-red-400 text-lg font-semibold">
-                  {securityInsights.total_potential_attacks} Total Potential Attacks Detected
-                </p>
+              {/* Session Table */}
+              <div className="bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-800/50 border-b border-gray-700">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Session ID
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Sender
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Receiver
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Status
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Files
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Created
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Expires
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
+                      {loadingSessions ? (
+                        <tr>
+                          <td colSpan="7" className="px-6 py-12 text-center">
+                            <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-2" />
+                            <p className="text-gray-400">Loading sessions...</p>
+                          </td>
+                        </tr>
+                      ) : filteredSessions.length === 0 ? (
+                        <tr>
+                          <td colSpan="7" className="px-6 py-12 text-center text-gray-400">
+                            No sessions found
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredSessions.map((session, index) => (
+                          <motion.tr
+                            key={session.session_id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.05 }}
+                            className="hover:bg-gray-800/30 transition-colors"
+                          >
+                            <td className="px-6 py-4">
+                              <p className="text-sm font-mono text-purple-400">#{session.session_id}</p>
+                            </td>
+                            <td className="px-6 py-4">
+                              <p className="text-sm text-white">{session.sender_email}</p>
+                            </td>
+                            <td className="px-6 py-4">
+                              <p className="text-sm text-white">{session.receiver_email}</p>
+                            </td>
+                            <td className="px-6 py-4">
+                              {getStatusBadge(session.status)}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-300">
+                              {session.file_count || 0} files
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-400">
+                              {formatDate(session.created_at)}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-400">
+                              {formatDate(session.expires_at)}
+                            </td>
+                          </motion.tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Users Table */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-6"
-        >
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h2 className="text-xl font-bold text-white flex items-center">
-                <FiUsers className="mr-2" />
-                User Management
-              </h2>
-              <p className="text-gray-400 text-sm mt-1">{users.length} users loaded</p>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <FiFilter className="text-gray-400" />
-                <select
-                  value={userSortBy}
-                  onChange={(e) => setUserSortBy(e.target.value)}
-                  className="bg-gray-800 text-white border border-gray-700 rounded-lg px-3 py-1 text-sm"
-                >
-                  <option value="">Default Sort</option>
-                  <option value="files_sent">Top File Senders</option>
-                  <option value="created_at">First Account Created</option>
-                  <option value="last_login">Last Login</option>
-                </select>
-              </div>
-              <select
-                value={usersLimit}
-                onChange={(e) => setUsersLimit(Number(e.target.value))}
-                className="bg-gray-800 text-white border border-gray-700 rounded-lg px-3 py-1 text-sm"
-              >
-                <option value={10}>Show 10</option>
-                <option value={25}>Show 25</option>
-                <option value={50}>Show 50</option>
-                <option value={100}>Show 100</option>
-              </select>
-              <button
-                onClick={fetchUsers}
-                disabled={loadingUsers}
-                className="text-purple-400 hover:text-purple-300 disabled:opacity-50"
-              >
-                <FiRefreshCw className={loadingUsers ? 'animate-spin' : ''} />
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-700">
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Email</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Name</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Role</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Status</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Files Sent</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Sessions</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Created</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Last Login</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingUsers ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-8">
-                      <div className="flex items-center justify-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-purple-500"></div>
-                      </div>
-                    </td>
-                  </tr>
-                ) : users.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-8 text-gray-400">
-                      No users found
-                    </td>
-                  </tr>
-                ) : (
-                  users.map((user) => (
-                    <tr key={user.id} className="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
-                      <td className="py-3 px-4 text-white">{user.email}</td>
-                      <td className="py-3 px-4 text-gray-300">{user.name || 'N/A'}</td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-1 bg-purple-500/20 text-purple-400 rounded-full text-xs">
-                          {user.role}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        {user.is_active ? (
-                          <span className="text-green-400">Active</span>
-                        ) : (
-                          <span className="text-red-400">Inactive</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-white font-semibold">{user.files_uploaded}</td>
-                      <td className="py-3 px-4 text-gray-300">{user.sessions_sent + user.sessions_received}</td>
-                      <td className="py-3 px-4 text-gray-400 text-sm">{formatDate(user.created_at)}</td>
-                      <td className="py-3 px-4 text-gray-400 text-sm">{formatDate(user.last_login_at)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
-
-        {/* Sessions Table */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-6"
-        >
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <h2 className="text-xl font-bold text-white flex items-center">
-                <FiActivity className="mr-2" />
-                Session Transactions
-              </h2>
-              <p className="text-gray-400 text-sm mt-1">{sessions.length} sessions loaded</p>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <FiFilter className="text-gray-400" />
-                <select
-                  value={sessionStatusFilter}
-                  onChange={(e) => setSessionStatusFilter(e.target.value)}
-                  className="bg-gray-800 text-white border border-gray-700 rounded-lg px-3 py-1 text-sm"
-                >
-                  <option value="">All Sessions</option>
-                  <option value="IN_PROGRESS">In Progress</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="FAILED">Failed/MITM</option>
-                </select>
-              </div>
-              <select
-                value={sessionsLimit}
-                onChange={(e) => setSessionsLimit(Number(e.target.value))}
-                className="bg-gray-800 text-white border border-gray-700 rounded-lg px-3 py-1 text-sm"
-              >
-                <option value={20}>Show 20</option>
-                <option value={50}>Show 50</option>
-                <option value={100}>Show 100</option>
-              </select>
-              <button
-                onClick={fetchSessions}
-                disabled={loadingSessions}
-                className="text-purple-400 hover:text-purple-300 disabled:opacity-50"
-              >
-                <FiRefreshCw className={loadingSessions ? 'animate-spin' : ''} />
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-700">
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Session ID</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Sender</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Receiver</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Status</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">File</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Downloads</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Created</th>
-                  <th className="text-left text-gray-400 font-medium py-3 px-4">Completed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingSessions ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-8">
-                      <div className="flex items-center justify-center">
-                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-purple-500"></div>
-                      </div>
-                    </td>
-                  </tr>
-                ) : sessions.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center py-8 text-gray-400">
-                      No sessions found
-                    </td>
-                  </tr>
-                ) : (
-                  sessions.map((session) => (
-                    <tr key={session.session_id} className="border-b border-gray-800 hover:bg-gray-800/50 transition-colors">
-                      <td className="py-3 px-4 text-purple-400 font-mono text-xs">
-                        {session.session_id.substring(0, 8)}...
-                      </td>
-                      <td className="py-3 px-4 text-gray-300">
-                        <div>{session.sender_email}</div>
-                        <div className="text-xs text-gray-500">{session.sender_name || 'N/A'}</div>
-                      </td>
-                      <td className="py-3 px-4 text-gray-300">
-                        <div>{session.receiver_email}</div>
-                        <div className="text-xs text-gray-500">{session.receiver_name || 'N/A'}</div>
-                      </td>
-                      <td className="py-3 px-4">{getStatusBadge(session.status)}</td>
-                      <td className="py-3 px-4 text-white">
-                        <div>{session.file_name || 'N/A'}</div>
-                        {session.file_size && (
-                          <div className="text-xs text-gray-500">
-                            {(session.file_size / 1024 / 1024).toFixed(2)} MB
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-gray-300">
-                        {session.download_count}/{session.max_downloads || '∞'}
-                      </td>
-                      <td className="py-3 px-4 text-gray-400 text-sm">{formatDate(session.created_at)}</td>
-                      <td className="py-3 px-4 text-gray-400 text-sm">{formatDate(session.completed_at)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-    </Layout>
+    </div>
   )
 }
 

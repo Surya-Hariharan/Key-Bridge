@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare } from 'react-icons/fi'
+import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare, FiLock } from 'react-icons/fi'
 import { sessionAPI } from '../services/api'
+import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
 
 const CreateSessionModal = ({ onClose, onSuccess }) => {
+  const { user } = useAuthStore()
   const [formData, setFormData] = useState({
-    sender_email: '',
+    sender_email: user?.email || '',
     receiver_email: '',
     message: '',
     expires_hours: 24,
@@ -15,6 +17,13 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
   const [dragActive, setDragActive] = useState(false)
+
+  // Auto-fill sender email from logged-in user
+  useEffect(() => {
+    if (user?.email) {
+      setFormData(prev => ({ ...prev, sender_email: user.email }))
+    }
+  }, [user])
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -180,8 +189,9 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
           <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
             {/* Sender Email */}
             <div>
-              <label htmlFor="sender_email" className="block text-sm font-medium text-gray-300 mb-2">
+              <label htmlFor="sender_email" className="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
                 Your Email Address *
+                <FiLock size={14} className="text-purple-400" title="Auto-filled from your account" />
               </label>
               <div className="relative">
                 <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -190,17 +200,13 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                   id="sender_email"
                   name="sender_email"
                   value={formData.sender_email}
-                  onChange={handleChange}
-                  className={`w-full pl-12 pr-4 py-3 bg-gray-800/50 border ${errors.sender_email ? 'border-red-500' : 'border-purple-500/30'} rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all`}
+                  readOnly
+                  disabled
+                  className="w-full pl-12 pr-4 py-3 bg-gray-800/30 border border-purple-500/20 rounded-lg text-gray-400 cursor-not-allowed opacity-75"
                   placeholder="your.email@example.com"
-                  autoFocus
                 />
               </div>
-              {errors.sender_email && (
-                <motion.p initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mt-1 text-sm text-red-400">
-                  {errors.sender_email}
-                </motion.p>
-              )}
+              <p className="mt-1 text-xs text-gray-500">Auto-filled from your logged-in account</p>
             </div>
 
             {/* Receiver Email */}
