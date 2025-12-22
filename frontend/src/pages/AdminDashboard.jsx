@@ -335,13 +335,13 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white pb-8 pt-20">
+    <div className="min-h-screen bg-gray-950 text-white pb-8" style={{ paddingTop: '90px' }}>
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
+          className="mb-4"
         >
           <div className="flex items-center justify-between mb-2">
             <div>
@@ -370,7 +370,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
         </motion.div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
