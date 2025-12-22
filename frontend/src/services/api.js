@@ -61,10 +61,24 @@ api.interceptors.response.use(
 export const authAPI = {
   /**
    * Register a new user
-   * @param {Object} data - { email, password }
-   * @returns {Promise} User data
+   * @param {Object} data - { email, password, role? }
+   * @returns {Promise} User data with OTP verification requirement
    */
   register: (data) => api.post('/auth/register', data),
+  
+  /**
+   * Verify OTP code
+   * @param {Object} data - { email, otp }
+   * @returns {Promise} Verification confirmation
+   */
+  verifyOTP: (data) => api.post('/auth/verify-otp', data),
+  
+  /**
+   * Resend OTP code
+   * @param {Object} data - { email }
+   * @returns {Promise} Resend confirmation
+   */
+  resendOTP: (data) => api.post('/auth/resend-otp', data),
   
   /**
    * Login user

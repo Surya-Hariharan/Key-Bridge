@@ -17,6 +17,10 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   const [currentTab, setCurrentTab] = useState(activeTab)
   const [loading, setLoading] = useState(true)
   
+  // Purge modal state
+  const [showPurgeModal, setShowPurgeModal] = useState(false)
+  const [purgeConfirmText, setPurgeConfirmText] = useState('')
+  
   // Summary data
   const [summary, setSummary] = useState(null)
   
@@ -227,32 +231,31 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
     }
   }
 
-  const handlePurgeAllUsers = async () => {
-    const confirmed = window.confirm(
-      '⚠️ EXTREME DANGER: Delete ALL users and sessions?\n\n' +
-      'This will permanently delete:\n' +
-      '- ALL user accounts (except admins)\n' +
-      '- ALL sessions and transaction data\n' +
-      '- ALL associated files and keys\n\n' +
-      'This action is IRREVERSIBLE!\n\n' +
-      'Type "DELETE ALL" in the next prompt to confirm.'
-    )
-    
-    if (!confirmed) return
-    
-    const confirmation = prompt('Type "DELETE ALL" to confirm:')
-    if (confirmation !== 'DELETE ALL') {
-      toast.error('Deletion cancelled - confirmation text did not match')
+  const handlePurgeAllUsers = () => {
+    setShowPurgeModal(true)
+    setPurgeConfirmText('')
+  }
+
+  const confirmPurgeAll = async () => {
+    if (purgeConfirmText !== 'DELETE ALL') {
+      toast.error('Please type "DELETE ALL" exactly to confirm')
       return
     }
     
     try {
       await adminAPI.purgeAllData()
       toast.success('All data purged successfully')
+      setShowPurgeModal(false)
+      setPurgeConfirmText('')
       fetchAllData()
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to purge data')
     }
+  }
+
+  const cancelPurge = () => {
+    setShowPurgeModal(false)
+    setPurgeConfirmText('')
   }
 
   const handleRefresh = () => {
@@ -335,13 +338,14 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white pb-8" style={{ paddingTop: '90px' }}>
+    <div className="min-h-screen bg-gray-950 text-white pb-8 pt-20">
       <div className="container mx-auto px-4 max-w-7xl">
+        <div className="bg-gray-900/30 border border-gray-800 rounded-2xl p-6" style={{ marginTop: '20px' }}>
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-4"
+          className="mb-3"
         >
           <div className="flex items-center justify-between mb-2">
             <div>
@@ -370,7 +374,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
         </motion.div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-5">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -473,7 +477,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               className="space-y-6"
             >
               {/* User Filters */}
-              <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-6">
+              <div className="rounded-xl p-6">
                 <div className="flex flex-col md:flex-row gap-4">
                   <div className="flex-1">
                     <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -509,7 +513,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               </div>
 
               {/* User Table */}
-              <div className="bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden">
+              <div className="rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-gray-800/50 border-b border-gray-700">
@@ -634,7 +638,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               className="space-y-6"
             >
               {/* MITM Attack Graph */}
-              <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-6">
+              <div className="rounded-xl p-6">
                 <h3 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
                   <FiShield className="text-red-400" />
                   Potential MITM Attacks & Security Insights
@@ -727,7 +731,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               </div>
 
               {/* Session Filters */}
-              <div className="bg-gray-900/50 border border-gray-800 rounded-xl p-6">
+              <div className="rounded-xl p-6">
                 <div className="flex flex-col md:flex-row gap-4">
                   <div className="flex-1">
                     <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -762,7 +766,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               </div>
 
               {/* Session Table */}
-              <div className="bg-gray-900/50 border border-gray-800 rounded-xl overflow-hidden">
+              <div className="rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-gray-800/50 border-b border-gray-700">
@@ -844,7 +848,104 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
       </div>
+
+      {/* Custom Purge Confirmation Modal */}
+      <AnimatePresence>
+        {showPurgeModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 px-4"
+            onClick={cancelPurge}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-gray-900 border-2 border-red-500/50 rounded-2xl p-8 max-w-2xl w-full shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center gap-4 mb-6">
+                <div className="w-16 h-16 bg-red-500/20 border-2 border-red-500 rounded-full flex items-center justify-center">
+                  <FiAlertTriangle className="w-8 h-8 text-red-500" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-red-400">EXTREME DANGER</h2>
+                  <p className="text-gray-400 text-sm">This action cannot be undone</p>
+                </div>
+              </div>
+
+              {/* Warning Message */}
+              <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 mb-6">
+                <h3 className="text-lg font-semibold text-white mb-3">You are about to permanently delete:</h3>
+                <ul className="space-y-2 text-gray-300">
+                  <li className="flex items-center gap-2">
+                    <FiXCircle className="text-red-400 flex-shrink-0" />
+                    <span><strong>ALL user accounts</strong> (except admin users)</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <FiXCircle className="text-red-400 flex-shrink-0" />
+                    <span><strong>ALL sessions and transaction data</strong></span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <FiXCircle className="text-red-400 flex-shrink-0" />
+                    <span><strong>ALL encrypted files and messages</strong></span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <FiXCircle className="text-red-400 flex-shrink-0" />
+                    <span><strong>ALL cryptographic keys and signatures</strong></span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <FiXCircle className="text-red-400 flex-shrink-0" />
+                    <span><strong>ALL audit logs and security records</strong></span>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Confirmation Input */}
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-300 mb-3">
+                  To confirm this irreversible action, type <span className="text-red-400 font-bold">DELETE ALL</span> below:
+                </label>
+                <input
+                  type="text"
+                  value={purgeConfirmText}
+                  onChange={(e) => setPurgeConfirmText(e.target.value)}
+                  placeholder="Type DELETE ALL"
+                  className="w-full px-4 py-3 bg-gray-800 border-2 border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/20 font-mono"
+                  autoFocus
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-4">
+                <button
+                  onClick={cancelPurge}
+                  className="flex-1 px-6 py-3 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 transition-all font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmPurgeAll}
+                  disabled={purgeConfirmText !== 'DELETE ALL'}
+                  className={`flex-1 px-6 py-3 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${
+                    purgeConfirmText === 'DELETE ALL'
+                      ? 'bg-red-500 hover:bg-red-600 text-white border-2 border-red-400'
+                      : 'bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed'
+                  }`}
+                >
+                  <FiTrash2 size={18} />
+                  Confirm Purge All Data
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -62,9 +62,17 @@ const LoginPage = () => {
       }
     } catch (error) {
       const message = error.response?.data?.error || 'Login failed'
-      toast.error(message)
-      if (message.includes('email') || message.includes('password')) {
-        setErrors({ password: 'Invalid email or password' })
+      const requiresVerification = error.response?.data?.requiresVerification
+      
+      if (requiresVerification) {
+        toast.error(message, { duration: 5000 })
+        // Redirect to register page with email pre-filled for OTP verification
+        navigate('/register', { state: { email: formData.email, needsVerification: true } })
+      } else {
+        toast.error(message)
+        if (message.includes('email') || message.includes('password')) {
+          setErrors({ password: 'Invalid email or password' })
+        }
       }
     } finally {
       setLoading(false)

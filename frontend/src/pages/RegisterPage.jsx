@@ -11,14 +11,14 @@ import Logo from '../components/Logo'
 const RegisterPage = () => {
   const navigate = useNavigate()
   const { setAuth } = useAuthStore()
-  const [step, setStep] = useState(1)
-  const [formData, setFormData] = useState({ email: '', password: '', confirmPassword: '' })
+  const [step, setStep] = useState(1) // 1: Email, 2: Password, 3: OTP
+  const [formData, setFormData] = useState({ email: '', password: '', confirmPassword: '', otp: '' })
   const [userType, setUserType] = useState('user')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
-
+  const [otpSent, setOtpSent] = useState(false)
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
@@ -31,8 +31,12 @@ const RegisterPage = () => {
     const newErrors = {}
     if (!formData.email) {
       newErrors.email = 'Email is required'
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Email is invalid'
+    } else if (!/^[a-z0-9][a-z0-9.+_-]*[a-z0-9]@gmail\.com$|^[a-z0-9]@gmail\.com$/i.test(formData.email)) {
+      newErrors.email = 'Please enter a valid Gmail address (e.g., user@gmail.com)'
+    } else if (formData.email.includes('..')) {
+      newErrors.email = 'Email cannot contain consecutive dots'
+    } else if (/@gmoal\.com|@gmial\.com|@gmai\.com/.test(formData.email)) {
+      newErrors.email = 'Did you mean @gmail.com?'
     }
     return newErrors
   }
@@ -83,33 +87,82 @@ const RegisterPage = () => {
   ]
 
   const handleNext = () => {
-    const validationErrors = validateEmail()
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors)
-      return
+    if (step === 1) {
+      const validationErrors = validateEmail()
+      if (Object.keys(validationErrors).length > 0) {
+        setErrors(validationErrors)
+        return
+      }
+      setStep(2)
+    } else if (step === 2) {
+      const validationErrors = validatePassword()
+      if (Object.keys(validationErrors).length > 0) {
+        setErrors(validationErrors)
+        return
+      }
+      // Proceed to register and send OTP
+      handleRegister()
     }
-    setStep(2)
   }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    const validationErrors = validatePassword()
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors)
-      return
-    }
-
+  const handleRegister = async () => {
     setLoading(true)
     try {
-      const registerResponse = await authAPI.register({
+      const response = await authAPI.register({
         email: formData.email,
         password: formData.password,
         role: userType === 'admin' ? 'ADMIN' : 'NORMAL_USER',
       })
       
-      toast.success('Registration successful! Logging you in...')
+      if (response.data.requiresVerification) {
+        setOtpSent(true)
+        setStep(3) // Move to OTP verification step
+        toast.success('OTP sent to your email. Please check your inbox.')
+      } else {
+        // Fallback if no OTP required
+        toast.success('Registration successful!')
+        navigate('/login')
+      }
+    } catch (error) {
+      const message = error.response?.data?.error || 'Registration failed'
+      toast.error(message)
+      if (message.includes('email') || message.includes('Gmail')) {
+        setStep(1)
+        setErrors({ email: message })
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResendOTP = async () => {
+    setLoading(true)
+    try {
+      await authAPI.resendOTP({ email: formData.email })
+      toast.success('New OTP sent to your email')
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Failed to resend OTP')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleVerifyOTP = async () => {
+    if (!formData.otp || formData.otp.length !== 6) {
+      setErrors({ otp: 'Please enter a valid 6-digit OTP' })
+      return
+    }
+
+    setLoading(true)
+    try {
+      await authAPI.verifyOTP({
+        email: formData.email,
+        otp: formData.otp,
+      })
       
-      // Auto-login after registration
+      toast.success('Email verified! Logging you in...')
+      
+      // Auto-login after verification
       const loginResponse = await authAPI.login({
         email: formData.email,
         password: formData.password,
@@ -118,21 +171,27 @@ const RegisterPage = () => {
       const { access_token, refresh_token, user } = loginResponse.data
       setAuth(user, access_token, refresh_token)
       
-      // Redirect admins to admin dashboard, normal users to dashboard
+      // Redirect based on role
       if (user.role === 'ADMIN') {
         navigate('/admin/users')
       } else {
         navigate('/dashboard')
       }
     } catch (error) {
-      const message = error.response?.data?.error || 'Registration failed'
+      const message = error.response?.data?.error || 'OTP verification failed'
       toast.error(message)
-      if (message.includes('email')) {
-        setStep(1)
-        setErrors({ email: 'This email is already registered' })
-      }
+      setErrors({ otp: message })
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    if (step === 3) {
+      handleVerifyOTP()
+    } else {
+      handleNext()
     }
   }
 
@@ -191,6 +250,14 @@ const RegisterPage = () => {
               step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
             }`}>
               2
+            </div>
+            <div className={`w-16 h-1 ${
+              step >= 3 ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-800/60'
+            }`} />
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
+              step >= 3 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
+            }`}>
+              3
             </div>
           </div>
 
@@ -432,6 +499,94 @@ const RegisterPage = () => {
                     ) : (
                       `Create Account as ${userType === 'admin' ? 'Admin' : 'User'}`
                     )}
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Step 3: OTP Verification */}
+            {step === 3 && (
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                className="space-y-6"
+              >
+                <div className="text-center mb-6">
+                  <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <FiMail className="w-8 h-8 text-white" />
+                  </div>
+                  <h3 className="text-xl font-bold text-white mb-2">Verify Your Email</h3>
+                  <p className="text-gray-400 text-sm">
+                    We've sent a 6-digit code to<br />
+                    <span className="text-purple-400 font-medium">{formData.email}</span>
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="otp" className="block text-sm font-medium text-white mb-2">
+                    Enter OTP Code
+                  </label>
+                  <input
+                    type="text"
+                    id="otp"
+                    name="otp"
+                    value={formData.otp}
+                    onChange={handleChange}
+                    maxLength={6}
+                    className={`w-full px-6 py-4 bg-gray-800/60 border-2 rounded-lg text-white text-center text-2xl font-mono tracking-widest placeholder-gray-400 focus:outline-none transition-all ${
+                      errors.otp
+                        ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                        : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                    }`}
+                    placeholder="000000"
+                    autoComplete="off"
+                    autoFocus
+                  />
+                  {errors.otp && (
+                    <motion.p
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-2 text-sm text-red-400 text-center"
+                    >
+                      {errors.otp}
+                    </motion.p>
+                  )}
+                </div>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={handleResendOTP}
+                    disabled={loading}
+                    className="text-purple-400 hover:text-purple-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Didn't receive the code? Resend OTP
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || formData.otp.length !== 6}
+                  className="w-full py-3 px-6 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                >
+                  {loading ? (
+                    <>
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                      Verifying...
+                    </>
+                  ) : (
+                    'Verify & Complete Registration'
+                  )}
+                </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="text-gray-400 hover:text-gray-300 text-sm font-medium transition-colors"
+                  >
+                    Start over
                   </button>
                 </div>
               </motion.div>

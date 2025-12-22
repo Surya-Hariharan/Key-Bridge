@@ -385,3 +385,217 @@ Key-Bridge Secure File Transfer
             session_id=session_id
         )
         raise
+
+
+def generate_otp_email_html(email: str, otp_code: str, expiry_minutes: int = 10):
+    """
+    Generate beautiful HTML email for OTP verification.
+    
+    Args:
+        email: Recipient email address
+        otp_code: 6-digit OTP code
+        expiry_minutes: OTP validity period in minutes
+        
+    Returns:
+        HTML email content
+    """
+    html = f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verification - Key-Bridge</title>
+    <style>
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 40px 20px;
+        }}
+        .container {{
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }}
+        .header {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }}
+        .header h1 {{
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+        }}
+        .header p {{
+            margin: 10px 0 0 0;
+            font-size: 16px;
+            opacity: 0.9;
+        }}
+        .content {{
+            padding: 40px 30px;
+        }}
+        .otp-box {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            margin: 30px 0;
+        }}
+        .otp-code {{
+            font-size: 48px;
+            font-weight: 700;
+            letter-spacing: 8px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+        }}
+        .warning {{
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }}
+        .warning p {{
+            margin: 0;
+            color: #856404;
+            font-size: 14px;
+        }}
+        .footer {{
+            background: #f8f9fa;
+            padding: 30px;
+            text-align: center;
+            color: #6c757d;
+            font-size: 14px;
+        }}
+        .button {{
+            display: inline-block;
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            margin: 20px 0;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Email Verification</h1>
+            <p>Key-Bridge Secure Platform</p>
+        </div>
+        
+        <div class="content">
+            <h2 style="color: #333; margin-top: 0;">Welcome to Key-Bridge!</h2>
+            <p style="color: #666; font-size: 16px; line-height: 1.6;">
+                Thank you for registering with Key-Bridge. To complete your account setup and ensure the security 
+                of your account, please verify your email address using the One-Time Password (OTP) below.
+            </p>
+            
+            <div class="otp-box">
+                <p style="margin: 0; font-size: 16px; opacity: 0.9;">Your Verification Code</p>
+                <div class="otp-code">{otp_code}</div>
+                <p style="margin: 0; font-size: 14px; opacity: 0.8;">
+                    Valid for {expiry_minutes} minutes
+                </p>
+            </div>
+            
+            <p style="color: #666; font-size: 16px; line-height: 1.6;">
+                Enter this code on the registration page to activate your account. Once verified, you'll be able 
+                to log in and start using Key-Bridge's secure file transfer features.
+            </p>
+            
+            <div class="warning">
+                <p><strong>⚠️ Security Notice:</strong></p>
+                <p>• Never share this code with anyone</p>
+                <p>• Key-Bridge staff will never ask for your OTP</p>
+                <p>• If you didn't request this code, please ignore this email</p>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p style="margin: 0 0 10px 0;">
+                <strong>Key-Bridge</strong> - End-to-End Encrypted File Transfer
+            </p>
+            <p style="margin: 0; font-size: 12px;">
+                This is an automated message. Please do not reply to this email.
+            </p>
+        </div>
+    </div>
+</body>
+</html>
+    """
+    return html
+
+
+def send_otp_email(email: str, otp_code: str, expiry_minutes: int = 10):
+    """
+    Send OTP verification email.
+    
+    Args:
+        email: Recipient email address
+        otp_code: 6-digit OTP code
+        expiry_minutes: OTP validity period in minutes
+        
+    Returns:
+        bool: True if email sent successfully
+        
+    Raises:
+        Exception: If email sending fails
+    """
+    try:
+        config = load_smtp_config()
+        
+        # Create message
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = f'Verify Your Email - OTP: {otp_code} - Key-Bridge'
+        msg['From'] = f"{config['from_name']} <{config['from_email']}>"
+        msg['To'] = email
+        
+        # Generate HTML content
+        html_content = generate_otp_email_html(email, otp_code, expiry_minutes)
+        
+        # Plain text fallback
+        text_content = f"""
+Key-Bridge Email Verification
+
+Your verification code is: {otp_code}
+
+This code will expire in {expiry_minutes} minutes.
+
+Enter this code on the registration page to complete your account setup.
+
+SECURITY WARNING:
+- Never share this code with anyone
+- Key-Bridge staff will never ask for your OTP
+- If you didn't request this code, please ignore this email
+
+---
+Key-Bridge Secure Platform
+        """
+        
+        # Attach parts
+        msg.attach(MIMEText(text_content, 'plain'))
+        msg.attach(MIMEText(html_content, 'html'))
+        
+        # Send email
+        with smtplib.SMTP(config['server'], config['port']) as server:
+            server.starttls()
+            if config['username'] and config['password']:
+                server.login(config['username'], config['password'])
+            server.send_message(msg)
+        
+        logger.info("OTP email sent successfully", email=email)
+        return True
+        
+    except Exception as e:
+        logger.error("Failed to send OTP email", error=str(e), email=email)
+        raise

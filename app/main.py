@@ -172,8 +172,18 @@ def create_app():
     @app.route('/auth/register', methods=['POST'])
     @limiter.limit("50 per 15 minutes")
     def register():
-        """Register a new user."""
+        """
+        Register a new user and send OTP for email verification.
+        User account is created but not verified until OTP is confirmed.
+        """
         try:
+            if RUNNING_AS_MODULE:
+                from .utils.otp import validate_gmail_address, create_otp
+                from .workers.email_worker import send_otp_email
+            else:
+                from app.utils.otp import validate_gmail_address, create_otp
+                from app.workers.email_worker import send_otp_email
+            
             data = request.get_json()
             
             if not data:
@@ -186,16 +196,48 @@ def create_app():
             if not email or not password:
                 return jsonify({'error': 'Email and password are required'}), 400
             
+            # Strict Gmail validation
+            if not validate_gmail_address(email):
+                return jsonify({
+                    'error': 'Invalid email address. Only valid Gmail addresses are accepted. '
+                            'Please check for typos (e.g., @gmoal.com should be @gmail.com)'
+                }), 400
+            
             # Validate role
             if role not in ['NORMAL_USER', 'ADMIN']:
                 return jsonify({'error': 'Invalid role. Must be NORMAL_USER or ADMIN'}), 400
             
-            # Register user with specified role
+            # Register user (email_verified will be FALSE by default)
             user = AuthService.register_user(email, password, role=role)
             
+            # Generate and send OTP
+            otp_code, error = create_otp(email)
+            if error:
+                # Registration succeeded but OTP failed - still allow user to try again
+                logger.warning("OTP generation failed after registration", email=email, error=error)
+                return jsonify({
+                    'message': 'User registered but OTP generation failed. Please contact support.',
+                    'email': email,
+                    'requiresVerification': True
+                }), 201
+            
+            # Send OTP email
+            try:
+                send_otp_email(email, otp_code, expiry_minutes=10)
+                logger.info("Registration OTP sent", email=email)
+            except Exception as email_error:
+                logger.error("Failed to send OTP email", email=email, error=str(email_error))
+                # Don't fail registration, just warn user
+                return jsonify({
+                    'message': 'User registered but email sending failed. Please request a new OTP.',
+                    'email': email,
+                    'requiresVerification': True
+                }), 201
+            
             return jsonify({
-                'message': 'User registered successfully',
-                'user': user
+                'message': 'Registration successful. Please check your email for the verification code.',
+                'email': email,
+                'requiresVerification': True
             }), 201
             
         except ValueError as e:
@@ -204,10 +246,121 @@ def create_app():
             logger.error("Registration endpoint error", error=str(e))
             return jsonify({'error': 'Registration failed'}), 500
     
+    @app.route('/auth/verify-otp', methods=['POST'])
+    @limiter.limit("10 per 15 minutes")
+    def verify_otp_endpoint():
+        """
+        Verify OTP code and activate user account.
+        """
+        try:
+            if RUNNING_AS_MODULE:
+                from .utils.otp import verify_otp
+            else:
+                from app.utils.otp import verify_otp
+            
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            email = data.get('email')
+            otp_code = data.get('otp')
+            
+            if not email or not otp_code:
+                return jsonify({'error': 'Email and OTP code are required'}), 400
+            
+            # Verify OTP
+            is_valid, error = verify_otp(email, otp_code)
+            
+            if not is_valid:
+                return jsonify({'error': error or 'Invalid OTP code'}), 400
+            
+            # Mark user as email verified
+            try:
+                db_manager.execute_update(
+                    "UPDATE users SET email_verified = TRUE WHERE email = %s",
+                    (email.lower().strip(),)
+                )
+                logger.info("Email verified successfully", email=email)
+            except Exception as db_error:
+                logger.error("Failed to update email verification status", error=str(db_error))
+                return jsonify({'error': 'Verification succeeded but account activation failed'}), 500
+            
+            return jsonify({
+                'message': 'Email verified successfully. You can now log in.',
+                'verified': True
+            }), 200
+            
+        except Exception as e:
+            logger.error("OTP verification endpoint error", error=str(e))
+            return jsonify({'error': 'Verification failed'}), 500
+    
+    @app.route('/auth/resend-otp', methods=['POST'])
+    @limiter.limit("5 per 15 minutes")
+    def resend_otp_endpoint():
+        """
+        Resend OTP code to user's email.
+        """
+        try:
+            if RUNNING_AS_MODULE:
+                from .utils.otp import validate_gmail_address, create_otp
+                from .workers.email_worker import send_otp_email
+            else:
+                from app.utils.otp import validate_gmail_address, create_otp
+                from app.workers.email_worker import send_otp_email
+            
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            email = data.get('email')
+            
+            if not email:
+                return jsonify({'error': 'Email is required'}), 400
+            
+            # Validate Gmail address
+            if not validate_gmail_address(email):
+                return jsonify({'error': 'Invalid Gmail address'}), 400
+            
+            # Check if user exists and is not verified
+            user_check = db_manager.execute_query(
+                "SELECT email_verified FROM users WHERE email = %s",
+                (email.lower().strip(),)
+            )
+            
+            if not user_check:
+                return jsonify({'error': 'User not found'}), 404
+            
+            if user_check[0][0]:  # Already verified
+                return jsonify({'error': 'Email already verified. Please log in.'}), 400
+            
+            # Generate new OTP
+            otp_code, error = create_otp(email)
+            if error:
+                return jsonify({'error': error}), 500
+            
+            # Send OTP email
+            try:
+                send_otp_email(email, otp_code, expiry_minutes=10)
+                logger.info("OTP resent", email=email)
+            except Exception as email_error:
+                logger.error("Failed to resend OTP email", email=email, error=str(email_error))
+                return jsonify({'error': 'Failed to send email. Please try again.'}), 500
+            
+            return jsonify({
+                'message': 'OTP code sent successfully. Please check your email.',
+                'email': email
+            }), 200
+            
+        except Exception as e:
+            logger.error("Resend OTP endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to resend OTP'}), 500
+    
     @app.route('/auth/login', methods=['POST'])
     @limiter.limit("50 per 15 minutes")
     def login():
-        """Login and receive access/refresh tokens."""
+        """Login and receive access/refresh tokens. Requires email verification."""
         try:
             data = request.get_json()
             
@@ -219,6 +372,18 @@ def create_app():
             
             if not email or not password:
                 return jsonify({'error': 'Email and password are required'}), 400
+            
+            # Check if email is verified
+            user_check = db_manager.execute_query(
+                "SELECT email_verified FROM users WHERE email = %s",
+                (email.lower().strip(),)
+            )
+            
+            if user_check and not user_check[0][0]:
+                return jsonify({
+                    'error': 'Email not verified. Please verify your email before logging in.',
+                    'requiresVerification': True
+                }), 403
             
             # Login user
             result = AuthService.login_user(email, password)
