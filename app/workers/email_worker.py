@@ -382,7 +382,7 @@ Key-Bridge Secure File Transfer
         msg.attach(MIMEText(html_content, 'html'))
         
         # Send email
-        with smtplib.SMTP(config['server'], config['port']) as server:
+        with smtplib.SMTP(config['host'], config['port']) as server:
             server.starttls()
             if config['username'] and config['password']:
                 server.login(config['username'], config['password'])
@@ -605,7 +605,7 @@ Key-Bridge Secure Platform
         msg.attach(MIMEText(html_content, 'html'))
         
         # Send email
-        with smtplib.SMTP(config['server'], config['port']) as server:
+        with smtplib.SMTP(config['host'], config['port']) as server:
             server.starttls()
             if config['username'] and config['password']:
                 server.login(config['username'], config['password'])
@@ -881,7 +881,7 @@ Key-Bridge Secure Platform
         msg.attach(MIMEText(html_content, 'html'))
         
         # Send email
-        with smtplib.SMTP(config['server'], config['port']) as server:
+        with smtplib.SMTP(config['host'], config['port']) as server:
             server.starttls()
             if config['username'] and config['password']:
                 server.login(config['username'], config['password'])
