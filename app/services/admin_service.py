@@ -39,7 +39,7 @@ class AdminService:
                     u.last_login_at,
                     COUNT(DISTINCT s.session_id) FILTER (WHERE s.sender_id = u.id) as sessions_sent,
                     COUNT(DISTINCT s.session_id) FILTER (WHERE s.receiver_id = u.id) as sessions_received,
-                    COUNT(DISTINCT ef.file_id) FILTER (WHERE ef.uploaded_by = u.id) as files_uploaded
+                    COUNT(DISTINCT ef.id) FILTER (WHERE ef.uploaded_by = u.id) as files_uploaded
                 FROM users u
                 LEFT JOIN sessions s ON (u.id = s.sender_id OR u.id = s.receiver_id)
                 LEFT JOIN encrypted_files ef ON u.id = ef.uploaded_by
@@ -47,10 +47,12 @@ class AdminService:
             """
             
             # Add sorting
-            if sort_by == 'files_sent':
-                query += " ORDER BY files_uploaded DESC"
-            elif sort_by == 'created_at':
+            if sort_by == 'sessions_sent':
+                query += " ORDER BY sessions_sent DESC"
+            elif sort_by == 'created_at_asc':
                 query += " ORDER BY u.created_at ASC"
+            elif sort_by == 'created_at_desc':
+                query += " ORDER BY u.created_at DESC"
             elif sort_by == 'last_login':
                 query += " ORDER BY u.last_login_at DESC NULLS LAST"
             else:
@@ -81,7 +83,11 @@ class AdminService:
             return user_list, None
             
         except Exception as e:
-            return [], f"Failed to fetch users: {str(e)}"
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to fetch users: {str(e)}\\n{tb}"
+            print(error_msg)  # Print to console for debugging
+            return [], error_msg
     
     @staticmethod
     def get_sessions_with_filters(
@@ -325,8 +331,14 @@ class AdminService:
                     (user_id,)
                 )
                 db_manager.execute_update(
-                    "DELETE FROM dh_keys WHERE user_id = %s",
-                    (user_id,)
+                    """
+                    DELETE FROM dh_keys 
+                    WHERE session_id IN (
+                        SELECT session_id FROM sessions 
+                        WHERE sender_id = %s OR receiver_id = %s
+                    )
+                    """,
+                    (user_id, user_id)
                 )
                 db_manager.execute_update(
                     "DELETE FROM sessions WHERE sender_id = %s OR receiver_id = %s",
@@ -363,14 +375,9 @@ class AdminService:
             Tuple of (success boolean, error message)
         """
         try:
-            # Delete all sessions first (due to foreign key constraints)
+            # Delete all crypto-related data first (due to foreign key constraints)
             db_manager.execute_update(
-                "DELETE FROM sessions WHERE sender_id IS NOT NULL OR receiver_id IS NOT NULL"
-            )
-            
-            # Delete encrypted files
-            db_manager.execute_update(
-                "DELETE FROM encrypted_files WHERE uploaded_by IS NOT NULL"
+                "DELETE FROM vrh_records WHERE session_id IS NOT NULL"
             )
             
             # Delete key fragments
@@ -383,14 +390,19 @@ class AdminService:
                 "DELETE FROM oob_deliveries WHERE session_id IS NOT NULL"
             )
             
-            # Delete DH keys
+            # Delete encrypted files
             db_manager.execute_update(
-                "DELETE FROM dh_keys WHERE user_id IS NOT NULL"
+                "DELETE FROM encrypted_files WHERE uploaded_by IS NOT NULL"
             )
             
-            # Delete VRH records
+            # Delete DH keys
             db_manager.execute_update(
-                "DELETE FROM vrh_records WHERE session_id IS NOT NULL"
+                "DELETE FROM dh_keys WHERE session_id IS NOT NULL"
+            )
+            
+            # Delete all sessions
+            db_manager.execute_update(
+                "DELETE FROM sessions WHERE sender_id IS NOT NULL OR receiver_id IS NOT NULL"
             )
             
             # Delete all non-admin users
@@ -401,7 +413,9 @@ class AdminService:
             return True, None
             
         except Exception as e:
-            return False, f"Failed to purge data: {str(e)}"
+            import traceback
+            tb = traceback.format_exc()
+            return False, f"Failed to purge data: {str(e)}\n{tb}"
     
     @staticmethod
     def get_dashboard_summary() -> Tuple[Dict[str, Any], Optional[str]]:

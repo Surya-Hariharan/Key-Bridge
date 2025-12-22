@@ -138,7 +138,10 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
       }
       setUserStats(stats)
     } catch (error) {
-      toast.error('Failed to load users')
+      console.error('Failed to load users:', error)
+      console.error('Error response:', error.response?.data)
+      const errorMsg = error.response?.data?.detail || error.response?.data?.error || 'Failed to load users'
+      toast.error(errorMsg)
     } finally {
       setLoadingUsers(false)
     }
@@ -256,7 +259,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   // Filter users based on search query
   const filteredUsers = users.filter(user => 
     user.email?.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
-    user.user_id?.toString().includes(userSearchQuery)
+    user.id?.toString().includes(userSearchQuery)
   )
 
   // Filter sessions based on search query

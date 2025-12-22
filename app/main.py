@@ -1387,7 +1387,8 @@ def create_app():
             users, error = AdminService.get_users_with_stats(sort_by=sort_by, limit=limit)
             
             if error:
-                return jsonify({'error': error}), 500
+                logger.error("AdminService returned error", error=error)
+                return jsonify({'error': error, 'detail': error}), 500
             
             return jsonify({
                 'users': users,
@@ -1395,8 +1396,10 @@ def create_app():
             }), 200
             
         except Exception as e:
-            logger.error("Failed to fetch users", error=str(e))
-            return jsonify({'error': 'Failed to fetch users'}), 500
+            import traceback
+            tb = traceback.format_exc()
+            logger.error("Failed to fetch users", error=str(e), traceback=tb)
+            return jsonify({'error': f'Failed to fetch users: {str(e)}', 'detail': tb}), 500
     
     @app.route('/admin/sessions', methods=['GET'])
     @require_auth
