@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare, FiLock } from 'react-icons/fi'
-import { sessionAPI } from '../services/api'
+import { sessionAPI, dhKeyExchangeAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
+import KeyExchangeMethodModal from './KeyExchangeMethodModal'
 
 const CreateSessionModal = ({ onClose, onSuccess }) => {
   const { user } = useAuthStore()
@@ -17,6 +18,8 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
   const [dragActive, setDragActive] = useState(false)
+  const [showKeyExchangeModal, setShowKeyExchangeModal] = useState(false)
+  const [createdSession, setCreatedSession] = useState(null)
 
   // Auto-fill sender email from logged-in user
   useEffect(() => {
@@ -148,10 +151,62 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       })
       
       const response = await sessionAPI.create(formDataToSend)
-      toast.success('Session created! Email sent to receiver with access details.')
-      onSuccess(response.data.session)
+      const session = response.data.session
+      
+      // Store created session and show key exchange method modal
+      setCreatedSession(session)
+      setShowKeyExchangeModal(true)
+      
+      toast.success('Session created! Now choose how to send the encryption key.')
     } catch (error) {
       const message = error.response?.data?.error || 'Failed to create session'
+      toast.error(message)
+      setErrors({ submit: message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleKeyExchangeMethodSelected = async (sendViaEmail) => {
+    try {
+      setShowKeyExchangeModal(false)
+      setLoading(true)
+      
+      // Initiate DH key exchange with selected method
+      const dhResponse = await dhKeyExchangeAPI.initiate(createdSession.session_id, sendViaEmail)
+      
+      // Store private key locally (client-side only!)
+      const privateKey = dhResponse.data.private_key
+      const exchangeMethod = dhResponse.data.exchange_method
+      const emailSent = dhResponse.data.email_sent
+      
+      // Save to localStorage for this session (in production, use more secure storage)
+      localStorage.setItem(`dh_private_key_${createdSession.session_id}`, privateKey)
+      
+      // Show appropriate success message
+      if (sendViaEmail && emailSent) {
+        toast.success(`✅ Session created with SECURE key exchange! Public key sent to ${formData.receiver_email} via email.`, {
+          duration: 5000,
+        })
+      } else if (sendViaEmail && !emailSent) {
+        toast.error('⚠️ Session created but email sending failed. Key exchange is INSECURE.', {
+          duration: 5000,
+        })
+      } else {
+        toast.success('⚠️ Session created with INSECURE key exchange. MITM attacks are possible!', {
+          duration: 5000,
+          icon: '🔓',
+        })
+      }
+      
+      // Close modal and notify parent
+      onSuccess({
+        ...createdSession,
+        exchange_method: exchangeMethod,
+        email_sent: emailSent
+      })
+    } catch (error) {
+      const message = error.response?.data?.error || 'Failed to initiate key exchange'
       toast.error(message)
       setErrors({ submit: message })
     } finally {
@@ -394,6 +449,18 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
           </form>
         </motion.div>
       </div>
+      
+      {/* Key Exchange Method Modal */}
+      {showKeyExchangeModal && createdSession && (
+        <KeyExchangeMethodModal
+          onClose={() => {
+            setShowKeyExchangeModal(false)
+            onClose() // Close parent modal too if user cancels
+          }}
+          onSelectMethod={handleKeyExchangeMethodSelected}
+          receiverEmail={formData.receiver_email}
+        />
+      )}
     </AnimatePresence>
   )
 }

@@ -244,6 +244,37 @@ export const sessionAPI = {
 }
 
 // ============================================
+// DH KEY EXCHANGE API - Diffie-Hellman Key Exchange
+// ============================================
+export const dhKeyExchangeAPI = {
+  /**
+   * Initiate DH key exchange (sender only)
+   * @param {string} sessionId - Session UUID
+   * @param {boolean} sendViaEmail - True = secure (email), False = insecure (direct)
+   * @returns {Promise} { public_key, private_key, exchange_method, email_sent?, mitm_risk }
+   */
+  initiate: (sessionId, sendViaEmail = false) => 
+    api.post(`/sessions/${sessionId}/dh/initiate`, { send_via_email: sendViaEmail }),
+  
+  /**
+   * Complete DH key exchange (receiver only)
+   * @param {string} sessionId - Session UUID
+   * @param {string} publicKey - Receiver's public key (base64)
+   * @returns {Promise} { sender_public_key, exchange_method, success }
+   */
+  complete: (sessionId, publicKey) => 
+    api.post(`/sessions/${sessionId}/dh/complete`, { public_key: publicKey }),
+  
+  /**
+   * Get DH key exchange security status
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} { exchange_method, risk_level, keys_complete, explanation }
+   */
+  getSecurityStatus: (sessionId) => 
+    api.get(`/sessions/${sessionId}/dh/security-status`),
+}
+
+// ============================================
 // HEARTBEAT API - Keep session alive and track online status
 // ============================================
 /**

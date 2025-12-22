@@ -865,6 +865,179 @@ def create_app():
             return jsonify({'error': 'Failed to get audit trail'}), 500
     
     # ============================================
+    # DIFFIE-HELLMAN KEY EXCHANGE ENDPOINTS
+    # ============================================
+    
+    if RUNNING_AS_MODULE:
+        from .services.dh_key_exchange_service import DHKeyExchangeService
+    else:
+        from app.services.dh_key_exchange_service import DHKeyExchangeService
+    
+    @app.route('/sessions/<session_id>/dh/initiate', methods=['POST'])
+    @require_auth
+    def initiate_dh_key_exchange(session_id):
+        """
+        Initiate DH key exchange for sender.
+        Supports two modes:
+        - Secure: Send public key via email (MITM-resistant)
+        - Insecure: Return public key directly (MITM-prone, for demo)
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Only sender can initiate
+            if session['sender_id'] != g.user_id:
+                return jsonify({'error': 'Only session sender can initiate key exchange'}), 403
+            
+            # Get request data
+            data = request.get_json() or {}
+            send_via_email = data.get('send_via_email', False)
+            
+            # Get receiver email from session
+            receiver_email = session.get('receiver_email')
+            
+            if not receiver_email:
+                return jsonify({'error': 'Receiver email not found in session'}), 400
+            
+            # Initiate key exchange
+            result = DHKeyExchangeService.initiate_key_exchange(
+                session_id=session_id,
+                user_id=g.user_id,
+                receiver_email=receiver_email,
+                send_via_email=send_via_email
+            )
+            
+            if not result:
+                return jsonify({'error': 'Failed to initiate key exchange'}), 500
+            
+            # Log the initiation
+            AuditLogger.log_event(
+                action='DH_KEY_EXCHANGE_INITIATED',
+                resource_type='dh_keys',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={
+                    'exchange_method': result['exchange_method'],
+                    'email_sent': result.get('email_sent')
+                }
+            )
+            
+            return jsonify({
+                'message': 'DH key exchange initiated successfully',
+                'session_id': session_id,
+                'public_key': result['public_key'],
+                'private_key': result['private_key'],  # Client MUST store this securely!
+                'exchange_method': result['exchange_method'],
+                'email_sent': result.get('email_sent'),
+                'security_warning': 'STORE PRIVATE KEY SECURELY - It will not be stored on the server!' if result['exchange_method'] == 'INSECURE' else None,
+                'mitm_risk': 'High - Public key sent insecurely' if result['exchange_method'] == 'INSECURE' else 'Low - Public key sent via email'
+            }), 201
+            
+        except Exception as e:
+            logger.error("Initiate DH key exchange endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to initiate key exchange'}), 500
+    
+    @app.route('/sessions/<session_id>/dh/complete', methods=['POST'])
+    @require_auth
+    def complete_dh_key_exchange(session_id):
+        """
+        Complete DH key exchange for receiver.
+        Receiver submits their public key and receives sender's public key.
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Get request data
+            data = request.get_json()
+            
+            if not data or 'public_key' not in data:
+                return jsonify({'error': 'public_key required'}), 400
+            
+            public_key_b64 = data['public_key']
+            
+            # Complete key exchange
+            result = DHKeyExchangeService.complete_key_exchange(
+                session_id=session_id,
+                user_id=g.user_id,
+                public_key_b64=public_key_b64
+            )
+            
+            if not result:
+                return jsonify({'error': 'Failed to complete key exchange'}), 500
+            
+            # Log the completion
+            AuditLogger.log_event(
+                action='DH_KEY_EXCHANGE_COMPLETED',
+                resource_type='dh_keys',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent'),
+                metadata={
+                    'exchange_method': result['exchange_method']
+                }
+            )
+            
+            return jsonify({
+                'message': 'DH key exchange completed successfully',
+                'session_id': session_id,
+                'sender_public_key': result['public_key_a'],
+                'exchange_method': result['exchange_method'],
+                'success': True
+            }), 200
+            
+        except Exception as e:
+            logger.error("Complete DH key exchange endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to complete key exchange'}), 500
+    
+    @app.route('/sessions/<session_id>/dh/security-status', methods=['GET'])
+    @require_auth
+    def get_dh_security_status(session_id):
+        """
+        Get security status of DH key exchange for educational/demo purposes.
+        Shows whether keys were exchanged securely or insecurely.
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Get security status
+            status = DHKeyExchangeService.get_exchange_security_status(session_id)
+            
+            if not status:
+                return jsonify({'error': 'No key exchange found for this session'}), 404
+            
+            return jsonify({
+                'session_id': session_id,
+                'exchange_method': status['exchange_method'],
+                'risk_level': status['risk_level'],
+                'keys_complete': status['keys_complete'],
+                'explanation': {
+                    'SECURE_EMAIL': 'Public key was sent via email, making MITM attacks significantly harder',
+                    'INSECURE': 'Public key was sent directly through application, vulnerable to MITM attacks'
+                }.get(status['exchange_method'], 'Unknown method')
+            }), 200
+            
+        except Exception as e:
+            logger.error("Get DH security status endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get security status'}), 500
+    
+    # ============================================
     # MITM DETECTION ENDPOINTS (Admin Only)
     # ============================================
     

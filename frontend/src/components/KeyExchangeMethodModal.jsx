@@ -1,0 +1,185 @@
+import { motion, AnimatePresence } from 'framer-motion'
+import { FiX, FiMail, FiAlertTriangle, FiShield, FiLock, FiUnlock } from 'react-icons/fi'
+
+const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
+  const handleSelectSecure = () => {
+    onSelectMethod(true) // send_via_email = true
+  }
+
+  const handleSelectInsecure = () => {
+    onSelectMethod(false) // send_via_email = false
+  }
+
+  return (
+    <AnimatePresence>
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          className="bg-gray-900/95 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl w-full max-w-3xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between p-6 border-b border-purple-500/20">
+            <div>
+              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                <FiShield className="text-purple-400" />
+                Choose Key Exchange Method
+              </h2>
+              <p className="text-sm text-gray-400 mt-1">
+                Select how to send the encryption key to <span className="text-purple-300 font-medium">{receiverEmail}</span>
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-purple-400 hover:bg-purple-500/10 rounded-lg p-1 transition-colors"
+            >
+              <FiX size={24} />
+            </button>
+          </div>
+
+          {/* Content */}
+          <div className="p-6 space-y-6">
+            {/* Educational Banner */}
+            <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
+              <p className="text-sm text-blue-200">
+                <strong>🎓 Educational Purpose:</strong> This feature demonstrates the difference between secure and insecure key exchange methods. 
+                Choose the insecure option to see how MITM (Man-in-the-Middle) attacks become possible when keys are not sent through a separate secure channel.
+              </p>
+            </div>
+
+            {/* Options Grid */}
+            <div className="grid md:grid-cols-2 gap-4">
+              {/* Secure Option */}
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleSelectSecure}
+                className="text-left p-6 bg-gradient-to-br from-green-500/20 to-emerald-500/20 border-2 border-green-500/40 rounded-xl hover:border-green-400/60 transition-all group"
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div className="p-3 bg-green-500/20 rounded-lg">
+                    <FiMail className="text-green-400 text-2xl" />
+                  </div>
+                  <div className="px-3 py-1 bg-green-500/30 text-green-300 text-xs font-bold rounded-full">
+                    RECOMMENDED
+                  </div>
+                </div>
+
+                <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                  <FiLock className="text-green-400" />
+                  Send via Email
+                </h3>
+                
+                <p className="text-sm text-gray-300 mb-4">
+                  The half-key will be sent securely to the receiver's email address
+                </p>
+
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2">
+                    <span className="text-green-400 mt-1">✓</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>MITM-Resistant:</strong> Attacker must compromise both application AND email
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-green-400 mt-1">✓</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>Secure:</strong> Uses separate communication channel
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-green-400 mt-1">✓</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>Auditable:</strong> Email trail for security review
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-green-500/20">
+                  <p className="text-xs text-green-300 font-medium">
+                    Risk Level: <span className="text-green-400 font-bold">LOW</span>
+                  </p>
+                </div>
+              </motion.button>
+
+              {/* Insecure Option */}
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleSelectInsecure}
+                className="text-left p-6 bg-gradient-to-br from-red-500/20 to-orange-500/20 border-2 border-red-500/40 rounded-xl hover:border-red-400/60 transition-all group"
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div className="p-3 bg-red-500/20 rounded-lg">
+                    <FiAlertTriangle className="text-red-400 text-2xl" />
+                  </div>
+                  <div className="px-3 py-1 bg-orange-500/30 text-orange-300 text-xs font-bold rounded-full">
+                    FOR DEMO
+                  </div>
+                </div>
+
+                <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                  <FiUnlock className="text-red-400" />
+                  Do Not Send via Email
+                </h3>
+                
+                <p className="text-sm text-gray-300 mb-4">
+                  The half-key will be sent directly through the application
+                </p>
+
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2">
+                    <span className="text-red-400 mt-1">⚠</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>MITM-Prone:</strong> Vulnerable to interception attacks
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-red-400 mt-1">⚠</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>Single Channel:</strong> No separate verification path
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-orange-400 mt-1">ℹ</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>Educational:</strong> Use for MITM attack demonstrations
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-red-500/20">
+                  <p className="text-xs text-red-300 font-medium">
+                    Risk Level: <span className="text-red-400 font-bold">HIGH</span>
+                  </p>
+                </div>
+              </motion.button>
+            </div>
+
+            {/* Security Explanation */}
+            <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4">
+              <h4 className="text-sm font-bold text-purple-300 mb-2">🔍 Understanding the Difference</h4>
+              <div className="text-xs text-gray-300 space-y-1">
+                <p>
+                  <strong>Secure Method (Email):</strong> An attacker would need to compromise BOTH your application session AND the receiver's email account to perform a MITM attack. This is significantly harder.
+                </p>
+                <p className="mt-2">
+                  <strong>Insecure Method (Direct):</strong> An attacker positioned in the network can intercept and replace the public key, establishing separate encrypted connections with both parties without detection.
+                </p>
+              </div>
+            </div>
+
+            {/* Action Info */}
+            <div className="text-center text-sm text-gray-400">
+              Click on either option to proceed with your choice
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </AnimatePresence>
+  )
+}
+
+export default KeyExchangeMethodModal

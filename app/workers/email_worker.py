@@ -599,3 +599,279 @@ Key-Bridge Secure Platform
     except Exception as e:
         logger.error("Failed to send OTP email", error=str(e), email=email)
         raise
+
+
+def generate_dh_public_key_email_html(receiver_email: str, session_id: str, public_key_b64: str, sender_email: str = None):
+    """
+    Generate HTML for DH public key email.
+    Sends the sender's DH public key securely via email.
+    """
+    html = f"""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Key Exchange - Key-Bridge</title>
+    <style>
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 40px 20px;
+        }}
+        .container {{
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }}
+        .header {{
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }}
+        .header h1 {{
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+        }}
+        .header p {{
+            margin: 10px 0 0 0;
+            font-size: 16px;
+            opacity: 0.9;
+        }}
+        .content {{
+            padding: 40px 30px;
+        }}
+        .info-box {{
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }}
+        .info-box h3 {{
+            margin: 0 0 10px 0;
+            color: #667eea;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }}
+        .info-box p {{
+            margin: 5px 0;
+            font-size: 16px;
+            color: #333;
+        }}
+        .key-box {{
+            background: #1a1a2e;
+            color: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            margin: 20px 0;
+        }}
+        .key-box h3 {{
+            margin: 0 0 10px 0;
+            color: #667eea;
+            font-size: 14px;
+            text-transform: uppercase;
+        }}
+        .key-value {{
+            background: #0f0f1e;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            letter-spacing: 1px;
+            line-height: 1.6;
+        }}
+        .warning {{
+            background: #fff4e6;
+            border: 2px solid #ffa726;
+            padding: 20px;
+            border-radius: 12px;
+            margin: 20px 0;
+        }}
+        .warning h3 {{
+            margin: 0 0 10px 0;
+            color: #f57c00;
+        }}
+        .warning p {{
+            margin: 8px 0;
+            color: #333;
+            line-height: 1.6;
+        }}
+        .security-badge {{
+            background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 50px;
+            text-align: center;
+            font-weight: 600;
+            margin: 20px 0;
+            box-shadow: 0 10px 30px rgba(34, 197, 94, 0.3);
+        }}
+        .footer {{
+            text-align: center;
+            padding: 30px;
+            background: #f8f9fa;
+            color: #666;
+            font-size: 14px;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Secure Key Exchange</h1>
+            <p>Diffie-Hellman Public Key Received</p>
+        </div>
+        
+        <div class="content">
+            <div class="security-badge">
+                ✅ Secure Email Delivery - MITM Protected
+            </div>
+            
+            <p style="color: #333; font-size: 16px; line-height: 1.6;">
+                Hello <strong>{receiver_email}</strong>,
+            </p>
+            
+            <p style="color: #333; font-size: 16px; line-height: 1.6;">
+                {'<strong>' + sender_email + '</strong>' if sender_email else 'A sender'} has initiated a secure 
+                file transfer session with you. The sender's public key has been delivered securely via this email 
+                to protect against Man-in-the-Middle (MITM) attacks.
+            </p>
+            
+            <div class="info-box">
+                <h3>📋 Session Information</h3>
+                <p><strong>Session ID:</strong> {session_id}</p>
+                <p><strong>Delivery Method:</strong> Secure Email (MITM-Resistant)</p>
+                <p><strong>Encryption:</strong> X25519 Diffie-Hellman Key Exchange</p>
+            </div>
+            
+            <div class="key-box">
+                <h3>🔑 Sender's Public Key</h3>
+                <div class="key-value">{public_key_b64}</div>
+            </div>
+            
+            <p style="color: #333; font-size: 16px; line-height: 1.6;">
+                <strong>What to do next:</strong>
+            </p>
+            <ol style="color: #333; font-size: 16px; line-height: 1.8;">
+                <li>Log in to your Key-Bridge account</li>
+                <li>Navigate to the session using Session ID: <code style="background: #f0f0f0; padding: 2px 8px; border-radius: 4px;">{session_id}</code></li>
+                <li>The public key above will be automatically used for secure encryption</li>
+                <li>Exchange your public key to complete the handshake</li>
+            </ol>
+            
+            <div class="warning">
+                <h3>🛡️ Security Information</h3>
+                <p><strong>Why email delivery is more secure:</strong></p>
+                <p>• Sending the public key via email adds an extra layer of security</p>
+                <p>• MITM attackers cannot intercept both the application channel AND your email</p>
+                <p>• This method significantly reduces the risk of key substitution attacks</p>
+                <p>• Always verify the Session ID matches what you expect</p>
+            </div>
+            
+            <p style="color: #666; font-size: 14px; line-height: 1.6; margin-top: 30px;">
+                <strong>Note:</strong> This email contains cryptographic material for secure key exchange. 
+                Do not forward this email or share the public key with unauthorized parties.
+            </p>
+        </div>
+        
+        <div class="footer">
+            <p style="margin: 0 0 10px 0;">
+                <strong>Key-Bridge</strong> - End-to-End Encrypted File Transfer
+            </p>
+            <p style="margin: 0; font-size: 12px;">
+                This is an automated security notification. Please do not reply to this email.
+            </p>
+        </div>
+    </div>
+</body>
+</html>
+    """
+    return html
+
+
+def send_dh_public_key_email(receiver_email: str, session_id: str, public_key_b64: str, sender_email: str = None):
+    """
+    Send DH public key via email for secure key exchange.
+    
+    Args:
+        receiver_email: Recipient email address
+        session_id: Session ID
+        public_key_b64: Base64-encoded public key
+        sender_email: Sender's email (optional)
+        
+    Returns:
+        bool: True if email sent successfully
+    """
+    try:
+        config = load_smtp_config()
+        
+        # Create message
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = f'🔐 Secure Key Exchange - Session {session_id[:8]} - Key-Bridge'
+        msg['From'] = f"{config['from_name']} <{config['from_email']}>"
+        msg['To'] = receiver_email
+        
+        # Generate HTML content
+        html_content = generate_dh_public_key_email_html(
+            receiver_email=receiver_email,
+            session_id=session_id,
+            public_key_b64=public_key_b64,
+            sender_email=sender_email
+        )
+        
+        # Plain text fallback
+        text_content = f"""
+Key-Bridge Secure Key Exchange
+
+Session ID: {session_id}
+
+{'Sender: ' + sender_email if sender_email else 'A sender'} has initiated a secure file transfer session with you.
+
+SENDER'S PUBLIC KEY (Base64):
+{public_key_b64}
+
+DELIVERY METHOD: Secure Email (MITM-Protected)
+
+This key has been sent via email to protect against Man-in-the-Middle attacks. An attacker would need to compromise both the application AND your email to perform an MITM attack.
+
+Next Steps:
+1. Log in to Key-Bridge
+2. Navigate to session: {session_id}
+3. Complete the key exchange
+4. Access your secure files
+
+SECURITY NOTE:
+- Do not forward this email
+- Verify the Session ID matches what you expect
+- This email contains cryptographic material
+
+---
+Key-Bridge Secure Platform
+        """
+        
+        # Attach parts
+        msg.attach(MIMEText(text_content, 'plain'))
+        msg.attach(MIMEText(html_content, 'html'))
+        
+        # Send email
+        with smtplib.SMTP(config['server'], config['port']) as server:
+            server.starttls()
+            if config['username'] and config['password']:
+                server.login(config['username'], config['password'])
+            server.send_message(msg)
+        
+        logger.info("DH public key email sent successfully", email=receiver_email, session_id=session_id)
+        return True
+        
+    except Exception as e:
+        logger.error("Failed to send DH public key email", error=str(e), email=receiver_email)
+        return False
