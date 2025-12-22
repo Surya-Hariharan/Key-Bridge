@@ -6,12 +6,12 @@
 -- Description: Create default admin user and sample data
 -- ================================================
 
--- Create default admin user (password: Admin@123)
--- Password hash is for 'Admin@123' using Argon2id
+-- Create default admin user (password: Admin@KeyBridge2025)
+-- Password hash generated using Argon2id (time_cost=3, memory_cost=65536, parallelism=4)
 INSERT INTO users (email, password_hash, name, role, status, email_verified, is_active)
 VALUES (
     'admin@keybridge.local',
-    '$argon2id$v=19$m=65536,t=3,p=4$1234567890abcdef$abcdefghijklmnopqrstuvwxyz1234567890ABCDEFGH',
+    '$argon2id$v=19$m=65536,t=3,p=4$fh92I56zR0AhbOJZ8BoKPA$eowvy+oTkQ3ak51gXcYDMc0LMHW3NzNeZbhdqadIVG0',
     'System Administrator',
     'ADMIN',
     'OFFLINE',
@@ -19,16 +19,14 @@ VALUES (
     TRUE
 ) ON CONFLICT (email) DO NOTHING;
 
--- Note: In production, generate a secure password hash using your application's hashing function
--- The above hash is a placeholder and should be replaced with a real Argon2id hash
-
 COMMENT ON TABLE users IS 'Default admin user created: admin@keybridge.local (password should be changed on first login)';
 
--- Sample normal user for testing (password: User@123)
+-- Sample normal user for testing (password: TestUser@2025)
+-- Password hash generated using Argon2id (time_cost=3, memory_cost=65536, parallelism=4)
 INSERT INTO users (email, password_hash, name, role, status, email_verified, is_active)
 VALUES (
     'testuser@gmail.com',
-    '$argon2id$v=19$m=65536,t=3,p=4$1234567890abcdef$abcdefghijklmnopqrstuvwxyz1234567890ABCDEFGH',
+    '$argon2id$v=19$m=65536,t=3,p=4$BgYPwECHioMpbSM4p9IzbQ$XuzFJLIlXDZJfstgFYCNDQGMITNT5iuxkZT2hcOQPhI',
     'Test User',
     'NORMAL_USER',
     'OFFLINE',
@@ -43,9 +41,12 @@ BEGIN
     RAISE NOTICE 'Database initialized successfully!';
     RAISE NOTICE '================================================';
     RAISE NOTICE 'Default admin user: admin@keybridge.local';
+    RAISE NOTICE 'Password: Admin@KeyBridge2025';
+    RAISE NOTICE '';
     RAISE NOTICE 'Test user: testuser@gmail.com';
-    RAISE NOTICE 'Default password for both: (Please set via application)';
+    RAISE NOTICE 'Password: TestUser@2025';
     RAISE NOTICE '================================================';
     RAISE NOTICE 'IMPORTANT: Change default passwords immediately!';
+    RAISE NOTICE 'All passwords are hashed with Argon2id';
     RAISE NOTICE '================================================';
 END $$;
