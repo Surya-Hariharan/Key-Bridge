@@ -201,6 +201,8 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   const handleDeleteUser = async (userId) => {
+    console.log('Attempting to delete user:', userId)
+    
     const confirmed = window.confirm(
       'Are you sure you want to delete this user? This will:\n' +
       '1. Log them out immediately\n' +
@@ -212,12 +214,16 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
     if (!confirmed) return
     
     try {
+      console.log('Calling deleteUser API with userId:', userId)
       await adminAPI.deleteUser(userId)
       toast.success('User deleted successfully')
       fetchUsers()
       fetchSummary()
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to delete user')
+      console.error('Delete user error:', error)
+      console.error('Error response:', error.response?.data)
+      const errorMsg = error.response?.data?.detail || error.response?.data?.error || 'Failed to delete user'
+      toast.error(errorMsg)
     }
   }
 
@@ -329,7 +335,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '100px' }}>
+    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '120px' }}>
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <motion.div
