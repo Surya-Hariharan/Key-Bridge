@@ -69,11 +69,11 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
 
                 <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
                   <FiLock className="text-green-400" />
-                  Send via Email
+                  Out-of-Band (OOB) Approach
                 </h3>
                 
                 <p className="text-sm text-gray-300 mb-4">
-                  The half-key will be sent securely to the receiver's email address
+                  The encryption key will be sent securely via email to the receiver's registered address
                 </p>
 
                 <div className="space-y-2">
@@ -92,6 +92,12 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
                   <div className="flex items-start gap-2">
                     <span className="text-green-400 mt-1">✓</span>
                     <span className="text-sm text-gray-300">
+                      <strong>Verified:</strong> Receiver must be registered in the system
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-green-400 mt-1">✓</span>
+                    <span className="text-sm text-gray-300">
                       <strong>Auditable:</strong> Email trail for security review
                     </span>
                   </div>
@@ -99,7 +105,7 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
 
                 <div className="mt-4 pt-4 border-t border-green-500/20">
                   <p className="text-xs text-green-300 font-medium">
-                    Risk Level: <span className="text-green-400 font-bold">LOW</span>
+                    Security Level: <span className="text-green-400 font-bold">HIGH</span>
                   </p>
                 </div>
               </motion.button>
@@ -122,24 +128,30 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
 
                 <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
                   <FiUnlock className="text-red-400" />
-                  Do Not Send via Email
+                  Server Approach
                 </h3>
                 
                 <p className="text-sm text-gray-300 mb-4">
-                  The half-key will be sent directly through the application
+                  The encryption key will be sent directly through the application server (insecure)
                 </p>
 
                 <div className="space-y-2">
                   <div className="flex items-start gap-2">
                     <span className="text-red-400 mt-1">⚠</span>
                     <span className="text-sm text-gray-300">
-                      <strong>MITM-Prone:</strong> Vulnerable to interception attacks
+                      <strong>MITM-Vulnerable:</strong> Attacker can intercept and replace the key
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="text-red-400 mt-1">⚠</span>
                     <span className="text-sm text-gray-300">
                       <strong>Single Channel:</strong> No separate verification path
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-red-400 mt-1">⚠</span>
+                    <span className="text-sm text-gray-300">
+                      <strong>No Validation:</strong> Receiver doesn't need to be registered
                     </span>
                   </div>
                   <div className="flex items-start gap-2">
@@ -152,7 +164,7 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
 
                 <div className="mt-4 pt-4 border-t border-red-500/20">
                   <p className="text-xs text-red-300 font-medium">
-                    Risk Level: <span className="text-red-400 font-bold">HIGH</span>
+                    Security Level: <span className="text-red-400 font-bold">LOW (INSECURE)</span>
                   </p>
                 </div>
               </motion.button>
@@ -163,10 +175,10 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
               <h4 className="text-sm font-bold text-purple-300 mb-2">🔍 Understanding the Difference</h4>
               <div className="text-xs text-gray-300 space-y-1">
                 <p>
-                  <strong>Secure Method (Email):</strong> An attacker would need to compromise BOTH your application session AND the receiver's email account to perform a MITM attack. This is significantly harder.
+                  <strong>OOB Approach (Secure):</strong> An attacker would need to compromise BOTH your application session AND the receiver's email account to perform a MITM attack. This significantly increases security.
                 </p>
                 <p className="mt-2">
-                  <strong>Insecure Method (Direct):</strong> An attacker positioned in the network can intercept and replace the public key, establishing separate encrypted connections with both parties without detection.
+                  <strong>Server Approach (Insecure):</strong> An attacker positioned in the network can intercept and replace the encryption key, establishing separate encrypted connections with both parties without detection.
                 </p>
               </div>
             </div>

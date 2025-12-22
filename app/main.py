@@ -587,12 +587,16 @@ def create_app():
             sender_email = data.get('sender_email')  # NEW: Sender's email
             message = data.get('message', '')  # NEW: Optional message
             expires_hours = int(data.get('expires_hours', 24))
+            approach = data.get('approach', 'oob')  # NEW: 'oob' or 'server'
             
             if not receiver_email:
                 return jsonify({'error': 'receiver_email is required'}), 400
             
             if not sender_email:
                 return jsonify({'error': 'sender_email is required'}), 400
+            
+            if approach not in ['oob', 'server']:
+                return jsonify({'error': 'approach must be either "oob" or "server"'}), 400
             
             # Create session with enhanced features
             session = SessionService.create_session(
@@ -601,6 +605,7 @@ def create_app():
                 sender_email=sender_email,
                 message=message,
                 expires_hours=expires_hours,
+                approach=approach,  # NEW: OOB or Server approach
                 files_data=files_data  # Pass files data
             )
             
@@ -616,28 +621,37 @@ def create_app():
                 user_agent=request.headers.get('User-Agent')
             )
             
-            # Send email notification to receiver
-            from .workers.email_worker import send_session_invite_email
-            try:
-                send_session_invite_email(
-                    receiver_email=receiver_email,
-                    sender_email=sender_email,
-                    session_id=session['session_id'],
-                    key_share=session.get('key_share', ''),
-                    message=message,
-                    expires_at=session['expires_at'],
-                    file_count=len(files_data)
-                )
-                logger.info("Session invite email sent", 
+            # Send email notification to receiver (only for OOB approach)
+            email_sent = False
+            if approach == 'oob':
+                from .workers.email_worker import send_session_invite_email
+                try:
+                    send_session_invite_email(
+                        receiver_email=receiver_email,
+                        sender_email=sender_email,
+                        session_id=session['session_id'],
+                        key_share=session.get('key_share', ''),
+                        message=message,
+                        expires_at=session['expires_at'],
+                        file_count=len(files_data)
+                    )
+                    email_sent = True
+                    logger.info("Session invite email sent (OOB approach)", 
+                               receiver_email=receiver_email, 
+                               session_id=session['session_id'])
+                except Exception as email_error:
+                    logger.error("Failed to send session invite email", error=str(email_error))
+                    # Don't fail session creation if email fails
+            else:
+                logger.info("Email not sent (Server approach - intentionally insecure)", 
                            receiver_email=receiver_email, 
                            session_id=session['session_id'])
-            except Exception as email_error:
-                logger.error("Failed to send session invite email", error=str(email_error))
-                # Don't fail session creation if email fails
             
             return jsonify({
                 'message': 'Session created successfully',
-                'session': session
+                'session': session,
+                'approach': approach,
+                'email_sent': email_sent
             }), 201
             
         except Exception as e:

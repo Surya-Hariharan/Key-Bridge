@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare, FiLock } from 'react-icons/fi'
+import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare, FiLock, FiAlertTriangle, FiUnlock } from 'react-icons/fi'
 import { sessionAPI, dhKeyExchangeAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
@@ -18,8 +18,9 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
   const [dragActive, setDragActive] = useState(false)
-  const [showKeyExchangeModal, setShowKeyExchangeModal] = useState(false)
-  const [createdSession, setCreatedSession] = useState(null)
+  const [showApproachModal, setShowApproachModal] = useState(false)
+  const [showServerWarning, setShowServerWarning] = useState(false)
+  const [selectedApproach, setSelectedApproach] = useState(null)
 
   // Auto-fill sender email from logged-in user
   useEffect(() => {
@@ -136,6 +137,29 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       return
     }
 
+    // Show approach selection modal first
+    setShowApproachModal(true)
+  }
+
+  const handleApproachSelected = (approach) => {
+    setSelectedApproach(approach)
+    setShowApproachModal(false)
+    
+    if (approach === 'server') {
+      // Show warning for server approach
+      setShowServerWarning(true)
+    } else {
+      // Proceed directly with OOB approach
+      createSessionWithApproach('oob')
+    }
+  }
+
+  const handleServerWarningConfirm = () => {
+    setShowServerWarning(false)
+    createSessionWithApproach('server')
+  }
+
+  const createSessionWithApproach = async (approach) => {
     setLoading(true)
     try {
       // Create FormData for file upload
@@ -144,6 +168,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       formDataToSend.append('receiver_email', formData.receiver_email)
       formDataToSend.append('message', formData.message)
       formDataToSend.append('expires_hours', formData.expires_hours)
+      formDataToSend.append('approach', approach)
       
       // Append all files
       files.forEach(file => {
@@ -152,61 +177,34 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       
       const response = await sessionAPI.create(formDataToSend)
       const session = response.data.session
+      const emailSent = response.data.email_sent
       
-      // Store created session and show key exchange method modal
-      setCreatedSession(session)
-      setShowKeyExchangeModal(true)
-      
-      toast.success('Session created! Now choose how to send the encryption key.')
-    } catch (error) {
-      const message = error.response?.data?.error || 'Failed to create session'
-      toast.error(message)
-      setErrors({ submit: message })
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleKeyExchangeMethodSelected = async (sendViaEmail) => {
-    try {
-      setShowKeyExchangeModal(false)
-      setLoading(true)
-      
-      // Initiate DH key exchange with selected method
-      const dhResponse = await dhKeyExchangeAPI.initiate(createdSession.session_id, sendViaEmail)
-      
-      // Store private key locally (client-side only!)
-      const privateKey = dhResponse.data.private_key
-      const exchangeMethod = dhResponse.data.exchange_method
-      const emailSent = dhResponse.data.email_sent
-      
-      // Save to localStorage for this session (in production, use more secure storage)
-      localStorage.setItem(`dh_private_key_${createdSession.session_id}`, privateKey)
-      
-      // Show appropriate success message
-      if (sendViaEmail && emailSent) {
-        toast.success(`✅ Session created with SECURE key exchange! Public key sent to ${formData.receiver_email} via email.`, {
-          duration: 5000,
-        })
-      } else if (sendViaEmail && !emailSent) {
-        toast.error('⚠️ Session created but email sending failed. Key exchange is INSECURE.', {
-          duration: 5000,
-        })
+      // Show appropriate success message based on approach
+      if (approach === 'oob') {
+        if (emailSent) {
+          toast.success(`✅ Session created with SECURE approach! Encryption key sent to ${formData.receiver_email} via email.`, {
+            duration: 5000,
+          })
+        } else {
+          toast.error('⚠️ Session created but email sending failed. Please notify the receiver manually.', {
+            duration: 5000,
+          })
+        }
       } else {
-        toast.success('⚠️ Session created with INSECURE key exchange. MITM attacks are possible!', {
+        toast.success('🔓 Session created with SERVER approach. Warning: This is intentionally insecure for MITM demonstration!', {
           duration: 5000,
-          icon: '🔓',
+          icon: '⚠️',
         })
       }
       
       // Close modal and notify parent
       onSuccess({
-        ...createdSession,
-        exchange_method: exchangeMethod,
+        ...session,
+        approach: approach,
         email_sent: emailSent
       })
     } catch (error) {
-      const message = error.response?.data?.error || 'Failed to initiate key exchange'
+      const message = error.response?.data?.error || 'Failed to create session'
       toast.error(message)
       setErrors({ submit: message })
     } finally {
@@ -418,8 +416,12 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
 
             <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-4">
               <p className="text-sm text-purple-200">
-                <strong>🔐 Note:</strong> The receiver will receive an email with the Session ID and Access Key to join this secure session within the expiry time.
+                <strong>🔐 Next Step:</strong> After filling out this form, you'll choose between two key exchange approaches:
               </p>
+              <ul className="mt-2 space-y-1 text-xs text-purple-300 ml-4 list-disc">
+                <li><strong>OOB Approach (Recommended):</strong> Encryption key sent via email (secure)</li>
+                <li><strong>Server Approach:</strong> Key sent directly via server (insecure, for demonstration)</li>
+              </ul>
             </div>
 
             {/* Actions */}
@@ -442,7 +444,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                     Creating...
                   </>
                 ) : (
-                  'Create Session & Send Email'
+                  'Create Session'
                 )}
               </button>
             </div>
@@ -450,16 +452,101 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
         </motion.div>
       </div>
       
-      {/* Key Exchange Method Modal */}
-      {showKeyExchangeModal && createdSession && (
+      {/* Approach Selection Modal */}
+      {showApproachModal && (
         <KeyExchangeMethodModal
-          onClose={() => {
-            setShowKeyExchangeModal(false)
-            onClose() // Close parent modal too if user cancels
-          }}
-          onSelectMethod={handleKeyExchangeMethodSelected}
+          onClose={() => setShowApproachModal(false)}
+          onSelectMethod={(sendViaEmail) => handleApproachSelected(sendViaEmail ? 'oob' : 'server')}
           receiverEmail={formData.receiver_email}
         />
+      )}
+
+      {/* Server Approach Warning Modal */}
+      {showServerWarning && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-gray-900/95 backdrop-blur-xl border-2 border-red-500/50 rounded-2xl shadow-2xl w-full max-w-xl"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between p-6 border-b border-red-500/30 bg-red-500/10">
+              <div className="flex items-center gap-3">
+                <FiAlertTriangle className="text-red-400 text-3xl" />
+                <div>
+                  <h2 className="text-xl font-bold text-white">
+                    Security Warning
+                  </h2>
+                  <p className="text-sm text-red-300">Server Approach Selected</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              <div className="bg-red-500/20 border border-red-500/40 rounded-lg p-4">
+                <h3 className="text-lg font-bold text-red-300 mb-2 flex items-center gap-2">
+                  <FiUnlock />
+                  You are about to create an INSECURE session
+                </h3>
+                <p className="text-sm text-gray-200">
+                  By choosing the <strong>Server Approach</strong>, the encryption key will be sent directly through the application server, making it vulnerable to Man-in-the-Middle (MITM) attacks.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="text-sm font-bold text-white">This means:</h4>
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2 text-sm text-gray-300">
+                    <span className="text-red-400 mt-1">⚠</span>
+                    <span>An attacker could intercept and replace the encryption key</span>
+                  </div>
+                  <div className="flex items-start gap-2 text-sm text-gray-300">
+                    <span className="text-red-400 mt-1">⚠</span>
+                    <span>Your files could be decrypted by unauthorized parties</span>
+                  </div>
+                  <div className="flex items-start gap-2 text-sm text-gray-300">
+                    <span className="text-red-400 mt-1">⚠</span>
+                    <span>There is no way to verify the receiver's identity</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4">
+                <p className="text-sm text-orange-200">
+                  <strong>📚 Educational Purpose:</strong> This option is designed for demonstrating security vulnerabilities. Use the <strong>Out-of-Band (Email)</strong> approach for real secure file transfers.
+                </p>
+              </div>
+
+              <div className="pt-4">
+                <p className="text-sm font-bold text-white mb-2">Are you sure you want to continue?</p>
+                <p className="text-xs text-gray-400">
+                  Only proceed if you understand the risks and are using this for demonstration purposes.
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 p-6 border-t border-red-500/20">
+              <button
+                onClick={() => {
+                  setShowServerWarning(false)
+                  setShowApproachModal(true) // Go back to selection
+                }}
+                className="flex-1 px-4 py-3 bg-gray-800/50 border border-gray-600 text-gray-300 rounded-lg font-semibold hover:bg-gray-700/50 transition-colors"
+              >
+                Go Back
+              </button>
+              <button
+                onClick={handleServerWarningConfirm}
+                className="flex-1 px-4 py-3 bg-gradient-to-r from-red-600 to-orange-600 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-red-500/50 transition-all flex items-center justify-center gap-2"
+              >
+                <FiAlertTriangle />
+                I Understand, Proceed
+              </button>
+            </div>
+          </motion.div>
+        </div>
       )}
     </AnimatePresence>
   )

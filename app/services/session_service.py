@@ -27,6 +27,7 @@ class SessionService:
         sender_email: str,  # NEW
         message: str = '',  # NEW
         expires_hours: int = 24,
+        approach: str = 'oob',  # NEW: 'oob' or 'server'
         files_data: list = None,  # NEW: List of file dicts
         file_name: Optional[str] = None,  # Legacy support
         file_size: Optional[int] = None,  # Legacy support
@@ -42,6 +43,7 @@ class SessionService:
             sender_email: Email of sender (for display)
             message: Optional message from sender to receiver
             expires_hours: Session expiration in hours
+            approach: 'oob' (Out-of-Band/email) or 'server' (Direct/insecure)
             files_data: List of file dicts [{'name': ..., 'size': ..., 'content': bytes}, ...]
             file_name: (Legacy) Name of file being shared
             file_size: (Legacy) Size of file in bytes
@@ -52,27 +54,37 @@ class SessionService:
             Session details including key_share for receiver
         """
         try:
-            # Check if receiver exists
+            # Check if receiver exists (required for OOB approach, optional for Server approach)
+            receiver_id = None
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
-                    "SELECT id, is_active FROM users WHERE email = %s",
+                    \"SELECT id, is_active FROM users WHERE email = %s\",
                     (receiver_email,)
                 )
                 receiver = cursor.fetchone()
                 
-                if not receiver:
-                    logger.warning("Receiver not found", receiver_email=receiver_email)
-                    return None
-                
-                if not receiver['is_active']:
-                    logger.warning("Receiver account inactive", receiver_email=receiver_email)
-                    return None
-                
-                receiver_id = receiver['id']
+                if approach == 'oob':
+                    # OOB approach requires receiver to be registered
+                    if not receiver:
+                        logger.warning(\"Receiver not found (OOB approach requires registered user)\", \n                                     receiver_email=receiver_email, approach=approach)
+                        return None
+                    
+                    if not receiver['is_active']:
+                        logger.warning(\"Receiver account inactive\", receiver_email=receiver_email)
+                        return None
+                    
+                    receiver_id = receiver['id']
+                else:
+                    # Server approach allows non-registered receivers (for MITM simulation)
+                    if receiver:
+                        receiver_id = receiver['id']
+                    else:
+                        logger.info(\"Receiver not registered (Server approach - allowing anyway)\", \n                                   receiver_email=receiver_email, approach=approach)
+                        # receiver_id will be None - we'll store email only
             
             # Prevent self-sessions
-            if sender_id == receiver_id:
-                logger.warning("Cannot create session with self", sender_id=sender_id)
+            if receiver_id and sender_id == receiver_id:
+                logger.warning(\"Cannot create session with self\", sender_id=sender_id)
                 return None
             
             # Process files
@@ -106,6 +118,7 @@ class SessionService:
             session_metadata = metadata or {}
             session_metadata['files'] = files_metadata
             session_metadata['key_share'] = key_share  # Store securely
+            session_metadata['approach'] = approach  # Store approach for audit trail
             
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
@@ -148,8 +161,7 @@ class SessionService:
                         "Session created with crypto enforcement",
                         session_id=session_id,
                         sender_id=sender_id,
-                        receiver_email=receiver_email,
-                        vrh_hash=crypto_result['vrh_hash'][:16] + '...'
+                        receiver_email=receiver_email,                        approach=approach,                        vrh_hash=crypto_result['vrh_hash'][:16] + '...'
                     )
                     
                     # Return session details with public key and key_share
