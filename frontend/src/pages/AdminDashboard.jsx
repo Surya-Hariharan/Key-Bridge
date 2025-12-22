@@ -86,7 +86,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
       // Extract online users from last_login_at timestamps
       if (response.data.users) {
         const now = new Date()
-        const onlineThreshold = 15 * 60 * 1000 // 15 minutes
+        const onlineThreshold = 60 * 1000 // 1 minute (heartbeat is every 30s)
         const online = new Set()
         response.data.users.forEach(user => {
           const lastLogin = new Date(user.last_login_at)
@@ -329,7 +329,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '80px' }}>
+    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '100px' }}>
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <motion.div

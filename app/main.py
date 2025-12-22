@@ -1450,6 +1450,24 @@ def create_app():
             logger.error("Failed to fetch security insights", error=str(e))
             return jsonify({'error': 'Failed to fetch security insights'}), 500
     
+    @app.route('/heartbeat', methods=['POST'])
+    @require_auth
+    def heartbeat():
+        """
+        Update user's last activity timestamp for online status tracking.
+        Should be called periodically by frontend.
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    "UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = %s",
+                    (g.user_id,)
+                )
+            return jsonify({'status': 'ok'}), 200
+        except Exception as e:
+            logger.error("Heartbeat failed", error=str(e), user_id=g.user_id)
+            return jsonify({'error': 'Heartbeat failed'}), 500
+    
     @app.route('/admin/purge', methods=['DELETE'])
     @require_auth
     @admin_only
