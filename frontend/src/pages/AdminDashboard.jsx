@@ -335,13 +335,13 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '120px' }}>
+    <div className="min-h-screen bg-gray-950 text-white pb-8 pt-20">
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-6"
         >
           <div className="flex items-center justify-between mb-2">
             <div>
