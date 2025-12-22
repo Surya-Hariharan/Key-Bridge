@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.database import db_manager
 from app.workers.email_worker import send_dh_public_key_email
-from app.services.audit_logger import AuditLogger
+from app.utils.audit import AuditLogger
 
 # Import DH functions
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'src'))
