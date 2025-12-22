@@ -42,11 +42,14 @@ CREATE TABLE otp_codes (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     verified BOOLEAN DEFAULT FALSE NOT NULL,
+    attempts INTEGER DEFAULT 0 NOT NULL,
+    verified_at TIMESTAMP WITH TIME ZONE,
     
     -- Constraints
     CONSTRAINT otp_codes_email_lowercase CHECK (email = LOWER(email)),
     CONSTRAINT otp_codes_otp_format CHECK (otp_code ~ '^[0-9]{6}$'),
-    CONSTRAINT otp_codes_expires_after_created CHECK (expires_at > created_at)
+    CONSTRAINT otp_codes_expires_after_created CHECK (expires_at > created_at),
+    CONSTRAINT otp_codes_attempts_positive CHECK (attempts >= 0)
 );
 
 -- Refresh Tokens Table for JWT authentication

@@ -107,7 +107,7 @@ def create_otp(email: str) -> Tuple[Optional[str], Optional[str]]:
         
         # Invalidate any existing unused OTPs for this email
         db_manager.execute_update(
-            "UPDATE otp_codes SET is_used = TRUE WHERE email = %s AND is_used = FALSE",
+            "UPDATE otp_codes SET verified = TRUE WHERE email = %s AND verified = FALSE",
             (email,)
         )
         
@@ -157,7 +157,7 @@ def verify_otp(email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
             """
             SELECT id, otp_code, expires_at, attempts
             FROM otp_codes
-            WHERE email = %s AND is_used = FALSE
+            WHERE email = %s AND verified = FALSE
             ORDER BY created_at DESC
             LIMIT 1
             """,
@@ -172,7 +172,7 @@ def verify_otp(email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
         # Check if expired
         if datetime.now(timezone.utc) > expires_at:
             db_manager.execute_update(
-                "UPDATE otp_codes SET is_used = TRUE WHERE id = %s",
+                "UPDATE otp_codes SET verified = TRUE WHERE id = %s",
                 (otp_id,)
             )
             return False, "OTP has expired. Please request a new one."
@@ -180,7 +180,7 @@ def verify_otp(email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
         # Check max attempts
         if attempts >= MAX_OTP_ATTEMPTS:
             db_manager.execute_update(
-                "UPDATE otp_codes SET is_used = TRUE WHERE id = %s",
+                "UPDATE otp_codes SET verified = TRUE WHERE id = %s",
                 (otp_id,)
             )
             return False, "Maximum verification attempts exceeded. Please request a new OTP."
@@ -200,7 +200,7 @@ def verify_otp(email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
         db_manager.execute_update(
             """
             UPDATE otp_codes 
-            SET is_used = TRUE, verified_at = CURRENT_TIMESTAMP
+            SET verified = TRUE, verified_at = CURRENT_TIMESTAMP
             WHERE id = %s
             """,
             (otp_id,)
