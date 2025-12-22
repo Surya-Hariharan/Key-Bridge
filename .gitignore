@@ -1,6 +1,8 @@
 # === Secrets & Environment ===
 .env
 .env.*
+!.env.example
+!.env.template
 config/dev.env
 config/prod.env
 config/smtp.json
@@ -69,6 +71,7 @@ frontend/node_modules/
 frontend/dist/
 frontend/build/
 frontend/.env.local
+frontend/package-lock.json
 
 # === Temporary Files ===
 *.tmp

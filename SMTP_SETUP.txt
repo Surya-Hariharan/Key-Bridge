@@ -1,0 +1,54 @@
+SMTP EMAIL CONFIGURATION
+========================
+
+To enable email notifications (OTP verification, session invites), configure SMTP credentials.
+
+METHOD 1: Environment Variables (Recommended for Production)
+------------------------------------------------------------
+Set these environment variables in your system or .env file:
+
+SMTP_USERNAME=your-gmail-address@gmail.com
+SMTP_PASSWORD=your-app-specific-password
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USE_TLS=true
+SMTP_FROM_EMAIL=Key-Bridge <noreply@keybridge.com>
+SMTP_FROM_NAME=Key-Bridge Security
+
+
+METHOD 2: config/smtp.json (For Development)
+---------------------------------------------
+Edit config/smtp.json:
+
+{
+  "host": "smtp.gmail.com",
+  "port": 587,
+  "use_tls": true,
+  "username": "your-gmail-address@gmail.com",
+  "password": "your-app-specific-password",
+  "from_email": "Key-Bridge <noreply@keybridge.com>",
+  "from_name": "Key-Bridge Security"
+}
+
+
+GMAIL SETUP (App Password Required)
+------------------------------------
+1. Enable 2-Factor Authentication on your Gmail account
+2. Go to: https://myaccount.google.com/apppasswords
+3. Create a new App Password for "Mail"
+4. Copy the 16-character password
+5. Use this password (not your regular Gmail password)
+
+
+TESTING
+-------
+After configuration, test by registering a new user account.
+Check logs in backend/app/utils/logger.py for SMTP connection status.
+
+
+TROUBLESHOOTING
+---------------
+- "SMTP credentials missing": Set environment variables or update smtp.json
+- "Authentication failed": Verify App Password is correct
+- "Connection refused": Check firewall settings for port 587
+- "TLS error": Ensure SMTP_USE_TLS is set to true

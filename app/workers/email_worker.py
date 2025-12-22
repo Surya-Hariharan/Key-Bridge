@@ -15,21 +15,39 @@ logger = structlog.get_logger(__name__)
 
 
 def load_smtp_config():
-    """Load SMTP configuration from config/smtp.json"""
+    """Load SMTP configuration from environment variables or config/smtp.json"""
+    # Try environment variables first (more secure)
+    smtp_user = os.getenv("SMTP_USERNAME")
+    smtp_pass = os.getenv("SMTP_PASSWORD")
+    
+    if smtp_user and smtp_pass:
+        logger.info("Using SMTP credentials from environment variables")
+        return {
+            "host": os.getenv("SMTP_HOST", "smtp.gmail.com"),
+            "port": int(os.getenv("SMTP_PORT", "587")),
+            "use_tls": os.getenv("SMTP_USE_TLS", "true").lower() == "true",
+            "username": smtp_user,
+            "password": smtp_pass,
+            "from_email": os.getenv("SMTP_FROM_EMAIL", "Key-Bridge <noreply@keybridge.com>"),
+            "from_name": os.getenv("SMTP_FROM_NAME", "Key-Bridge Security")
+        }
+    
+    # Fallback to smtp.json
     config_path = os.path.join(os.path.dirname(__file__), '..', '..', 'config', 'smtp.json')
     try:
         with open(config_path, 'r') as f:
-            return json.load(f)
+            config = json.load(f)
+            
+            # Validate required fields
+            if not config.get('username') or not config.get('password'):
+                logger.error("SMTP credentials missing in smtp.json. Set SMTP_USERNAME and SMTP_PASSWORD environment variables.")
+                raise ValueError("SMTP credentials not configured")
+            
+            logger.info("Using SMTP credentials from smtp.json")
+            return config
     except FileNotFoundError:
-        logger.warning("SMTP config not found, using defaults")
-        return {
-            "server": os.getenv("SMTP_SERVER", "smtp.gmail.com"),
-            "port": int(os.getenv("SMTP_PORT", 587)),
-            "username": os.getenv("SMTP_USERNAME", ""),
-            "password": os.getenv("SMTP_PASSWORD", ""),
-            "from_email": os.getenv("SMTP_FROM_EMAIL", "noreply@keybridge.local"),
-            "from_name": os.getenv("SMTP_FROM_NAME", "Key-Bridge Secure Transfer")
-        }
+        logger.error("SMTP config file not found and no environment variables set")
+        raise ValueError("SMTP configuration not found")
 
 
 def generate_session_invite_html(
