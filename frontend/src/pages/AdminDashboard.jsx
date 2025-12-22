@@ -323,7 +323,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white py-8">
+    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '60px' }}>
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <motion.div
