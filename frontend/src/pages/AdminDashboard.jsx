@@ -170,7 +170,10 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
       const response = await adminAPI.getSessions(statusFilter, 200)
       setSessions(response.data.sessions || [])
     } catch (error) {
-      toast.error('Failed to load sessions')
+      console.error('Failed to load sessions:', error)
+      console.error('Error response:', error.response?.data)
+      const errorMsg = error.response?.data?.detail || error.response?.data?.error || 'Failed to load sessions'
+      toast.error(errorMsg)
     } finally {
       setLoadingSessions(false)
     }
@@ -326,7 +329,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '60px' }}>
+    <div className="min-h-screen bg-gray-950 text-white py-8" style={{ paddingTop: '80px' }}>
       <div className="container mx-auto px-4 max-w-7xl">
         {/* Header */}
         <motion.div

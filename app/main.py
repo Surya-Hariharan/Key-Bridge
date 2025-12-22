@@ -1416,13 +1416,19 @@ def create_app():
             )
             
             if error:
-                return jsonify({'error': error}), 500
+                logger.error("AdminService returned error", error=error)
+                return jsonify({'error': error, 'detail': error}), 500
             
             return jsonify({
                 'sessions': sessions,
                 'count': len(sessions)
             }), 200
             
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            logger.error("Failed to fetch sessions", error=str(e), traceback=tb)
+            return jsonify({'error': f'Failed to fetch sessions: {str(e)}', 'detail': tb}), 500
         except Exception as e:
             logger.error("Failed to fetch sessions", error=str(e))
             return jsonify({'error': 'Failed to fetch sessions'}), 500

@@ -62,7 +62,7 @@ class AdminService:
             if limit:
                 query += f" LIMIT {int(limit)}"
             
-            users = db_manager.execute_query(query)
+            users = db_manager.execute_query(query, None)
             
             # Convert to list of dicts
             user_list = []
@@ -117,8 +117,6 @@ class AdminService:
                     s.activated_at,
                     s.completed_at,
                     s.expires_at,
-                    s.download_count,
-                    s.max_downloads,
                     sender.email as sender_email,
                     sender.name as sender_name,
                     receiver.email as receiver_email,
@@ -145,7 +143,9 @@ class AdminService:
             if limit:
                 query += f" LIMIT {int(limit)}"
             
-            sessions = db_manager.execute_query(query, params)
+            # Pass tuple of params or None if empty
+            query_params = tuple(params) if params else None
+            sessions = db_manager.execute_query(query, query_params)
             
             session_list = []
             for session in sessions:
@@ -160,18 +160,20 @@ class AdminService:
                     'activated_at': session[7].isoformat() if session[7] else None,
                     'completed_at': session[8].isoformat() if session[8] else None,
                     'expires_at': session[9].isoformat() if session[9] else None,
-                    'download_count': session[10] or 0,
-                    'max_downloads': session[11],
-                    'sender_email': session[12],
-                    'sender_name': session[13],
-                    'receiver_email': session[14],
-                    'receiver_name': session[15]
+                    'sender_email': session[10],
+                    'sender_name': session[11],
+                    'receiver_email': session[12],
+                    'receiver_name': session[13]
                 })
             
             return session_list, None
             
         except Exception as e:
-            return [], f"Failed to fetch sessions: {str(e)}"
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to fetch sessions: {str(e)}\n{tb}"
+            print(error_msg)  # Print to console for debugging
+            return [], error_msg
     
     @staticmethod
     def get_security_insights() -> Tuple[Dict[str, Any], Optional[str]]:
@@ -426,6 +428,7 @@ class AdminService:
             Tuple of (summary dict, error message)
         """
         try:
+            # Get summary counts
             query = """
                 SELECT 
                     (SELECT COUNT(*) FROM users WHERE role != 'ADMIN') as total_users,
@@ -436,7 +439,23 @@ class AdminService:
                     (SELECT COUNT(*) FROM encrypted_files) as total_files
             """
             
-            result = db_manager.execute_query(query)[0]
+            result = db_manager.execute_query(query, None)[0]
+            
+            # Also get basic user list for online status tracking
+            users_query = """
+                SELECT id, email, last_login_at
+                FROM users
+                ORDER BY created_at DESC
+            """
+            
+            users_result = db_manager.execute_query(users_query, None)
+            users_list = []
+            for user in users_result:
+                users_list.append({
+                    'id': str(user[0]),
+                    'email': user[1],
+                    'last_login_at': user[2].isoformat() if user[2] else None
+                })
             
             summary = {
                 'total_users': result[0] or 0,
@@ -444,10 +463,15 @@ class AdminService:
                 'total_sessions': result[2] or 0,
                 'active_sessions': result[3] or 0,
                 'failed_sessions': result[4] or 0,
-                'total_files': result[5] or 0
+                'total_files': result[5] or 0,
+                'users': users_list  # Include users for online status tracking
             }
             
             return summary, None
             
         except Exception as e:
-            return {}, f"Failed to fetch dashboard summary: {str(e)}"
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to fetch dashboard summary: {str(e)}\\n{tb}"
+            print(error_msg)
+            return {}, error_msg
