@@ -154,6 +154,13 @@ class SessionService:
             if session:
                 # Initialize cryptographic enforcement
                 try:
+                    logger.info(
+                        "Initializing crypto for session",
+                        session_id=session_id,
+                        sender_id=sender_id,
+                        receiver_id=receiver_id
+                    )
+                    
                     crypto_result = CryptoEnforcementService.initialize_session_crypto(
                         session_id=session_id,
                         sender_id=sender_id,
@@ -164,7 +171,11 @@ class SessionService:
                         "Session created with crypto enforcement",
                         session_id=session_id,
                         sender_id=sender_id,
-                        receiver_email=receiver_email,                        approach=approach,                        vrh_hash=crypto_result['vrh_hash'][:16] + '...'
+                        receiver_email=receiver_email,
+                        approach=approach,
+                        vrh_hash=crypto_result['vrh_hash'][:16] + '...',
+                        public_key_len=len(crypto_result['public_key']),
+                        private_key_len=len(crypto_result['private_key'])
                     )
                     
                     # Return session details with public key and key_share
@@ -194,8 +205,11 @@ class SessionService:
                     logger.error(
                         "Failed to initialize crypto - rolling back session",
                         error=str(crypto_error),
+                        error_type=type(crypto_error).__name__,
                         session_id=session_id
                     )
+                    import traceback
+                    logger.error("Crypto initialization traceback", traceback=traceback.format_exc())
                     # Rollback session creation
                     with db_manager.get_cursor() as del_cursor:
                         del_cursor.execute("DELETE FROM sessions WHERE session_id = %s", (session_id,))
@@ -518,40 +532,46 @@ class SessionService:
             status: Filter by status (optional)
             
         Returns:
-            List of sessions
+            List of sessions with DH keys and shared secret info
         """
         try:
             with db_manager.get_cursor() as cursor:
                 query = """
                     SELECT 
-                        session_id, sender_id, receiver_id, receiver_email, sender_email,
-                        status, file_name, file_size, created_at, expires_at, approach, metadata
-                    FROM sessions
+                        s.session_id, s.sender_id, s.receiver_id, s.receiver_email, s.sender_email,
+                        s.status, s.file_name, s.file_size, s.created_at, s.expires_at, 
+                        s.approach, s.metadata, s.key_share,
+                        dh.public_a, dh.public_b, dh.exchange_method,
+                        v.hash_value as vrh_hash
+                    FROM sessions s
+                    LEFT JOIN dh_keys dh ON s.session_id = dh.session_id
+                    LEFT JOIN vrh_records v ON s.session_id = v.session_id
                     WHERE 1=1
                 """
                 params = []
                 
                 if role == 'sender':
-                    query += " AND sender_id = %s"
+                    query += " AND s.sender_id = %s"
                     params.append(user_id)
                 elif role == 'receiver':
-                    query += " AND receiver_id = %s"
+                    query += " AND s.receiver_id = %s"
                     params.append(user_id)
                 else:
-                    query += " AND (sender_id = %s OR receiver_id = %s)"
+                    query += " AND (s.sender_id = %s OR s.receiver_id = %s)"
                     params.extend([user_id, user_id])
                 
                 if status:
-                    query += " AND status = %s"
+                    query += " AND s.status = %s"
                     params.append(status)
                 
-                query += " ORDER BY created_at DESC"
+                query += " ORDER BY s.created_at DESC"
                 
                 cursor.execute(query, params)
                 sessions = cursor.fetchall()
                 
-                return [
-                    {
+                result = []
+                for s in sessions:
+                    session_data = {
                         'session_id': s['session_id'],
                         'sender_id': s['sender_id'],
                         'receiver_id': s['receiver_id'],
@@ -565,8 +585,40 @@ class SessionService:
                         'approach': s.get('approach', 'oob'),
                         'metadata': s.get('metadata')
                     }
-                    for s in sessions
-                ]
+                    
+                    # Add DH key information
+                    if s.get('public_a'):
+                        session_data['sender_public_key'] = s['public_a'].hex() if isinstance(s['public_a'], bytes) else None
+                    if s.get('public_b'):
+                        session_data['receiver_public_key'] = s['public_b'].hex() if isinstance(s['public_b'], bytes) else None
+                    
+                    # Compute shared secret if both keys exist
+                    if s.get('public_a') and s.get('public_b'):
+                        try:
+                            # Import here to avoid circular dependency
+                            from app.services.dh_key_exchange_service import compute_shared_secret
+                            
+                            # Note: We can't compute the actual shared secret without private keys
+                            # But we can indicate that crypto is ready
+                            session_data['shared_secret'] = 'ESTABLISHED'
+                            session_data['crypto_ready'] = True
+                        except Exception:
+                            session_data['shared_secret'] = None
+                            session_data['crypto_ready'] = False
+                    else:
+                        session_data['shared_secret'] = None
+                        session_data['crypto_ready'] = False
+                    
+                    # Add OOB token (key_share for OOB approach)
+                    if s.get('approach') == 'oob' and s.get('key_share'):
+                        # Don't expose the actual key_share in list view for security
+                        session_data['oob_token'] = 'Available via email'
+                    else:
+                        session_data['oob_token'] = None
+                    
+                    result.append(session_data)
+                
+                return result
                 
         except Exception as e:
             logger.error("Failed to get user sessions", error=str(e))
