@@ -59,6 +59,12 @@ def create_app():
         storage_uri="memory://"
     )
     
+    # File upload configuration
+    app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB per request
+    app.config['MAX_TOTAL_STORAGE'] = 500 * 1024 * 1024  # 500MB total storage
+    app.config['MAX_FILES_PER_SESSION'] = 10  # Max files per session
+    app.config['ALLOWED_EXTENSIONS'] = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'doc', 'docx', 'zip', 'rar', '7z'}
+    
     # Load configuration
     app.config['SECRET_KEY'] = settings.JWT_SECRET or 'dev-secret-key-change-me'
     app.config['DB_URL'] = settings.DB_URL
@@ -75,6 +81,27 @@ def create_app():
             max_connections=app.config['DB_POOL_MAX']
         )
         logger.info("Database connection pool ready")
+        
+        # Run database migration for missing columns
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute("""
+                    ALTER TABLE sessions 
+                    ADD COLUMN IF NOT EXISTS sender_email VARCHAR(255),
+                    ADD COLUMN IF NOT EXISTS file_name VARCHAR(500),
+                    ADD COLUMN IF NOT EXISTS file_size BIGINT,
+                    ADD COLUMN IF NOT EXISTS approach VARCHAR(20) DEFAULT 'oob',
+                    ADD COLUMN IF NOT EXISTS metadata JSONB;
+                    
+                    UPDATE sessions s
+                    SET sender_email = u.email
+                    FROM users u
+                    WHERE s.sender_id = u.id AND s.sender_email IS NULL;
+                """)
+                logger.info("Database schema migration completed successfully")
+        except Exception as migrate_err:
+            logger.warning("Schema migration failed (may already be applied)", error=str(migrate_err))
+            
     except Exception as e:
         logger.warning("Database connection failed - endpoints will return errors", error=str(e))
     
@@ -556,18 +583,22 @@ def create_app():
                 data = request.form.to_dict()
                 files = request.files.getlist('files')
                 
-                # Validate file count (max 5 files)
-                if len(files) > 5:
-                    return jsonify({'error': 'Maximum 5 files allowed per session'}), 400
+                # Validate file count
+                max_files = app.config.get('MAX_FILES_PER_SESSION', 10)
+                if len(files) > max_files:
+                    return jsonify({'error': f'Maximum {max_files} files allowed per session'}), 400
                 
-                # Calculate total size and validate (max 50MB)
+                # Calculate total size and validate (max 100MB per request)
                 total_size = sum(len(f.read()) for f in files)
                 for f in files:
                     f.seek(0)  # Reset file pointers
                 
-                MAX_SIZE = 50 * 1024 * 1024  # 50MB
+                MAX_SIZE = app.config.get('MAX_CONTENT_LENGTH', 100 * 1024 * 1024)
                 if total_size > MAX_SIZE:
-                    return jsonify({'error': f'Total file size exceeds 50MB limit. Current: {total_size / 1024 / 1024:.2f}MB'}), 400
+                    return jsonify({
+                        'error': f'Total file size exceeds {MAX_SIZE / 1024 / 1024:.0f}MB limit. '
+                                 f'Current: {total_size / 1024 / 1024:.2f}MB'
+                    }), 400
                 
                 # Process files
                 files_data = []

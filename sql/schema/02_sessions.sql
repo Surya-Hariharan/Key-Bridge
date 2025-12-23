@@ -14,10 +14,17 @@ CREATE TABLE sessions (
     sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     receiver_id UUID REFERENCES users(id) ON DELETE SET NULL,
     receiver_email VARCHAR(255) NOT NULL,
+    sender_email VARCHAR(255),  -- Cache for sender email (for display)
     
     -- Session Details
     message TEXT,
     status session_status DEFAULT 'PENDING' NOT NULL,
+    approach VARCHAR(20) DEFAULT 'oob',  -- 'oob' or 'server'
+    metadata JSONB,  -- Additional session metadata
+    
+    -- File Summary (for quick access)
+    file_name VARCHAR(500),  -- Primary file name (if single file)
+    file_size BIGINT,  -- Total file size
     
     -- Security
     encrypted_key TEXT,  -- Encrypted session key

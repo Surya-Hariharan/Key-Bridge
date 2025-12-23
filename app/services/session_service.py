@@ -58,7 +58,7 @@ class SessionService:
             receiver_id = None
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
-                    \"SELECT id, is_active FROM users WHERE email = %s\",
+                    "SELECT id, is_active FROM users WHERE email = %s",
                     (receiver_email,)
                 )
                 receiver = cursor.fetchone()
@@ -66,11 +66,12 @@ class SessionService:
                 if approach == 'oob':
                     # OOB approach requires receiver to be registered
                     if not receiver:
-                        logger.warning(\"Receiver not found (OOB approach requires registered user)\", \n                                     receiver_email=receiver_email, approach=approach)
+                        logger.warning("Receiver not found (OOB approach requires registered user)", 
+                                     receiver_email=receiver_email, approach=approach)
                         return None
                     
                     if not receiver['is_active']:
-                        logger.warning(\"Receiver account inactive\", receiver_email=receiver_email)
+                        logger.warning("Receiver account inactive", receiver_email=receiver_email)
                         return None
                     
                     receiver_id = receiver['id']
@@ -79,12 +80,13 @@ class SessionService:
                     if receiver:
                         receiver_id = receiver['id']
                     else:
-                        logger.info(\"Receiver not registered (Server approach - allowing anyway)\", \n                                   receiver_email=receiver_email, approach=approach)
+                        logger.info("Receiver not registered (Server approach - allowing anyway)", 
+                                   receiver_email=receiver_email, approach=approach)
                         # receiver_id will be None - we'll store email only
             
             # Prevent self-sessions
             if receiver_id and sender_id == receiver_id:
-                logger.warning(\"Cannot create session with self\", sender_id=sender_id)
+                logger.warning("Cannot create session with self", sender_id=sender_id)
                 return None
             
             # Process files
