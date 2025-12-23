@@ -1,6 +1,7 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom'
 import Aurora from './Aurora'
 import Logo from './Logo'
+import UserAvatar from './UserAvatar'
 import { useState } from 'react'
 import { Navbar, NavBody, NavItems, MobileNav, MobileNavHeader, MobileNavMenu, MobileNavToggle, NavbarLogo, NavbarButton } from './AnimatedNavbar'
 import { useAuthStore } from '../store/authStore'
@@ -74,13 +75,7 @@ const Layout = () => {
             </Link>
             <NavItems items={navItems} />
             <div className="flex items-center space-x-3 relative z-20">
-              <Link to="/profile" className="text-gray-300 hover:text-white transition-colors">
-                <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center shadow-lg shadow-purple-500/30">
-                  <span className="text-white text-sm font-medium">
-                    {user?.email?.charAt(0).toUpperCase()}
-                  </span>
-                </div>
-              </Link>
+              <UserAvatar user={user} size="md" clickable={true} />
               <button
                 onClick={handleLogout}
                 className="px-4 py-2 bg-gray-800/60 border border-purple-500/30 text-gray-300 rounded-lg font-medium hover:bg-gray-700/60 hover:text-white transition-all flex items-center"

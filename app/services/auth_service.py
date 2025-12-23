@@ -11,6 +11,7 @@ import structlog
 from ..database import db_manager
 from ..utils.password import hash_password, verify_password, needs_rehash
 from ..utils.jwt_utils import create_access_token, create_refresh_token, verify_token, get_token_expiry
+from ..utils.avatar import AvatarGenerator
 
 logger = structlog.get_logger(__name__)
 
@@ -176,6 +177,17 @@ class AuthService:
                     (refresh_token_id, user['id'], refresh_token, expires_at, datetime.now(timezone.utc))
                 )
                 
+                # Get full user profile including name fields
+                cursor.execute(
+                    """
+                    SELECT id, email, name, role, first_name, last_name, profile_picture_url, created_at
+                    FROM users
+                    WHERE id = %s
+                    """,
+                    (user['id'],)
+                )
+                full_user = cursor.fetchone()
+                
                 logger.info("User logged in successfully", user_id=user['id'], email=user['email'])
                 
                 return {
@@ -183,9 +195,14 @@ class AuthService:
                     'refresh_token': refresh_token,
                     'token_type': 'bearer',
                     'user': {
-                        'user_id': user['id'],
-                        'email': user['email'],
-                        'role': user['role']
+                        'user_id': full_user['id'],
+                        'email': full_user['email'],
+                        'name': full_user.get('name'),
+                        'role': full_user['role'],
+                        'first_name': full_user.get('first_name'),
+                        'last_name': full_user.get('last_name'),
+                        'profile_picture_url': full_user.get('profile_picture_url'),
+                        'created_at': full_user['created_at'].isoformat() if full_user.get('created_at') else None
                     }
                 }
                 
@@ -286,7 +303,8 @@ class AuthService:
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT id, email, name, role, is_active, created_at, last_login_at
+                    SELECT id, email, name, role, is_active, created_at, last_login_at,
+                           first_name, last_name, profile_picture_url
                     FROM users
                     WHERE id = %s
                     """,
@@ -303,7 +321,10 @@ class AuthService:
                         'role': user['role'],
                         'is_active': user['is_active'],
                         'created_at': user['created_at'].isoformat() if user['created_at'] else None,
-                        'last_login_at': user['last_login_at'].isoformat() if user['last_login_at'] else None
+                        'last_login_at': user['last_login_at'].isoformat() if user['last_login_at'] else None,
+                        'first_name': user.get('first_name'),
+                        'last_name': user.get('last_name'),
+                        'profile_picture_url': user.get('profile_picture_url')
                     }
                 
                 return None
@@ -373,55 +394,100 @@ class AuthService:
             raise Exception(f"Password change failed: {str(e)}")
     
     @staticmethod
-    def update_profile(user_id: str, name: str) -> Dict[str, Any]:
+    def update_profile(
+        user_id: str,
+        name: Optional[str] = None,
+        first_name: Optional[str] = None,
+        last_name: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
-        Update user profile (name).
+        Update user profile (name, first_name, last_name).
         
         Args:
             user_id: User UUID
-            name: New display name
+            name: Legacy display name (optional)
+            first_name: User's first name (optional)
+            last_name: User's last name (optional)
             
         Returns:
-            Updated user dictionary
+            Updated user dictionary with avatar data
             
         Raises:
             ValueError: If validation fails
         """
-        if not name or len(name.strip()) == 0:
-            raise ValueError("Name cannot be empty")
-        
-        if len(name) > 128:
+        # Validate inputs
+        if first_name and len(first_name) > 100:
+            raise ValueError("First name cannot exceed 100 characters")
+        if last_name and len(last_name) > 100:
+            raise ValueError("Last name cannot exceed 100 characters")
+        if name and len(name) > 128:
             raise ValueError("Name cannot exceed 128 characters")
         
-        name = name.strip()
+        # Strip whitespace
+        if first_name:
+            first_name = first_name.strip()
+        if last_name:
+            last_name = last_name.strip()
+        if name:
+            name = name.strip()
         
         try:
             with db_manager.get_cursor() as cursor:
-                # Update user name
-                cursor.execute(
-                    """
-                    UPDATE users 
-                    SET name = %s, updated_at = %s 
-                    WHERE id = %s
-                    RETURNING id, email, name, role, is_active, created_at
-                    """,
-                    (name, datetime.now(timezone.utc), user_id)
-                )
+                # Build dynamic update query
+                updates = []
+                params = []
                 
+                if name is not None:
+                    updates.append("name = %s")
+                    params.append(name)
+                if first_name is not None:
+                    updates.append("first_name = %s")
+                    params.append(first_name)
+                if last_name is not None:
+                    updates.append("last_name = %s")
+                    params.append(last_name)
+                
+                if not updates:
+                    raise ValueError("No fields to update")
+                
+                updates.append("updated_at = %s")
+                params.append(datetime.now(timezone.utc))
+                params.append(user_id)
+                
+                query = f"""
+                    UPDATE users 
+                    SET {', '.join(updates)}
+                    WHERE id = %s
+                    RETURNING id, email, name, first_name, last_name, role, is_active, created_at, profile_picture_url
+                """
+                
+                cursor.execute(query, params)
                 user = cursor.fetchone()
                 
                 if not user:
                     raise ValueError("User not found")
                 
-                logger.info("User profile updated", user_id=user_id, name=name)
+                logger.info("User profile updated", user_id=user_id, updates=updates)
+                
+                # Generate avatar data
+                avatar_data = AvatarGenerator.get_avatar_data(
+                    first_name=user.get('first_name'),
+                    last_name=user.get('last_name'),
+                    email=user['email'],
+                    profile_picture_url=user.get('profile_picture_url')
+                )
                 
                 return {
                     'user_id': user['id'],
                     'email': user['email'],
-                    'name': user['name'],
+                    'name': user.get('name'),
+                    'first_name': user.get('first_name'),
+                    'last_name': user.get('last_name'),
                     'role': user['role'],
                     'is_active': user['is_active'],
-                    'created_at': user['created_at'].isoformat() if user['created_at'] else None
+                    'created_at': user['created_at'].isoformat() if user['created_at'] else None,
+                    'profile_picture_url': user.get('profile_picture_url'),
+                    'avatar': avatar_data
                 }
                 
         except ValueError:
@@ -429,3 +495,110 @@ class AuthService:
         except Exception as e:
             logger.error("Profile update failed", error=str(e), user_id=user_id)
             raise Exception(f"Profile update failed: {str(e)}")
+    
+    @staticmethod
+    def update_profile_picture(user_id: str, picture_url: str) -> Dict[str, Any]:
+        """
+        Update user profile picture URL.
+        
+        Args:
+            user_id: User UUID
+            picture_url: URL/path to profile picture
+            
+        Returns:
+            Updated user dictionary with avatar data
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE users 
+                    SET profile_picture_url = %s, updated_at = %s
+                    WHERE id = %s
+                    RETURNING id, email, name, first_name, last_name, role, profile_picture_url
+                    """,
+                    (picture_url, datetime.now(timezone.utc), user_id)
+                )
+                
+                user = cursor.fetchone()
+                
+                if not user:
+                    raise ValueError("User not found")
+                
+                logger.info("Profile picture updated", user_id=user_id)
+                
+                # Generate avatar data
+                avatar_data = AvatarGenerator.get_avatar_data(
+                    first_name=user.get('first_name'),
+                    last_name=user.get('last_name'),
+                    email=user['email'],
+                    profile_picture_url=picture_url
+                )
+                
+                return {
+                    'user_id': user['id'],
+                    'email': user['email'],
+                    'name': user.get('name'),
+                    'first_name': user.get('first_name'),
+                    'last_name': user.get('last_name'),
+                    'role': user['role'],
+                    'profile_picture_url': picture_url,
+                    'avatar': avatar_data
+                }
+                
+        except Exception as e:
+            logger.error("Profile picture update failed", error=str(e), user_id=user_id)
+            raise Exception(f"Profile picture update failed: {str(e)}")
+    
+    @staticmethod
+    def delete_profile_picture(user_id: str) -> Dict[str, Any]:
+        """
+        Remove user profile picture.
+        
+        Args:
+            user_id: User UUID
+            
+        Returns:
+            Updated user dictionary with avatar data
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    UPDATE users 
+                    SET profile_picture_url = NULL, updated_at = %s
+                    WHERE id = %s
+                    RETURNING id, email, name, first_name, last_name, role
+                    """,
+                    (datetime.now(timezone.utc), user_id)
+                )
+                
+                user = cursor.fetchone()
+                
+                if not user:
+                    raise ValueError("User not found")
+                
+                logger.info("Profile picture deleted", user_id=user_id)
+                
+                # Generate avatar data (will use initials)
+                avatar_data = AvatarGenerator.get_avatar_data(
+                    first_name=user.get('first_name'),
+                    last_name=user.get('last_name'),
+                    email=user['email'],
+                    profile_picture_url=None
+                )
+                
+                return {
+                    'user_id': user['id'],
+                    'email': user['email'],
+                    'name': user.get('name'),
+                    'first_name': user.get('first_name'),
+                    'last_name': user.get('last_name'),
+                    'role': user['role'],
+                    'profile_picture_url': None,
+                    'avatar': avatar_data
+                }
+                
+        except Exception as e:
+            logger.error("Profile picture deletion failed", error=str(e), user_id=user_id)
+            raise Exception(f"Profile picture deletion failed: {str(e)}")

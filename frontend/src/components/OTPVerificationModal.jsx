@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import OTPInput from './OTPInput';
 
 const OTPVerificationModal = ({ email, onVerify, onResend, isOpen, onClose }) => {
@@ -6,6 +6,18 @@ const OTPVerificationModal = ({ email, onVerify, onResend, isOpen, onClose }) =>
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.classList.add('modal-open')
+    } else {
+      document.body.classList.remove('modal-open')
+    }
+    return () => {
+      document.body.classList.remove('modal-open')
+    }
+  }, [isOpen])
 
   const handleComplete = async (code) => {
     setOtp(code);

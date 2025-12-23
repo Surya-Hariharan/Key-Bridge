@@ -111,10 +111,29 @@ export const authAPI = {
   
   /**
    * Update user profile
-   * @param {Object} data - { name }
+   * @param {Object} data - { name, first_name, last_name }
    * @returns {Promise} Success message
    */
   updateProfile: (data) => api.patch('/auth/profile', data),
+  
+  /**
+   * Upload profile picture
+   * @param {File} file - Profile picture file
+   * @returns {Promise} Success message with updated user data
+   */
+  uploadProfilePicture: (file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post('/auth/profile/picture', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+  
+  /**
+   * Delete profile picture
+   * @returns {Promise} Success message
+   */
+  deleteProfilePicture: () => api.delete('/auth/profile/picture'),
   
   /**
    * Refresh access token
@@ -163,6 +182,24 @@ export const sessionAPI = {
    * @returns {Promise} Success message
    */
   suspend: (sessionId, reason) => api.post(`/sessions/${sessionId}/suspend`, { reason }),
+  
+  /**
+   * Delete a session (sender only)
+   * @param {string} sessionId - Session UUID
+   * @param {string} reason - Optional deletion reason
+   * @returns {Promise} Success message
+   */
+  deleteSession: (sessionId, reason = null) => 
+    api.delete(`/sessions/${sessionId}/delete`, { data: { reason } }),
+  
+  /**
+   * Bulk delete multiple sessions
+   * @param {Array<string>} sessionIds - Array of session UUIDs
+   * @param {string} reason - Optional deletion reason
+   * @returns {Promise} { summary, results }
+   */
+  bulkDeleteSessions: (sessionIds, reason = null) => 
+    api.post('/sessions/bulk-delete', { session_ids: sessionIds, reason }),
   
   /**
    * Activate a pending session (receiver only)
@@ -226,6 +263,13 @@ export const sessionAPI = {
    * @returns {Promise} Audit trail
    */
   getAudit: (sessionId) => api.get(`/sessions/${sessionId}/audit`),
+  
+  /**
+   * Get key share for server approach sessions (INSECURE - for MITM demo)
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} { key_share, approach, warning }
+   */
+  getKeyShare: (sessionId) => api.get(`/sessions/${sessionId}/key-share`),
   
   /**
    * Get session cryptographic status

@@ -93,6 +93,11 @@ def create_app():
                     ADD COLUMN IF NOT EXISTS approach VARCHAR(20) DEFAULT 'oob',
                     ADD COLUMN IF NOT EXISTS metadata JSONB;
                     
+                    ALTER TABLE users
+                    ADD COLUMN IF NOT EXISTS profile_picture_url TEXT,
+                    ADD COLUMN IF NOT EXISTS first_name VARCHAR(100),
+                    ADD COLUMN IF NOT EXISTS last_name VARCHAR(100);
+                    
                     UPDATE sessions s
                     SET sender_email = u.email
                     FROM users u
@@ -492,20 +497,29 @@ def create_app():
     @app.route('/auth/profile', methods=['PATCH'])
     @require_auth
     def update_profile():
-        """Update user profile (name)."""
+        """Update user profile (name, first_name, last_name)."""
         try:
             data = request.get_json()
             
             if not data:
                 return jsonify({'error': 'Request body is required'}), 400
             
+            # Extract profile fields
             name = data.get('name')
+            first_name = data.get('first_name')
+            last_name = data.get('last_name')
             
-            if not name:
-                return jsonify({'error': 'Name is required'}), 400
+            # At least one field must be provided
+            if not any([name, first_name, last_name]):
+                return jsonify({'error': 'At least one field (name, first_name, last_name) is required'}), 400
             
             # Update profile
-            user = AuthService.update_profile(g.user_id, name)
+            user = AuthService.update_profile(
+                g.user_id,
+                name=name,
+                first_name=first_name,
+                last_name=last_name
+            )
             
             return jsonify({
                 'message': 'Profile updated successfully',
@@ -517,6 +531,76 @@ def create_app():
         except Exception as e:
             logger.error("Update profile endpoint error", error=str(e))
             return jsonify({'error': 'Profile update failed'}), 500
+    
+    @app.route('/auth/profile/picture', methods=['POST'])
+    @require_auth
+    def upload_profile_picture():
+        """Upload profile picture."""
+        try:
+            # Check if file was uploaded
+            if 'file' not in request.files:
+                return jsonify({'error': 'No file provided'}), 400
+            
+            file = request.files['file']
+            
+            if file.filename == '':
+                return jsonify({'error': 'No file selected'}), 400
+            
+            # Validate file type
+            allowed_extensions = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+            file_ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
+            
+            if file_ext not in allowed_extensions:
+                return jsonify({'error': f'Invalid file type. Allowed: {", ".join(allowed_extensions)}'}), 400
+            
+            # Validate file size (max 5MB)
+            file.seek(0, os.SEEK_END)
+            file_size = file.tell()
+            file.seek(0)
+            
+            if file_size > 5 * 1024 * 1024:
+                return jsonify({'error': 'File size exceeds 5MB limit'}), 400
+            
+            # Create upload directory if it doesn't exist
+            upload_dir = os.path.join(os.getcwd(), 'data', 'profile_pictures')
+            os.makedirs(upload_dir, exist_ok=True)
+            
+            # Generate unique filename
+            import uuid as uuid_lib
+            filename = f"{g.user_id}_{uuid_lib.uuid4().hex[:8]}.{file_ext}"
+            file_path = os.path.join(upload_dir, filename)
+            
+            # Save file
+            file.save(file_path)
+            
+            # Update database with file path (relative path for portability)
+            relative_path = f"/data/profile_pictures/{filename}"
+            user = AuthService.update_profile_picture(g.user_id, relative_path)
+            
+            return jsonify({
+                'message': 'Profile picture uploaded successfully',
+                'user': user
+            }), 200
+            
+        except Exception as e:
+            logger.error("Upload profile picture error", error=str(e))
+            return jsonify({'error': 'Failed to upload profile picture'}), 500
+    
+    @app.route('/auth/profile/picture', methods=['DELETE'])
+    @require_auth
+    def delete_profile_picture():
+        """Delete profile picture."""
+        try:
+            user = AuthService.delete_profile_picture(g.user_id)
+            
+            return jsonify({
+                'message': 'Profile picture deleted successfully',
+                'user': user
+            }), 200
+            
+        except Exception as e:
+            logger.error("Delete profile picture error", error=str(e))
+            return jsonify({'error': 'Failed to delete profile picture'}), 500
     
     # ============================================
     # ADMIN ENDPOINTS (Example)
@@ -762,6 +846,134 @@ def create_app():
             logger.error("Suspend session endpoint error", error=str(e))
             return jsonify({'error': 'Failed to suspend session'}), 500
     
+    @app.route('/sessions/<session_id>/delete', methods=['DELETE'])
+    @require_auth
+    def delete_session(session_id):
+        """Delete a session (sender only)."""
+        try:
+            # Get deletion reason from request if provided
+            data = request.get_json() or {}
+            reason = data.get('reason')
+            
+            # Check if user is admin
+            with db_manager.get_cursor() as cursor:
+                cursor.execute("SELECT role FROM users WHERE user_id = %s", (g.user_id,))
+                user = cursor.fetchone()
+                is_admin = user and user['role'] == 'ADMIN'
+            
+            # Delete session using service
+            result = SessionService.delete_session(
+                session_id=session_id,
+                user_id=g.user_id,
+                is_admin=is_admin,
+                reason=reason,
+                ip_address=request.remote_addr
+            )
+            
+            if not result['success']:
+                if result.get('status_code') == 404:
+                    return jsonify({'error': result['error']}), 404
+                elif result.get('status_code') == 403:
+                    AuditLogger.log_unauthorized_access(
+                        user_id=g.user_id,
+                        session_id=session_id,
+                        reason=result['error'],
+                        ip_address=request.remote_addr,
+                        user_agent=request.headers.get('User-Agent')
+                    )
+                    return jsonify({'error': result['error']}), 403
+                else:
+                    return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log successful deletion
+            AuditLogger.log_event(
+                action='SESSION_DELETED',
+                user_id=g.user_id,
+                session_id=session_id,
+                details={'reason': reason, 'is_admin': is_admin},
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': result['message'],
+                'session_id': session_id
+            }), 200
+                
+        except Exception as e:
+            logger.error("Delete session endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to delete session'}), 500
+    
+    @app.route('/sessions/bulk-delete', methods=['POST'])
+    @require_auth
+    def bulk_delete_sessions():
+        """Bulk delete multiple sessions."""
+        try:
+            data = request.get_json()
+            
+            if not data or 'session_ids' not in data:
+                return jsonify({'error': 'session_ids is required'}), 400
+            
+            session_ids = data.get('session_ids', [])
+            reason = data.get('reason')
+            
+            if not isinstance(session_ids, list) or len(session_ids) == 0:
+                return jsonify({'error': 'session_ids must be a non-empty array'}), 400
+            
+            # Limit bulk operations to 100 sessions at once
+            if len(session_ids) > 100:
+                return jsonify({'error': 'Maximum 100 sessions can be deleted at once'}), 400
+            
+            # Check if user is admin
+            with db_manager.get_cursor() as cursor:
+                cursor.execute("SELECT role FROM users WHERE user_id = %s", (g.user_id,))
+                user = cursor.fetchone()
+                is_admin = user and user['role'] == 'ADMIN'
+            
+            # Bulk delete using service
+            result = SessionService.bulk_delete_sessions(
+                session_ids=session_ids,
+                user_id=g.user_id,
+                is_admin=is_admin,
+                reason=reason,
+                ip_address=request.remote_addr
+            )
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log bulk deletion
+            AuditLogger.log_event(
+                action='SESSIONS_BULK_DELETED',
+                user_id=g.user_id,
+                details={
+                    'total': result['total'],
+                    'successful': result['successful'],
+                    'failed': result['failed'],
+                    'reason': reason,
+                    'is_admin': is_admin
+                },
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            # Return 207 Multi-Status if some deletions failed, 200 if all succeeded
+            status_code = 207 if result['failed'] > 0 else 200
+            
+            return jsonify({
+                'message': f"Bulk deletion completed: {result['successful']} succeeded, {result['failed']} failed",
+                'summary': {
+                    'total': result['total'],
+                    'successful': result['successful'],
+                    'failed': result['failed']
+                },
+                'results': result['results']
+            }), status_code
+                
+        except Exception as e:
+            logger.error("Bulk delete sessions endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to bulk delete sessions'}), 500
+    
     @app.route('/sessions/<session_id>/activate', methods=['POST'])
     @require_auth
     def activate_session(session_id):
@@ -890,6 +1102,61 @@ def create_app():
         except Exception as e:
             logger.error("Get my sessions endpoint error", error=str(e))
             return jsonify({'error': 'Failed to get sessions'}), 500
+    
+    @app.route('/sessions/<session_id>/key-share', methods=['GET'])
+    @require_auth
+    def get_session_key_share(session_id):
+        """
+        Get key share for server approach sessions (INTENTIONALLY INSECURE for MITM demo).
+        Both senders and receivers can access this for server approach sessions to demonstrate MITM vulnerability.
+        """
+        try:
+            result = SessionService.get_session_key_share(session_id, g.user_id)
+            
+            if not result:
+                return jsonify({'error': 'Session not found or not authorized'}), 404
+            
+            if 'error' in result:
+                return jsonify(result), 400
+            
+            # Log this insecure access
+            logger.warning(
+                "🚨 MITM DEMONSTRATION: Encryption key accessed via server",
+                session_id=session_id,
+                user_id=g.user_id,
+                role=result.get('role'),
+                key_preview=result.get('key_share', '')[:16] + '...',
+                security_issue='Server can intercept and decrypt all files'
+            )
+            
+            # Also log to console for demonstration
+            print("=" * 80)
+            print("🚨 MITM VULNERABILITY DEMONSTRATION 🚨")
+            print("=" * 80)
+            print(f"Session ID: {session_id}")
+            print(f"User ID: {g.user_id}")
+            print(f"Role: {result.get('role', 'unknown')}")
+            print(f"Key Share (EXPOSED): {result.get('key_share', 'N/A')}")
+            print("SECURITY WARNING: In a real attack scenario, a malicious server operator")
+            print("or attacker with server access could intercept this key and decrypt files!")
+            print("=" * 80)
+            
+            AuditLogger.log_event(
+                action='KEY_SHARE_RETRIEVED_SERVER',
+                resource_type='session',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                metadata={'warning': 'Insecure server approach - MITM vulnerable'},
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify(result), 200
+            
+        except Exception as e:
+            logger.error("Get key share endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to get key share'}), 500
     
     @app.route('/sessions/<session_id>/audit', methods=['GET'])
     @require_auth

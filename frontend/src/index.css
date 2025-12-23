@@ -2,6 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Custom Scrollbar Styles */
+.scrollbar-thin::-webkit-scrollbar {
+  height: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #4B5563;
+  border-radius: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #6B7280;
+}
+
 @layer base {
   body {
     @apply bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100;
@@ -86,6 +104,23 @@
 
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-gray-500 dark:bg-gray-500;
+}
+
+/* Custom select dropdown styling */
+select option {
+  background-color: rgb(17, 24, 39) !important; /* gray-900 */
+  color: white !important;
+  padding: 0.5rem 1rem !important;
+}
+
+select option:checked,
+select option:hover {
+  background: linear-gradient(to right, rgba(168, 85, 247, 0.2), rgba(168, 85, 247, 0.1)) !important;
+}
+
+/* Modal open - prevent body scroll */
+body.modal-open {
+  overflow: hidden;
 }
 
 /* Loading spinner */

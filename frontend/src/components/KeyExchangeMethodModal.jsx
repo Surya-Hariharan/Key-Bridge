@@ -1,7 +1,16 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiX, FiMail, FiAlertTriangle, FiShield, FiLock, FiUnlock } from 'react-icons/fi'
+import { useEffect } from 'react'
 
 const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    document.body.classList.add('modal-open')
+    return () => {
+      document.body.classList.remove('modal-open')
+    }
+  }, [])
+
   const handleSelectSecure = () => {
     onSelectMethod(true) // send_via_email = true
   }
@@ -12,12 +21,12 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="bg-gray-900/95 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl w-full max-w-3xl"
+          className="bg-gray-900/95 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl w-full max-w-3xl my-8 max-h-[90vh] flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -40,7 +49,7 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
           </div>
 
           {/* Content */}
-          <div className="p-6 space-y-6">
+          <div className="p-6 space-y-6 overflow-y-auto flex-1">
             {/* Educational Banner */}
             <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
               <p className="text-sm text-blue-200">

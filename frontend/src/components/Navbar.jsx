@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiMenu, FiSun, FiMoon, FiUser, FiLogOut, FiSettings } from 'react-icons/fi'
+import { FiMenu, FiSun, FiMoon, FiLogOut, FiSettings } from 'react-icons/fi'
 import { useAuthStore } from '../store/authStore'
 import { useThemeStore } from '../store/themeStore'
 import { authAPI } from '../services/api'
 import toast from 'react-hot-toast'
+import UserAvatar from './UserAvatar'
 
 const Navbar = ({ onMenuClick }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -55,17 +56,22 @@ const Navbar = ({ onMenuClick }) => {
               {theme === 'light' ? <FiMoon size={20} /> : <FiSun size={20} />}
             </button>
 
+            {/* Clickable Avatar - Direct link to profile */}
+            <Link 
+              to="/profile"
+              className="hover:opacity-80 transition-opacity"
+              title="View Profile"
+            >
+              <UserAvatar user={user} size="md" clickable={false} />
+            </Link>
+
             {/* User dropdown */}
             <div className="relative">
               <button
                 onClick={() => setDropdownOpen(!dropdownOpen)}
                 className="flex items-center space-x-2 p-2 rounded-lg hover:bg-purple-500/10 transition-colors"
               >
-                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center shadow-lg shadow-purple-500/30">
-                  <span className="text-white text-sm font-medium">
-                    {user?.email?.charAt(0).toUpperCase()}
-                  </span>
-                </div>
+                <UserAvatar user={user} size="sm" clickable={false} />
                 <span className="hidden sm:block text-sm font-medium text-gray-300">
                   {user?.email}
                 </span>
@@ -91,15 +97,7 @@ const Navbar = ({ onMenuClick }) => {
                         className="flex items-center px-4 py-2 text-sm text-gray-300 hover:bg-purple-500/20 hover:text-purple-400"
                         onClick={() => setDropdownOpen(false)}
                       >
-                        <FiUser className="mr-3" />
-                        Profile
-                      </Link>
-                      <Link
-                        to="/settings"
-                        className="flex items-center px-4 py-2 text-sm text-gray-300 hover:bg-purple-500/20 hover:text-purple-400"
-                        onClick={() => setDropdownOpen(false)}
-                      >
-                        <FiSettings className="mr-3" />
+                        <FiUsttings className="mr-3" />
                         Settings
                       </Link>
                       <hr className="my-1 border-purple-500/20" />

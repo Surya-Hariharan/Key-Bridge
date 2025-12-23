@@ -1,12 +1,18 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { FiClock, FiUser, FiMail, FiDownload, FiPause, FiPlay, FiChevronDown, FiChevronUp } from 'react-icons/fi'
+import { FiClock, FiUser, FiMail, FiDownload, FiPause, FiPlay, FiChevronDown, FiChevronUp, FiKey, FiAlertTriangle, FiCopy, FiEye, FiEyeOff, FiTrash2 } from 'react-icons/fi'
 import { sessionAPI } from '../services/api'
+import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
+import CountdownTimer from './CountdownTimer'
 
-const SessionCard = ({ session, onUpdate }) => {
+const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   const [expanded, setExpanded] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [keyShare, setKeyShare] = useState(null)
+  const [showKeyShare, setShowKeyShare] = useState(false)
+  const [loadingKeyShare, setLoadingKeyShare] = useState(false)
+  const { user } = useAuthStore()
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -42,6 +48,22 @@ const SessionCard = ({ session, onUpdate }) => {
     }
   }
 
+  const handleDelete = async () => {
+    if (!confirm('Are you sure you want to delete this session? This action cannot be undone.')) return
+
+    setLoading(true)
+    try {
+      await sessionAPI.deleteSession(session.session_id)
+      toast.success('Session deleted successfully')
+      onUpdate()
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to delete session'
+      toast.error(errorMsg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleDownload = async () => {
     setLoading(true)
     try {
@@ -71,6 +93,40 @@ const SessionCard = ({ session, onUpdate }) => {
     })
   }
 
+  const handleViewKeyShare = async () => {
+    if (keyShare) {
+      setShowKeyShare(!showKeyShare)
+      return
+    }
+
+    setLoadingKeyShare(true)
+    try {
+      const response = await sessionAPI.getKeyShare(session.session_id)
+      setKeyShare(response.data)
+      setShowKeyShare(true)
+      toast.success('Key share retrieved from server (INSECURE!)', {
+        icon: '⚠️',
+        duration: 5000,
+      })
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to get key share'
+      toast.error(errorMsg)
+    } finally {
+      setLoadingKeyShare(false)
+    }
+  }
+
+  const handleCopyKeyShare = () => {
+    if (keyShare?.key_share) {
+      navigator.clipboard.writeText(keyShare.key_share)
+      toast.success('Key share copied to clipboard')
+    }
+  }
+
+  const isReceiver = session.receiver_id === user?.id
+  const isSender = session.sender_id === user?.id
+  const isServerApproach = session.approach === 'server'
+
   return (
     <motion.div
       layout
@@ -78,13 +134,23 @@ const SessionCard = ({ session, onUpdate }) => {
     >
       <div className="flex items-center justify-between">
         <div className="flex-1">
-          <div className="flex items-center space-x-3 mb-2">
+          <div className="flex items-center space-x-3 mb-2 flex-wrap gap-2">
             <h3 className="text-lg font-semibold text-white">
               Session: {session.session_id}
             </h3>
             <span className={`px-3 py-1 rounded-lg text-xs font-semibold shadow-lg ${getStatusColor(session.status)}`}>
               {session.status}
             </span>
+            {session.approach && (
+              <span className={`px-3 py-1 rounded-lg text-xs font-semibold ${
+                session.approach === 'oob' 
+                  ? 'bg-green-500/20 text-green-300 border border-green-500/30' 
+                  : 'bg-red-500/20 text-red-300 border border-red-500/30'
+              }`}>
+                {session.approach === 'oob' ? '🔒 OOB' : '⚠️ Server'}
+              </span>
+            )}
+            <CountdownTimer expiresAt={session.expires_at} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
@@ -129,6 +195,16 @@ const SessionCard = ({ session, onUpdate }) => {
                 <FiPause />
               </button>
             </>
+          )}
+          {isSender && !selectionMode && (
+            <button
+              onClick={handleDelete}
+              disabled={loading}
+              className="p-2 bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 hover:bg-red-500/30 hover:border-red-500 transition-all disabled:opacity-50"
+              title="Delete session"
+            >
+              <FiTrash2 />
+            </button>
           )}
           <button
             onClick={() => setExpanded(!expanded)}
@@ -177,6 +253,97 @@ const SessionCard = ({ session, onUpdate }) => {
               <p className="text-gray-300 font-mono text-xs mt-1 break-all">
                 {session.receiver_public_key}
               </p>
+            </div>
+          )}
+
+          {/* Server Approach Key Share (INSECURE) - Visible to BOTH sender and receiver */}
+          {(isSender || isReceiver) && isServerApproach && (
+            <div className="mt-4 p-4 bg-red-500/10 border-2 border-red-500/30 rounded-lg">
+              <div className="flex items-start justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <FiAlertTriangle className="text-red-400" />
+                  <span className="font-bold text-red-300">
+                    Server Approach - Key Available {isSender ? '(You are Sender)' : '(You are Receiver)'}
+                  </span>
+                </div>
+                <button
+                  onClick={handleViewKeyShare}
+                  disabled={loadingKeyShare}
+                  className="px-3 py-1.5 bg-red-500/20 border border-red-500/40 text-red-300 rounded-lg text-sm font-semibold hover:bg-red-500/30 transition-all disabled:opacity-50 flex items-center gap-2"
+                >
+                  {loadingKeyShare ? (
+                    'Loading...'
+                  ) : showKeyShare ? (
+                    <>
+                      <FiEyeOff /> Hide Key
+                    </>
+                  ) : (
+                    <>
+                      <FiEye /> View Key
+                    </>
+                  )}
+                </button>
+              </div>
+              
+              <p className="text-xs text-red-200 mb-3">
+                ⚠️ This session uses SERVER approach. The encryption key is transmitted through the server, making it vulnerable to Man-in-the-Middle attacks. {isSender ? 'As the sender, you can see the key the server has stored.' : 'As the receiver, you can retrieve the key from the server without OOB verification.'}
+              </p>
+
+              {showKeyShare && keyShare && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="space-y-3"
+                >
+                  {/* MITM Demonstration Banner */}
+                  <div className="bg-gradient-to-r from-red-500/20 to-orange-500/20 border-2 border-red-500/40 rounded-lg p-3 text-center">
+                    <p className="text-sm font-bold text-red-300 mb-1">
+                      🚨 MITM VULNERABILITY DEMONSTRATION 🚨
+                    </p>
+                    <p className="text-xs text-red-200">
+                      The server has intercepted and can now see your encryption key!
+                    </p>
+                  </div>
+                  
+                  <div className="bg-gray-900/50 border border-red-500/20 rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-red-400">🔑 Encryption Key Share</span>
+                      <button
+                        onClick={handleCopyKeyShare}
+                        className="p-1.5 bg-red-500/20 hover:bg-red-500/30 rounded text-red-300 transition-all"
+                        title="Copy key share"
+                      >
+                        <FiCopy size={14} />
+                      </button>
+                    </div>
+                    <p className="text-xs text-gray-300 font-mono break-all bg-gray-800/50 p-2 rounded">
+                      {keyShare.key_share}
+                    </p>
+                  </div>
+
+                  <div className="bg-orange-500/10 border border-orange-500/20 rounded-lg p-3">
+                    <p className="text-xs text-orange-200">
+                      <strong>⚠️ Security Warning:</strong> {keyShare.warning}
+                    </p>
+                    <p className="text-xs text-orange-300 mt-2">
+                      An attacker with access to the server can intercept this key and decrypt your files. This is for educational demonstration only!
+                    </p>
+                    
+                    {keyShare.mitm_demo && (
+                      <div className="mt-3 pt-3 border-t border-orange-500/20">
+                        <p className="text-xs font-bold text-red-300 mb-2">
+                          {keyShare.mitm_demo.message}
+                        </p>
+                        <ul className="text-xs text-orange-200 space-y-1 ml-4">
+                          {keyShare.mitm_demo.implications.map((implication, idx) => (
+                            <li key={idx} className="list-disc">{implication}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
             </div>
           )}
         </motion.div>

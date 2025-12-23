@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiX, FiKey, FiFileText, FiClock } from 'react-icons/fi'
 import toast from 'react-hot-toast'
@@ -10,6 +10,18 @@ const JoinSessionModal = ({ isOpen, onClose, onSessionJoined }) => {
     keyShare: ''  // Changed from clientHalfKey to keyShare
   })
   const [loading, setLoading] = useState(false)
+
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.classList.add('modal-open')
+    } else {
+      document.body.classList.remove('modal-open')
+    }
+    return () => {
+      document.body.classList.remove('modal-open')
+    }
+  }, [isOpen])
 
   const handleSubmit = async (e) => {
     e.preventDefault()

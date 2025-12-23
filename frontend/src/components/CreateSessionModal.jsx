@@ -29,6 +29,14 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
     }
   }, [user])
 
+  // Prevent body scroll when modal is open
+  useEffect(() => {
+    document.body.classList.add('modal-open')
+    return () => {
+      document.body.classList.remove('modal-open')
+    }
+  }, [])
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
@@ -392,14 +400,20 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                   name="expires_hours"
                   value={formData.expires_hours}
                   onChange={handleChange}
-                  className="w-full pl-12 pr-4 py-3 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all appearance-none cursor-pointer"
+                  className="w-full pl-12 pr-4 py-3 bg-gray-800/50 border border-purple-500/30 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all appearance-none cursor-pointer [&>option]:bg-gray-900 [&>option]:text-white [&>option]:py-2 [&>option]:px-4"
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23a78bfa'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+                    backgroundRepeat: 'no-repeat',
+                    backgroundPosition: 'right 1rem center',
+                    backgroundSize: '1.5rem'
+                  }}
                 >
-                  <option value={1}>1 hour</option>
-                  <option value={6}>6 hours</option>
-                  <option value={12}>12 hours</option>
-                  <option value={24}>24 hours (Default)</option>
-                  <option value={48}>48 hours</option>
-                  <option value={72}>72 hours</option>
+                  <option value={1} className="bg-gray-900 text-white hover:bg-purple-500/20">1 hour</option>
+                  <option value={6} className="bg-gray-900 text-white hover:bg-purple-500/20">6 hours</option>
+                  <option value={12} className="bg-gray-900 text-white hover:bg-purple-500/20">12 hours</option>
+                  <option value={24} className="bg-gray-900 text-white hover:bg-purple-500/20">24 hours (Default)</option>
+                  <option value={48} className="bg-gray-900 text-white hover:bg-purple-500/20">48 hours</option>
+                  <option value={72} className="bg-gray-900 text-white hover:bg-purple-500/20">72 hours</option>
                 </select>
               </div>
             </div>
@@ -463,11 +477,11 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
 
       {/* Server Approach Warning Modal */}
       {showServerWarning && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-gray-900/95 backdrop-blur-xl border-2 border-red-500/50 rounded-2xl shadow-2xl w-full max-w-xl"
+            className="bg-gray-900/95 backdrop-blur-xl border-2 border-red-500/50 rounded-2xl shadow-2xl w-full max-w-xl my-8 max-h-[90vh] flex flex-col"
           >
             {/* Header */}
             <div className="flex items-center justify-between p-6 border-b border-red-500/30 bg-red-500/10">
@@ -483,7 +497,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
             </div>
 
             {/* Content */}
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
               <div className="bg-red-500/20 border border-red-500/40 rounded-lg p-4">
                 <h3 className="text-lg font-bold text-red-300 mb-2 flex items-center gap-2">
                   <FiUnlock />
@@ -527,7 +541,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
             </div>
 
             {/* Actions */}
-            <div className="flex gap-3 p-6 border-t border-red-500/20">
+            <div className="flex gap-3 p-6 border-t border-red-500/20 flex-shrink-0">
               <button
                 onClick={() => {
                   setShowServerWarning(false)

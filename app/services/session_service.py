@@ -127,11 +127,11 @@ class SessionService:
                     """
                     INSERT INTO sessions (
                         session_id, sender_id, receiver_id, receiver_email, sender_email,
-                        status, message, created_at, expires_at, metadata
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        status, message, approach, created_at, expires_at, metadata
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING 
                         session_id, sender_id, receiver_id, receiver_email, sender_email,
-                        status, message, created_at, expires_at
+                        status, message, approach, created_at, expires_at
                     """,
                     (
                         session_id,
@@ -141,6 +141,7 @@ class SessionService:
                         sender_email,  # NEW
                         'PENDING',
                         message,  # NEW
+                        approach,  # NEW: 'oob' or 'server'
                         now,
                         expires_at,
                         json.dumps(session_metadata)
@@ -174,6 +175,7 @@ class SessionService:
                         'receiver_email': session['receiver_email'],
                         'sender_email': session.get('sender_email'),  # NEW
                         'message': session.get('message'),  # NEW
+                        'approach': session.get('approach', 'oob'),  # NEW: Return approach
                         'status': session['status'],
                         'file_name': session.get('file_name'),
                         'file_size': session.get('file_size'),
@@ -522,8 +524,8 @@ class SessionService:
             with db_manager.get_cursor() as cursor:
                 query = """
                     SELECT 
-                        session_id, sender_id, receiver_id, receiver_email,
-                        status, file_name, file_size, created_at, expires_at
+                        session_id, sender_id, receiver_id, receiver_email, sender_email,
+                        status, file_name, file_size, created_at, expires_at, approach, metadata
                     FROM sessions
                     WHERE 1=1
                 """
@@ -554,11 +556,14 @@ class SessionService:
                         'sender_id': s['sender_id'],
                         'receiver_id': s['receiver_id'],
                         'receiver_email': s['receiver_email'],
+                        'sender_email': s.get('sender_email'),
                         'status': s['status'],
                         'file_name': s['file_name'],
                         'file_size': s['file_size'],
                         'created_at': s['created_at'].isoformat(),
-                        'expires_at': s['expires_at'].isoformat()
+                        'expires_at': s['expires_at'].isoformat(),
+                        'approach': s.get('approach', 'oob'),
+                        'metadata': s.get('metadata')
                     }
                     for s in sessions
                 ]
@@ -743,3 +748,304 @@ class SessionService:
         except Exception as e:
             logger.error("Failed to join session", error=str(e), session_id=session_id)
             return None
+    
+    @staticmethod
+    def get_session_key_share(session_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Get key share for server approach sessions (INTENTIONALLY INSECURE for MITM demo).
+        
+        Args:
+            session_id: Session ID
+            user_id: User ID (must be sender or receiver)
+            
+        Returns:
+            dict with key_share or None if not authorized/not found
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT session_id, sender_id, receiver_id, approach, metadata, status
+                    FROM sessions
+                    WHERE session_id = %s
+                    """,
+                    (session_id,)
+                )
+                session = cursor.fetchone()
+                
+                if not session:
+                    logger.warning("Session not found", session_id=session_id)
+                    return None
+                
+                # Both sender and receiver can retrieve key share (INTENTIONALLY INSECURE)
+                if session['sender_id'] != user_id and session['receiver_id'] != user_id:
+                    logger.warning(
+                        "Unauthorized key share access attempt",
+                        session_id=session_id,
+                        user_id=user_id
+                    )
+                    return None
+                
+                # Only for server approach
+                approach = session.get('approach', 'oob')
+                if approach != 'server':
+                    logger.warning(
+                        "Key share request for non-server session",
+                        session_id=session_id,
+                        approach=approach
+                    )
+                    return {
+                        'error': 'This session uses OOB approach. Check your email for the key.'
+                    }
+                
+                # Extract key_share from metadata
+                metadata = json.loads(session['metadata']) if session['metadata'] else {}
+                key_share = metadata.get('key_share', '')
+                
+                if not key_share:
+                    logger.error("Key share not found in metadata", session_id=session_id)
+                    return None
+                
+                # Determine role for logging
+                role = 'sender' if session['sender_id'] == user_id else 'receiver'
+                
+                # Log MITM-style "interception" event (demonstration)
+                logger.warning(
+                    "🚨 MITM DEMONSTRATION: Key share accessed via server (INSECURE)",
+                    session_id=session_id,
+                    user_id=user_id,
+                    role=role,
+                    key_share_preview=key_share[:16] + '...' if key_share else 'N/A',
+                    vulnerability='Server has full access to encryption key'
+                )
+                
+                return {
+                    'session_id': session_id,
+                    'key_share': key_share,
+                    'approach': approach,
+                    'role': role,
+                    'warning': 'This key was transmitted via server (insecure - MITM vulnerable)',
+                    'mitm_demo': {
+                        'message': '🚨 In a real MITM attack, the server (or an attacker) could intercept this key',
+                        'implications': [
+                            'Server has full access to decrypt files',
+                            'No cryptographic verification of key authenticity',
+                            'Vulnerable to server compromise or insider threats',
+                            'No protection against active man-in-the-middle attacks'
+                        ]
+                    }
+                }
+                
+        except Exception as e:
+            logger.error("Failed to get key share", error=str(e))
+            return None
+    
+    @staticmethod
+    def delete_session(
+        session_id: str,
+        user_id: str,
+        is_admin: bool = False,
+        reason: str = None,
+        ip_address: str = None
+    ) -> Dict[str, Any]:
+        """
+        Delete a single session with authorization checks.
+        
+        Args:
+            session_id: Session UUID to delete
+            user_id: User attempting deletion
+            is_admin: Whether user has admin privileges
+            reason: Optional deletion reason
+            ip_address: IP address of requester
+            
+        Returns:
+            Dict with success status and message
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Get session to verify ownership
+                cursor.execute(
+                    "SELECT sender_id, status, receiver_email FROM sessions WHERE session_id = %s",
+                    (session_id,)
+                )
+                session = cursor.fetchone()
+                
+                if not session:
+                    return {
+                        'success': False,
+                        'error': 'Session not found',
+                        'status_code': 404
+                    }
+                
+                # Authorization check
+                if not is_admin and session['sender_id'] != user_id:
+                    return {
+                        'success': False,
+                        'error': 'Only the sender can delete this session',
+                        'status_code': 403
+                    }
+                
+                # Set context for trigger
+                cursor.execute("SET LOCAL app.current_user_id = %s", (user_id,))
+                cursor.execute("SET LOCAL app.deletion_reason = %s", (reason or 'User-initiated deletion',))
+                
+                # Delete session (triggers archiving automatically)
+                cursor.execute("DELETE FROM sessions WHERE session_id = %s", (session_id,))
+                
+                logger.info(
+                    "Session deleted",
+                    session_id=session_id,
+                    deleted_by=user_id,
+                    is_admin=is_admin,
+                    reason=reason,
+                    ip_address=ip_address
+                )
+                
+                return {
+                    'success': True,
+                    'session_id': session_id,
+                    'message': 'Session deleted successfully',
+                    'status_code': 200
+                }
+                
+        except Exception as e:
+            logger.error("Failed to delete session", error=str(e), session_id=session_id)
+            return {
+                'success': False,
+                'error': f'Failed to delete session: {str(e)}',
+                'status_code': 500
+            }
+    
+    @staticmethod
+    def bulk_delete_sessions(
+        session_ids: list,
+        user_id: str,
+        is_admin: bool = False,
+        reason: str = None,
+        ip_address: str = None
+    ) -> Dict[str, Any]:
+        """
+        Bulk delete multiple sessions with authorization checks.
+        
+        Args:
+            session_ids: List of session UUIDs to delete
+            user_id: User attempting deletion
+            is_admin: Whether user has admin privileges
+            reason: Optional deletion reason
+            ip_address: IP address of requester
+            
+        Returns:
+            Dict with results for each session
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Set context for triggers
+                cursor.execute("SET LOCAL app.current_user_id = %s", (user_id,))
+                cursor.execute("SET LOCAL app.deletion_reason = %s", (reason or 'Bulk deletion',))
+                
+                # Call stored procedure for bulk delete
+                cursor.execute(
+                    "SELECT * FROM bulk_delete_sessions(%s::UUID[], %s::UUID, %s::BOOLEAN)",
+                    (session_ids, user_id, is_admin)
+                )
+                
+                results = cursor.fetchall()
+                
+                # Summarize results
+                successful = [r for r in results if r['success']]
+                failed = [r for r in results if not r['success']]
+                
+                logger.info(
+                    "Bulk delete completed",
+                    total=len(session_ids),
+                    successful=len(successful),
+                    failed=len(failed),
+                    user_id=user_id,
+                    is_admin=is_admin,
+                    ip_address=ip_address
+                )
+                
+                return {
+                    'success': True,
+                    'total': len(session_ids),
+                    'successful': len(successful),
+                    'failed': len(failed),
+                    'results': [
+                        {
+                            'session_id': str(r['session_id']),
+                            'success': r['success'],
+                            'error': r['error_message']
+                        }
+                        for r in results
+                    ],
+                    'status_code': 200 if len(failed) == 0 else 207  # 207 Multi-Status
+                }
+                
+        except Exception as e:
+            logger.error("Bulk delete failed", error=str(e), session_count=len(session_ids))
+            return {
+                'success': False,
+                'error': f'Bulk delete failed: {str(e)}',
+                'status_code': 500
+            }
+    
+    @staticmethod
+    def get_deletion_summary(user_id: str) -> Dict[str, Any]:
+        """
+        Get session deletion statistics for a user.
+        
+        Args:
+            user_id: User UUID
+            
+        Returns:
+            Dict with deletion statistics
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Get active session counts
+                cursor.execute(
+                    """
+                    SELECT 
+                        COUNT(*) as total_active,
+                        COUNT(*) FILTER (WHERE status = 'PENDING') as pending,
+                        COUNT(*) FILTER (WHERE status = 'ACTIVE') as active,
+                        COUNT(*) FILTER (WHERE status = 'COMPLETED') as completed,
+                        COUNT(*) FILTER (WHERE status = 'EXPIRED') as expired
+                    FROM sessions
+                    WHERE sender_id = %s
+                    """,
+                    (user_id,)
+                )
+                active_stats = cursor.fetchone()
+                
+                # Get deleted session counts
+                cursor.execute(
+                    """
+                    SELECT 
+                        COUNT(*) as total_deleted,
+                        MAX(deleted_at) as last_deletion
+                    FROM deleted_sessions_archive
+                    WHERE sender_id = %s
+                    """,
+                    (user_id,)
+                )
+                deleted_stats = cursor.fetchone()
+                
+                return {
+                    'active_sessions': {
+                        'total': active_stats['total_active'],
+                        'pending': active_stats['pending'],
+                        'active': active_stats['active'],
+                        'completed': active_stats['completed'],
+                        'expired': active_stats['expired']
+                    },
+                    'deleted_sessions': {
+                        'total': deleted_stats['total_deleted'],
+                        'last_deletion': deleted_stats['last_deletion'].isoformat() if deleted_stats['last_deletion'] else None
+                    }
+                }
+                
+        except Exception as e:
+            logger.error("Failed to get deletion summary", error=str(e))
+            return None
+
