@@ -108,8 +108,10 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
         icon: '⚠️',
         duration: 5000,
       })
+      console.log('Key share retrieved:', response.data)
     } catch (error) {
       const errorMsg = error.response?.data?.error || 'Failed to get key share'
+      console.error('Key share error:', error.response?.data || error.message)
       toast.error(errorMsg)
     } finally {
       setLoadingKeyShare(false)
@@ -123,9 +125,60 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
     }
   }
 
+  const handleCopySessionId = () => {
+    navigator.clipboard.writeText(session.session_id)
+    toast.success('Session ID copied to clipboard')
+  }
+
+  const handleJoinSession = async () => {
+    if (!keyShare?.key_share && isServerApproach) {
+      toast.error('Please show and copy the key first')
+      return
+    }
+
+    const keyToUse = keyShare?.key_share || prompt('Enter the Shared Secret Key from your email:')
+    
+    if (!keyToUse) {
+      toast.error('Shared secret key is required to join the session')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const response = await sessionAPI.joinSession({
+        session_id: session.session_id,
+        key_share: keyToUse
+      })
+      toast.success('Session joined successfully! ✅')
+      onUpdate()
+    } catch (error) {
+      const errorMessage = error.response?.data?.error || 'Failed to join session'
+      if (errorMessage.includes('expired')) {
+        toast.error('⏰ Session has expired!')
+      } else if (errorMessage.includes('invalid')) {
+        toast.error('❌ Invalid Session ID or Access Key')
+      } else {
+        toast.error(errorMessage)
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const isReceiver = session.receiver_id === user?.id
   const isSender = session.sender_id === user?.id
   const isServerApproach = session.approach === 'server'
+
+  // Debug logging
+  console.log('SessionCard Debug:', {
+    session_id: session.session_id,
+    receiver_id: session.receiver_id,
+    user_id: user?.id,
+    isReceiver,
+    approach: session.approach,
+    isServerApproach,
+    shouldShowKeyShare: isReceiver && isServerApproach
+  })
 
   return (
     <motion.div
@@ -173,9 +226,130 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
               </div>
             )}
           </div>
+
+          {/* Join Session Information - For Receivers */}
+          {isReceiver && session.status === 'PENDING' && (
+            <div className="mt-4 p-4 bg-gradient-to-br from-purple-500/10 to-pink-500/10 border-2 border-purple-500/40 rounded-lg">
+              <div className="flex items-center gap-2 mb-3">
+                <FiKey className="text-purple-400 text-xl" />
+                <span className="font-bold text-purple-300 text-lg">Join Session Details</span>
+              </div>
+              
+              {/* Session ID - Always visible */}
+              <div className="mb-4">
+                <label className="text-xs font-semibold text-purple-400 mb-1 block">Session ID</label>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 bg-gray-900/70 border border-purple-500/30 rounded-lg p-3">
+                    <p className="text-sm text-gray-100 font-mono break-all select-all">
+                      {session.session_id}
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleCopySessionId}
+                    className="p-3 bg-purple-500/20 hover:bg-purple-500/30 rounded-lg text-purple-300 transition-all flex items-center gap-1"
+                    title="Copy Session ID"
+                  >
+                    <FiCopy size={16} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Shared Secret Key - SERVER APPROACH ONLY */}
+              {isServerApproach ? (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-purple-400">Shared Secret Key</label>
+                    {!showKeyShare && (
+                      <button
+                        onClick={handleViewKeyShare}
+                        disabled={loadingKeyShare}
+                        className="px-3 py-1.5 bg-purple-500/20 border border-purple-500/40 text-purple-300 rounded-lg text-xs font-semibold hover:bg-purple-500/30 transition-all disabled:opacity-50 flex items-center gap-2"
+                      >
+                        {loadingKeyShare ? 'Loading...' : <><FiEye className="text-xs" /> Show Key</>}
+                      </button>
+                    )}
+                  </div>
+                  
+                  {showKeyShare && keyShare ? (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex items-center gap-2"
+                    >
+                      <div className="flex-1 bg-gray-900/70 border border-purple-500/30 rounded-lg p-3">
+                        <p className="text-sm text-gray-100 font-mono break-all select-all">
+                          {keyShare.key_share}
+                        </p>
+                      </div>
+                      <button
+                        onClick={handleCopyKeyShare}
+                        className="p-3 bg-purple-500/20 hover:bg-purple-500/30 rounded-lg text-purple-300 transition-all flex items-center gap-1"
+                        title="Copy Shared Secret"
+                      >
+                        <FiCopy size={16} />
+                      </button>
+                    </motion.div>
+                  ) : (
+                    <div className="bg-gray-900/50 border border-purple-500/20 rounded-lg p-3 text-center">
+                      <p className="text-xs text-gray-400">Click "Show Key" to reveal the shared secret</p>
+                    </div>
+                  )}
+                  
+                  <p className="text-xs text-orange-300 mt-2 flex items-center gap-1">
+                    <FiAlertTriangle size={12} />
+                    Server approach - key transmitted via server (less secure)
+                  </p>
+                </div>
+              ) : (
+                /* OOB APPROACH - Key NOT shown, must check email */
+                <div className="bg-green-500/10 border-2 border-green-500/30 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FiMail className="text-green-400" />
+                    <span className="font-semibold text-green-300">Shared Secret Sent via Email</span>
+                  </div>
+                  <p className="text-sm text-green-200 mb-2">
+                    🔒 This session uses the secure <strong>Out-of-Band (OOB)</strong> approach.
+                  </p>
+                  <p className="text-xs text-green-300">
+                    ✉️ Check your email (<strong>{session.receiver_email}</strong>) for the shared secret key.
+                    The key was sent separately for enhanced security.
+                  </p>
+                  <div className="mt-3 p-2 bg-gray-900/50 border border-green-500/20 rounded">
+                    <p className="text-xs text-gray-400">
+                      💡 <strong>Tip:</strong> Search for "Key-Bridge" or "Secure Files" in your inbox
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Instructions */}
+              <div className="mt-4 p-3 bg-gray-900/50 border border-purple-500/20 rounded-lg">
+                <p className="text-xs font-semibold text-purple-300 mb-2">📋 Quick Join:</p>
+                <p className="text-xs text-gray-300">
+                  {isServerApproach 
+                    ? '1. Click "Show Key" above to reveal the shared secret\n2. Click the "Join Session" button to join immediately'
+                    : '1. Check your email for the shared secret key\n2. Click "Join Session" and enter the key when prompted'
+                  }
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center space-x-2 ml-4">
+          {/* Join Session Button - For Receivers with PENDING status */}
+          {isReceiver && session.status === 'PENDING' && (
+            <button
+              onClick={handleJoinSession}
+              disabled={loading}
+              className="px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all disabled:opacity-50 flex items-center gap-2"
+              title="Join this session"
+            >
+              <FiKey />
+              Join Session
+            </button>
+          )}
+          
           {session.status === 'ACTIVE' && (
             <>
               <button

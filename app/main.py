@@ -211,10 +211,10 @@ def create_app():
         try:
             if RUNNING_AS_MODULE:
                 from .utils.otp import validate_gmail_address, create_otp
-                from .workers.email_worker import send_otp_email
+                from .workers.email_worker import send_otp_email_async
             else:
                 from app.utils.otp import validate_gmail_address, create_otp
-                from app.workers.email_worker import send_otp_email
+                from app.workers.email_worker import send_otp_email_async
             
             data = request.get_json()
             
@@ -255,10 +255,10 @@ def create_app():
             
             # Send OTP email
             try:
-                send_otp_email(email, otp_code, expiry_minutes=10)
-                logger.info("Registration OTP sent", email=email)
+                send_otp_email_async(email, otp_code, expiry_minutes=10)
+                logger.info("Registration OTP email queued", email=email)
             except Exception as email_error:
-                logger.error("Failed to send OTP email", email=email, error=str(email_error))
+                logger.error("Failed to queue OTP email", email=email, error=str(email_error))
                 # Don't fail registration, just warn user
                 return jsonify({
                     'message': 'User registered but email sending failed. Please request a new OTP.',
@@ -336,10 +336,10 @@ def create_app():
         try:
             if RUNNING_AS_MODULE:
                 from .utils.otp import validate_gmail_address, create_otp
-                from .workers.email_worker import send_otp_email
+                from .workers.email_worker import send_otp_email_async
             else:
                 from app.utils.otp import validate_gmail_address, create_otp
-                from app.workers.email_worker import send_otp_email
+                from app.workers.email_worker import send_otp_email_async
             
             data = request.get_json()
             
@@ -374,10 +374,10 @@ def create_app():
             
             # Send OTP email
             try:
-                send_otp_email(email, otp_code, expiry_minutes=10)
-                logger.info("OTP resent", email=email)
+                send_otp_email_async(email, otp_code, expiry_minutes=10)
+                logger.info("OTP resent (async)", email=email)
             except Exception as email_error:
-                logger.error("Failed to resend OTP email", email=email, error=str(email_error))
+                logger.error("Failed to queue OTP email", email=email, error=str(email_error))
                 return jsonify({'error': 'Failed to send email. Please try again.'}), 500
             
             return jsonify({
@@ -857,7 +857,7 @@ def create_app():
             
             # Check if user is admin
             with db_manager.get_cursor() as cursor:
-                cursor.execute("SELECT role FROM users WHERE user_id = %s", (g.user_id,))
+                cursor.execute("SELECT role FROM users WHERE id = %s", (g.user_id,))
                 user = cursor.fetchone()
                 is_admin = user and user['role'] == 'ADMIN'
             
@@ -926,7 +926,7 @@ def create_app():
             
             # Check if user is admin
             with db_manager.get_cursor() as cursor:
-                cursor.execute("SELECT role FROM users WHERE user_id = %s", (g.user_id,))
+                cursor.execute("SELECT role FROM users WHERE id = %s", (g.user_id,))
                 user = cursor.fetchone()
                 is_admin = user and user['role'] == 'ADMIN'
             

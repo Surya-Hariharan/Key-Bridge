@@ -118,7 +118,7 @@ def create_otp(email: str) -> Tuple[Optional[str], Optional[str]]:
         # Store OTP in database
         db_manager.execute_update(
             """
-            INSERT INTO otp_codes (email, otp_code, expires_at)
+            INSERT INTO otp_codes (email, code, expires_at)
             VALUES (%s, %s, %s)
             """,
             (email, otp_code, expires_at)
@@ -155,7 +155,7 @@ def verify_otp(email: str, otp_code: str) -> Tuple[bool, Optional[str]]:
         # Find the most recent unused OTP for this email
         result = db_manager.execute_query(
             """
-            SELECT id, otp_code, expires_at, attempts
+            SELECT id, code, expires_at, attempts
             FROM otp_codes
             WHERE email = %s AND verified = FALSE
             ORDER BY created_at DESC

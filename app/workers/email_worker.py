@@ -6,6 +6,8 @@ Sends formatted emails for session invites with countdown timer
 import smtplib
 import json
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
@@ -13,41 +15,63 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+# Create a thread pool for background email sending
+# Using 5 worker threads to handle concurrent email sending
+EMAIL_EXECUTOR = ThreadPoolExecutor(max_workers=5, thread_name_prefix='email_worker')
+
+# SMTP connection pool cache (thread-safe)
+_smtp_config_cache = None
+_config_lock = threading.Lock()
+
 
 def load_smtp_config():
-    """Load SMTP configuration from environment variables or config/smtp.json"""
-    # Try environment variables first (more secure)
-    smtp_user = os.getenv("SMTP_USERNAME")
-    smtp_pass = os.getenv("SMTP_PASSWORD")
+    """Load SMTP configuration from environment variables or config/smtp.json (cached)"""
+    global _smtp_config_cache
     
-    if smtp_user and smtp_pass:
-        logger.info("Using SMTP credentials from environment variables")
-        return {
-            "host": os.getenv("SMTP_HOST", "smtp.gmail.com"),
-            "port": int(os.getenv("SMTP_PORT", "587")),
-            "use_tls": os.getenv("SMTP_USE_TLS", "true").lower() == "true",
-            "username": smtp_user,
-            "password": smtp_pass,
-            "from_email": os.getenv("SMTP_FROM_EMAIL", "Key-Bridge <noreply@keybridge.com>"),
-            "from_name": os.getenv("SMTP_FROM_NAME", "Key-Bridge Security")
-        }
-    
-    # Fallback to smtp.json
-    config_path = os.path.join(os.path.dirname(__file__), '..', '..', 'config', 'smtp.json')
-    try:
-        with open(config_path, 'r') as f:
-            config = json.load(f)
-            
-            # Validate required fields
-            if not config.get('username') or not config.get('password'):
-                logger.error("SMTP credentials missing in smtp.json. Set SMTP_USERNAME and SMTP_PASSWORD environment variables.")
-                raise ValueError("SMTP credentials not configured")
-            
-            logger.info("Using SMTP credentials from smtp.json")
-            return config
-    except FileNotFoundError:
-        logger.error("SMTP config file not found and no environment variables set")
-        raise ValueError("SMTP configuration not found")
+    # Return cached config if available
+    with _config_lock:
+        if _smtp_config_cache is not None:
+            return _smtp_config_cache
+        
+        # Try environment variables first (more secure)
+        smtp_user = os.getenv("SMTP_USERNAME")
+        smtp_pass = os.getenv("SMTP_PASSWORD")
+        
+        if smtp_user and smtp_pass:
+            logger.info("Using SMTP credentials from environment variables")
+            _smtp_config_cache = {
+                "host": os.getenv("SMTP_HOST", "smtp.gmail.com"),
+                "port": int(os.getenv("SMTP_PORT", "587")),
+                "use_tls": os.getenv("SMTP_USE_TLS", "true").lower() == "true",
+                "username": smtp_user,
+                "password": smtp_pass,
+                "from_email": os.getenv("SMTP_FROM_EMAIL", "Key-Bridge <noreply@keybridge.com>"),
+                "from_name": os.getenv("SMTP_FROM_NAME", "Key-Bridge Security"),
+                "timeout": int(os.getenv("SMTP_TIMEOUT", "10"))  # 10 second timeout
+            }
+            return _smtp_config_cache
+        
+        # Fallback to smtp.json
+        config_path = os.path.join(os.path.dirname(__file__), '..', '..', 'config', 'smtp.json')
+        try:
+            with open(config_path, 'r') as f:
+                config = json.load(f)
+                
+                # Validate required fields
+                if not config.get('username') or not config.get('password'):
+                    logger.error("SMTP credentials missing in smtp.json. Set SMTP_USERNAME and SMTP_PASSWORD environment variables.")
+                    raise ValueError("SMTP credentials not configured")
+                
+                # Add timeout if not present
+                if 'timeout' not in config:
+                    config['timeout'] = 10
+                
+                logger.info("Using SMTP credentials from smtp.json")
+                _smtp_config_cache = config
+                return _smtp_config_cache
+        except FileNotFoundError:
+            logger.error("SMTP config file not found and no environment variables set")
+            raise ValueError("SMTP configuration not found")
 
 
 def generate_session_invite_html(
@@ -556,7 +580,7 @@ def generate_otp_email_html(email: str, otp_code: str, expiry_minutes: int = 10)
 
 def send_otp_email(email: str, otp_code: str, expiry_minutes: int = 10):
     """
-    Send OTP verification email.
+    Send OTP verification email (synchronous version with optimizations).
     
     Args:
         email: Recipient email address
@@ -604,8 +628,10 @@ Key-Bridge Secure Platform
         msg.attach(MIMEText(text_content, 'plain'))
         msg.attach(MIMEText(html_content, 'html'))
         
-        # Send email
-        with smtplib.SMTP(config['host'], config['port']) as server:
+        # Send email with timeout
+        timeout = config.get('timeout', 10)
+        with smtplib.SMTP(config['host'], config['port'], timeout=timeout) as server:
+            server.set_debuglevel(0)  # Disable debug output for speed
             server.starttls()
             if config['username'] and config['password']:
                 server.login(config['username'], config['password'])
@@ -617,6 +643,37 @@ Key-Bridge Secure Platform
     except Exception as e:
         logger.error("Failed to send OTP email", error=str(e), email=email)
         raise
+
+
+def send_otp_email_async(email: str, otp_code: str, expiry_minutes: int = 10, callback=None):
+    """
+    Send OTP verification email asynchronously in background thread.
+    Returns immediately without blocking.
+    
+    Args:
+        email: Recipient email address
+        otp_code: 6-digit OTP code
+        expiry_minutes: OTP validity period in minutes
+        callback: Optional callback function to call when done (receives success: bool, error: str)
+        
+    Returns:
+        Future: A future object representing the background task
+    """
+    def _send_with_callback():
+        try:
+            result = send_otp_email(email, otp_code, expiry_minutes)
+            if callback:
+                callback(success=True, error=None)
+            return result
+        except Exception as e:
+            if callback:
+                callback(success=False, error=str(e))
+            raise
+    
+    # Submit to thread pool executor
+    future = EMAIL_EXECUTOR.submit(_send_with_callback)
+    logger.info("OTP email queued for async sending", email=email)
+    return future
 
 
 def generate_dh_public_key_email_html(receiver_email: str, session_id: str, public_key_b64: str, sender_email: str = None):
@@ -893,3 +950,13 @@ Key-Bridge Secure Platform
     except Exception as e:
         logger.error("Failed to send DH public key email", error=str(e), email=receiver_email)
         return False
+
+
+def shutdown_email_worker():
+    """
+    Gracefully shutdown the email worker thread pool.
+    Call this when the application is shutting down.
+    """
+    logger.info("Shutting down email worker thread pool...")
+    EMAIL_EXECUTOR.shutdown(wait=True, cancel_futures=False)
+    logger.info("Email worker thread pool shutdown complete")
