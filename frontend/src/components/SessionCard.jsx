@@ -165,19 +165,30 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
     }
   }
 
-  const isReceiver = session.receiver_id === user?.id
-  const isSender = session.sender_id === user?.id
+  const isReceiver = session.receiver_id === user?.id || session.receiver_email === user?.email
+  const isSender = session.sender_id === user?.id || session.sender_email === user?.email
   const isServerApproach = session.approach === 'server'
 
-  // Debug logging
-  console.log('SessionCard Debug:', {
+  // Enhanced debug logging
+  console.log('🔍 SessionCard Debug:', {
     session_id: session.session_id,
-    receiver_id: session.receiver_id,
+    session_status: session.status,
+    session_approach: session.approach,
+    session_receiver_id: session.receiver_id,
+    session_receiver_id_type: typeof session.receiver_id,
+    session_receiver_email: session.receiver_email,
     user_id: user?.id,
-    isReceiver,
-    approach: session.approach,
-    isServerApproach,
-    shouldShowKeyShare: isReceiver && isServerApproach
+    user_id_type: typeof user?.id,
+    user_email: user?.email,
+    isReceiver: isReceiver,
+    isReceiver_by_id: session.receiver_id === user?.id,
+    isReceiver_by_email: session.receiver_email === user?.email,
+    isSender: isSender,
+    isServerApproach: isServerApproach,
+    shouldShowJoinSection: isReceiver && session.status === 'PENDING',
+    shouldShowKeyButton: isReceiver && isServerApproach,
+    comparison_result: session.receiver_id === user?.id,
+    ids_match_string: String(session.receiver_id) === String(user?.id)
   })
 
   return (

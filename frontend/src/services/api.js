@@ -393,6 +393,15 @@ export const adminAPI = {
   deleteUser: (userId) => api.delete(`/admin/users/${userId}`),
   
   /**
+   * Delete a session (admin only - can delete any session)
+   * @param {string} sessionId - Session UUID
+   * @param {string} reason - Optional deletion reason
+   * @returns {Promise} Success message
+   */
+  deleteSession: (sessionId, reason = null) => 
+    api.delete(`/sessions/${sessionId}/delete`, { data: { reason } }),
+  
+  /**
    * Get MITM detection statistics (admin only)
    * @returns {Promise} MITM statistics
    */

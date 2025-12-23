@@ -231,6 +231,28 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
     }
   }
 
+  const handleDeleteSession = async (sessionId) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this session?\n' +
+      'This action will:\n' +
+      '1. Archive the session data\n' +
+      '2. Remove it from active sessions\n\n' +
+      'This action CANNOT be undone!'
+    )
+    
+    if (!confirmed) return
+
+    try {
+      await adminAPI.deleteSession(sessionId)
+      toast.success('Session deleted successfully')
+      await fetchSessions()
+      await fetchSummary()
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to delete session'
+      toast.error(errorMsg)
+    }
+  }
+
   const handlePurgeAllUsers = () => {
     setShowPurgeModal(true)
     setPurgeConfirmText('')
@@ -792,19 +814,22 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                         <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
                           Expires
                         </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Actions
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800">
                       {loadingSessions ? (
                         <tr>
-                          <td colSpan="7" className="px-6 py-12 text-center">
+                          <td colSpan="8" className="px-6 py-12 text-center">
                             <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-2" />
                             <p className="text-gray-400">Loading sessions...</p>
                           </td>
                         </tr>
                       ) : filteredSessions.length === 0 ? (
                         <tr>
-                          <td colSpan="7" className="px-6 py-12 text-center text-gray-400">
+                          <td colSpan="8" className="px-6 py-12 text-center text-gray-400">
                             No sessions found
                           </td>
                         </tr>
@@ -837,6 +862,15 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-400">
                               {formatDate(session.expires_at)}
+                            </td>
+                            <td className="px-6 py-4">
+                              <button
+                                onClick={() => handleDeleteSession(session.session_id)}
+                                className="p-2 bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 hover:bg-red-500/30 hover:border-red-500 transition-all"
+                                title="Delete session"
+                              >
+                                <FiTrash2 size={16} />
+                              </button>
                             </td>
                           </motion.tr>
                         ))
