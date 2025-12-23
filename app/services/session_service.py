@@ -592,25 +592,48 @@ class SessionService:
                     if s.get('public_b'):
                         session_data['receiver_public_key'] = s['public_b'].hex() if isinstance(s['public_b'], bytes) else None
                     
-                    # Compute shared secret if both keys exist
-                    if s.get('public_a') and s.get('public_b'):
-                        try:
-                            # Import here to avoid circular dependency
-                            from app.services.dh_key_exchange_service import compute_shared_secret
-                            
-                            # Note: We can't compute the actual shared secret without private keys
-                            # But we can indicate that crypto is ready
+                    # Determine shared secret status based on approach and crypto state
+                    approach = s.get('approach', 'oob')
+                    has_sender_key = bool(s.get('public_a'))
+                    has_receiver_key = bool(s.get('public_b'))
+                    has_vrh = bool(s.get('vrh_hash'))
+                    
+                    if approach == 'server':
+                        # Server approach: Show crypto status even in PENDING state
+                        if has_sender_key and has_receiver_key:
+                            # Both keys exist - full DH exchange complete
                             session_data['shared_secret'] = 'ESTABLISHED'
                             session_data['crypto_ready'] = True
-                        except Exception:
+                        elif has_sender_key and has_vrh:
+                            # Sender key + VRH exist - crypto initialized, waiting for receiver
+                            session_data['shared_secret'] = 'INITIALIZED (Waiting for receiver)'
+                            session_data['crypto_ready'] = True  # Sender side is ready
+                        else:
+                            session_data['shared_secret'] = None
+                            session_data['crypto_ready'] = False
+                    elif approach == 'oob':
+                        # OOB approach: More conservative - require both keys
+                        if has_sender_key and has_receiver_key:
+                            session_data['shared_secret'] = 'ESTABLISHED'
+                            session_data['crypto_ready'] = True
+                        elif has_sender_key and has_vrh:
+                            # For OOB, key is sent via email, so show different message
+                            session_data['shared_secret'] = 'Key sent via email'
+                            session_data['crypto_ready'] = True
+                        else:
                             session_data['shared_secret'] = None
                             session_data['crypto_ready'] = False
                     else:
-                        session_data['shared_secret'] = None
-                        session_data['crypto_ready'] = False
+                        # Unknown approach - fallback
+                        if has_sender_key and has_receiver_key:
+                            session_data['shared_secret'] = 'ESTABLISHED'
+                            session_data['crypto_ready'] = True
+                        else:
+                            session_data['shared_secret'] = None
+                            session_data['crypto_ready'] = False
                     
                     # Add OOB token (key_share for OOB approach)
-                    if s.get('approach') == 'oob' and s.get('key_share'):
+                    if approach == 'oob' and s.get('key_share'):
                         # Don't expose the actual key_share in list view for security
                         session_data['oob_token'] = 'Available via email'
                     else:
