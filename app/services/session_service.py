@@ -781,7 +781,8 @@ class SessionService:
                     return None
                 
                 # Verify key_share against stored value in metadata
-                metadata = json.loads(session['metadata']) if session['metadata'] else {}
+                # Note: psycopg2 with RealDictCursor automatically deserializes JSONB columns
+                metadata = session['metadata'] if session['metadata'] else {}
                 stored_key_share = metadata.get('key_share', '')
                 
                 if not stored_key_share or key_share != stored_key_share:
@@ -874,7 +875,8 @@ class SessionService:
                     }
                 
                 # Extract key_share from metadata
-                metadata = json.loads(session['metadata']) if session['metadata'] else {}
+                # Note: psycopg2 with RealDictCursor automatically deserializes JSONB columns
+                metadata = session['metadata'] if session['metadata'] else {}
                 key_share = metadata.get('key_share', '')
                 
                 if not key_share:
