@@ -74,16 +74,15 @@ Write-Host ""
 
 # SQL files in execution order
 $SqlFiles = @(
-    "00_init_database.sql",
-    "01_users.sql",
-    "02_sessions.sql",
-    "03_files.sql",
-    "04_transactions.sql",
-    "05_security_logs.sql",
-    "06_functions.sql",
-    "07_triggers.sql",
-    "08_views.sql",
-    "09_seed_data.sql"
+    "01_initialize_database.sql",
+    "02_create_core_tables.sql",
+    "03_create_session_tables.sql",
+    "04_create_audit_tables.sql",
+    "05_create_indexes.sql",
+    "06_create_functions.sql",
+    "07_create_triggers.sql",
+    "08_create_views.sql",
+    "09_insert_seed_data.sql"
 )
 
 $TotalFiles = $SqlFiles.Count
@@ -110,15 +109,15 @@ foreach ($SqlFile in $SqlFiles) {
         $Result = & $Psql -U $PostgresUser -h $PostgresHost -p $PostgresPort -d $DbName -f $FilePath 2>&1
         
         if ($LASTEXITCODE -eq 0) {
-            Write-Host "  ✓ Success" -ForegroundColor Green
+            Write-Host "  [OK] Success" -ForegroundColor Green
             $SuccessCount++
         } else {
-            Write-Host "  ✗ Failed (Exit code: $LASTEXITCODE)" -ForegroundColor Red
+            Write-Host "  [ERROR] Failed (Exit code: $LASTEXITCODE)" -ForegroundColor Red
             Write-Host "  Error: $Result" -ForegroundColor Red
             $FailCount++
         }
     } catch {
-        Write-Host "  ✗ Failed: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "  [ERROR] Failed: $($_.Exception.Message)" -ForegroundColor Red
         $FailCount++
     }
     
