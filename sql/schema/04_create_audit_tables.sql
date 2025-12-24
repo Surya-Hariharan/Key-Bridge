@@ -83,7 +83,7 @@ CREATE TABLE audit_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     
     -- Constraints
-    CONSTRAINT audit_logs_status_valid CHECK (status IN ('SUCCESS', 'FAILURE', 'PENDING', 'ERROR'))
+    CONSTRAINT audit_logs_status_valid CHECK (status IN ('SUCCESS', 'FAILURE', 'PENDING', 'ERROR', 'UNAUTHORIZED'))
 );
 
 COMMENT ON TABLE audit_logs IS 'Comprehensive audit trail for all system actions';

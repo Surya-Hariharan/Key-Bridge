@@ -734,7 +734,7 @@ class SessionService:
                     """
                     SELECT 
                         session_id, sender_id, receiver_id, sender_email,
-                        status, message, metadata,
+                        status, message, metadata, file_name, file_size,
                         created_at, expires_at
                     FROM sessions
                     WHERE session_id = %s
