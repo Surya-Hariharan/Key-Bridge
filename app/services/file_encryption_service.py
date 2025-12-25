@@ -458,7 +458,11 @@ class FileEncryptionService:
             plaintext = aesgcm.decrypt(nonce, ciphertext_with_tag, None)
             
             # Update download counter
-            with db_manager.getencrypted_files
+            with db_manager.get_cursor() as cursor:
+                if file_id:
+                    cursor.execute(
+                        """
+                        UPDATE encrypted_files
                         SET download_count = download_count + 1,
                             last_downloaded_at = %s,
                             last_downloaded_by = %s
@@ -478,11 +482,7 @@ class FileEncryptionService:
                         ORDER BY uploaded_at ASC
                         LIMIT 1
                         """,
-                        (datetime.now(timezone.utc), user_id
-                        ORDER BY uploaded_at ASC
-                        LIMIT 1
-                        """,
-                        (datetime.now(timezone.utc), session_id)
+                        (datetime.now(timezone.utc), user_id, session_id)
                     )
             
             logger.info(
