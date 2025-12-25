@@ -41,11 +41,9 @@ const LandingPage = () => {
     ...(user ? (
       isAdmin ? [
         { name: "Admin Dashboard", link: "/admin" },
-        { name: "Profile", link: "/profile" },
       ] : [
         { name: "Dashboard", link: "/dashboard" },
         { name: "Sessions", link: "/sessions" },
-        { name: "Profile", link: "/profile" },
       ]
     ) : [])
   ];
@@ -156,13 +154,6 @@ const LandingPage = () => {
             <div className="flex flex-col gap-3 w-full pt-4 border-t border-purple-500/20">
               {user ? (
                 <>
-                  <Link
-                    to="/profile"
-                    onClick={() => setIsOpen(false)}
-                    className="w-full text-center px-5 py-2 text-gray-300 border border-purple-500/30 rounded-lg hover:bg-purple-500/10 transition-all font-medium"
-                  >
-                    Profile
-                  </Link>
                   <button
                     onClick={() => {
                       setIsOpen(false)
