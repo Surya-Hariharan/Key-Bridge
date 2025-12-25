@@ -694,6 +694,12 @@ def create_app():
                             'size': len(file_content),
                             'content': file_content
                         })
+                
+                logger.info(
+                    "Processing session creation with files",
+                    file_count=len(files),
+                    files_data_count=len(files_data)
+                )
             
             if not data:
                 return jsonify({'error': 'Request body is required'}), 400

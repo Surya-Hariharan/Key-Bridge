@@ -178,6 +178,109 @@ class SessionService:
                         private_key_len=len(crypto_result['private_key'])
                     )
                     
+                    # Encrypt and store files if provided
+                    if files_data:
+                        from .file_encryption_service import FileEncryptionService
+                        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+                        import os
+                        from pathlib import Path
+                        import hashlib
+                        
+                        # Generate a temporary session encryption key
+                        # This is a simplified approach - files are encrypted with AES-GCM
+                        # The key is stored in session metadata (not ideal for production)
+                        temp_session_key = os.urandom(32)  # 256-bit key
+                        aesgcm = AESGCM(temp_session_key)
+                        
+                        # Store encrypted files
+                        FileEncryptionService.ensure_storage_directory()
+                        files_uploaded = []
+                        
+                        for file_data in files_data:
+                            try:
+                                file_id = str(uuid.uuid4())
+                                nonce = os.urandom(12)  # 96-bit nonce for GCM
+                                
+                                # Encrypt file content
+                                file_content = file_data.get('content')
+                                ciphertext = aesgcm.encrypt(nonce, file_content, None)
+                                
+                                # Split ciphertext and tag
+                                tag = ciphertext[-16:]  # Last 16 bytes
+                                ciphertext_only = ciphertext[:-16]
+                                
+                                # Calculate hash
+                                file_hash = hashlib.sha256(file_content).hexdigest()
+                                
+                                # Save encrypted file to disk
+                                file_path = FileEncryptionService.ENCRYPTED_FILES_DIR / f"{session_id}_{file_id}.enc"
+                                with open(file_path, 'wb') as f:
+                                    f.write(ciphertext_only)
+                                
+                                # Insert into database
+                                with db_manager.get_cursor() as file_cursor:
+                                    file_cursor.execute(
+                                        """
+                                        INSERT INTO encrypted_files (
+                                            id, session_id, file_path, original_filename,
+                                            file_size_bytes, encrypted_size_bytes,
+                                            nonce, tag, uploaded_by,
+                                            content_type, checksum_sha256, max_downloads
+                                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        """,
+                                        (
+                                            file_id,
+                                            session_id,
+                                            str(file_path.relative_to(FileEncryptionService.ENCRYPTED_FILES_DIR.parent)),
+                                            file_data.get('name'),
+                                            file_data.get('size'),
+                                            len(ciphertext_only),
+                                            nonce,
+                                            tag,
+                                            sender_id,
+                                            'application/octet-stream',  # Default content type
+                                            file_hash,
+                                            -1  # Unlimited downloads
+                                        )
+                                    )
+                                
+                                files_uploaded.append({
+                                    'file_id': file_id,
+                                    'filename': file_data.get('name'),
+                                    'size': file_data.get('size')
+                                })
+                                
+                                logger.info(
+                                    "File encrypted and stored",
+                                    session_id=session_id,
+                                    file_id=file_id,
+                                    filename=file_data.get('name')
+                                )
+                            except Exception as file_error:
+                                logger.error(
+                                    "Failed to encrypt file",
+                                    error=str(file_error),
+                                    filename=file_data.get('name')
+                                )
+                        
+                        # Store temporary encryption key in session metadata for decryption
+                        # NOTE: This is a simplified approach. In production, use better key management.
+                        session_metadata['temp_encryption_key'] = temp_session_key.hex()
+                        session_metadata['files_uploaded'] = files_uploaded
+                        
+                        # Update session metadata with encryption key
+                        with db_manager.get_cursor() as meta_cursor:
+                            meta_cursor.execute(
+                                "UPDATE sessions SET metadata = %s WHERE session_id = %s",
+                                (json.dumps(session_metadata), session_id)
+                            )
+                        
+                        logger.info(
+                            "Files encrypted during session creation",
+                            session_id=session_id,
+                            file_count=len(files_uploaded)
+                        )
+                    
                     # Return session details with public key and key_share
                     return {
                         'session_id': session['session_id'],

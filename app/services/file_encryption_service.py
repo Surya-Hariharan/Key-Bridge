@@ -280,6 +280,76 @@ class FileEncryptionService:
             dict: Access information or None if invalid
         """
         try:
+            # First, check if session uses temporary encryption (files uploaded during creation)
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    "SELECT metadata FROM sessions WHERE session_id = %s",
+                    (session_id,)
+                )
+                session_result = cursor.fetchone()
+                
+                if session_result and session_result['metadata']:
+                    metadata = session_result['metadata']
+                    temp_key_hex = metadata.get('temp_encryption_key')
+                    
+                    if temp_key_hex:
+                        # This session uses temporary encryption
+                        # Just verify the client_half matches the key_share
+                        if client_half_encoded != metadata.get('key_share', ''):
+                            logger.warning(
+                                "Invalid key share for temp-encrypted session",
+                                session_id=session_id
+                            )
+                            return None
+                        
+                        # Use temporary key for decryption
+                        full_key = bytes.fromhex(temp_key_hex)
+                        
+                        # Get file metadata
+                        file_query = """
+                            SELECT 
+                                id, file_path, original_filename, nonce, tag,
+                                file_size_bytes, download_count, max_downloads,
+                                is_deleted
+                            FROM encrypted_files
+                            WHERE session_id = %s
+                        """
+                        file_params = [session_id]
+                        
+                        if file_id:
+                            file_query += " AND id = %s"
+                            file_params.append(file_id)
+                        else:
+                            file_query += " ORDER BY uploaded_at ASC LIMIT 1"
+                        
+                        cursor.execute(file_query, file_params)
+                        file_info = cursor.fetchone()
+                        
+                        if not file_info or file_info['is_deleted']:
+                            logger.warning("File not found or deleted", session_id=session_id)
+                            return None
+                        
+                        logger.info(
+                            "File access granted (temp encryption)",
+                            session_id=session_id,
+                            user_id=user_id,
+                            file_id=file_info['id']
+                        )
+                        
+                        return {
+                            'session_id': session_id,
+                            'file_id': file_info['id'],
+                            'file_path': file_info['file_path'],
+                            'original_filename': file_info['original_filename'],
+                            'file_size': file_info['file_size_bytes'],
+                            'nonce': bytes(file_info['nonce']),
+                            'tag': bytes(file_info['tag']),
+                            'session_key': full_key,
+                            'download_count': file_info['download_count'],
+                            'max_downloads': file_info['max_downloads']
+                        }
+            
+            # Fallback to traditional split-key approach
             # Decode client half
             client_half = SplitKeyManager.decode_client_half_from_email(client_half_encoded)
             
