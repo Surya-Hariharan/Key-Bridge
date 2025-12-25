@@ -1881,11 +1881,12 @@ def create_app():
                 cursor.execute(
                     """
                     SELECT 
-                        file_id, filename, original_filename, file_size,
-                        encrypted_size, content_type, download_count, max_downloads,
-                        uploaded_at, key_expires_at
-                    FROM files
-                    WHERE session_id = %s
+                        id as file_id, original_filename as filename, 
+                        file_size_bytes as file_size, encrypted_size_bytes as encrypted_size, 
+                        content_type, download_count, max_downloads,
+                        uploaded_at, is_deleted
+                    FROM encrypted_files
+                    WHERE session_id = %s AND is_deleted = FALSE
                     ORDER BY uploaded_at ASC
                     """,
                     (session_id,)
@@ -1897,14 +1898,13 @@ def create_app():
                 for f in files:
                     files_list.append({
                         'file_id': f['file_id'],
-                        'filename': f['original_filename'],
+                        'filename': f['filename'],
                         'file_size': f['file_size'],
                         'encrypted_size': f['encrypted_size'],
                         'content_type': f['content_type'],
                         'download_count': f['download_count'],
                         'max_downloads': f['max_downloads'],
                         'uploaded_at': f['uploaded_at'].isoformat() if f['uploaded_at'] else None,
-                        'key_expires_at': f['key_expires_at'].isoformat() if f['key_expires_at'] else None,
                         'downloads_remaining': f['max_downloads'] - f['download_count'] if f['max_downloads'] != -1 else 'unlimited'
                     })
                 

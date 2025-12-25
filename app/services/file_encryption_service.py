@@ -344,17 +344,17 @@ class FileEncryptionService:
                 # Get file metadata
                 file_query = """
                     SELECT 
-                        file_id as id, file_path, original_filename, nonce, tag,
-                        file_size as file_size_bytes, download_count, max_downloads,
-                        FALSE as is_deleted
-                    FROM files
+                        id, file_path, original_filename, nonce, tag,
+                        file_size_bytes, download_count, max_downloads,
+                        is_deleted
+                    FROM encrypted_files
                     WHERE session_id = %s
                 """
                 file_params = [session_id]
                 
                 # Filter by file_id if provided
                 if file_id:
-                    file_query += " AND file_id = %s"
+                    file_query += " AND id = %s"
                     file_params.append(file_id)
                 else:
                     # Get first file if no specific file requested (backwards compatibility)
@@ -366,6 +366,10 @@ class FileEncryptionService:
                 
                 if not file_info:
                     logger.warning("File not found", session_id=session_id, file_id=file_id)
+                    return None
+                
+                if file_info['is_deleted']:
+                    logger.warning("File has been deleted", session_id=session_id)
                     return None
                 
                 # Check download limit
@@ -454,25 +458,27 @@ class FileEncryptionService:
             plaintext = aesgcm.decrypt(nonce, ciphertext_with_tag, None)
             
             # Update download counter
-            with db_manager.get_cursor() as cursor:
-                if file_id:
-                    cursor.execute(
-                        """
-                        UPDATE files
+            with db_manager.getencrypted_files
                         SET download_count = download_count + 1,
-                            last_downloaded_at = %s
-                        WHERE file_id = %s
+                            last_downloaded_at = %s,
+                            last_downloaded_by = %s
+                        WHERE id = %s
                         """,
-                        (datetime.now(timezone.utc), file_id)
+                        (datetime.now(timezone.utc), user_id, file_id)
                     )
                 else:
                     # Fallback: update by session_id (backwards compatibility)
                     cursor.execute(
                         """
-                        UPDATE files
+                        UPDATE encrypted_files
                         SET download_count = download_count + 1,
-                            last_downloaded_at = %s
+                            last_downloaded_at = %s,
+                            last_downloaded_by = %s
                         WHERE session_id = %s
+                        ORDER BY uploaded_at ASC
+                        LIMIT 1
+                        """,
+                        (datetime.now(timezone.utc), user_id
                         ORDER BY uploaded_at ASC
                         LIMIT 1
                         """,

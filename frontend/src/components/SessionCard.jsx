@@ -593,11 +593,13 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
           )}
 
           {/* Files Section - Show all files in the session */}
-          {(isSender || isReceiver) && session.status === 'ACTIVE' && (
+          {(isSender || isReceiver) && (
             <div className="mt-4 p-4 bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-2 border-blue-500/40 rounded-lg">
               <div className="flex items-center gap-2 mb-3">
                 <FiFile className="text-blue-400 text-xl" />
-                <span className="font-bold text-blue-300 text-lg">Session Files</span>
+                <span className="font-bold text-blue-300 text-lg">
+                  Session Files {isSender && '(Your Uploads)'}
+                </span>
               </div>
               
               {loadingFiles ? (
@@ -636,7 +638,8 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                           </div>
                         </div>
                         
-                        {isReceiver && (
+                        {/* Show download button for receivers in ACTIVE state, info for senders */}
+                        {isReceiver && session.status === 'ACTIVE' ? (
                           <button
                             onClick={() => handleDownloadFile(file)}
                             disabled={loading || (file.max_downloads !== -1 && file.download_count >= file.max_downloads)}
@@ -646,6 +649,15 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                             <FiDownload />
                             Download
                           </button>
+                        ) : isSender ? (
+                          <div className="text-xs text-gray-400 text-right">
+                            <div>Uploaded to session</div>
+                            <div className="text-green-400 font-semibold">✓ Available for receiver</div>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-yellow-400">
+                            Join session to download
+                          </div>
                         )}
                       </div>
                     </motion.div>
