@@ -262,7 +262,8 @@ class FileEncryptionService:
     def access_file_with_key(
         session_id: str,
         user_id: str,
-        client_half_encoded: str
+        client_half_encoded: str,
+        file_id: str = None  # NEW: Optional specific file ID
     ) -> Optional[Dict[str, Any]]:
         """
         Access encrypted file by providing client key half.
@@ -273,6 +274,7 @@ class FileEncryptionService:
             session_id: Session UUID
             user_id: Requesting user ID
             client_half_encoded: Base64url-encoded client key half
+            file_id: Optional specific file ID (for multi-file sessions)
             
         Returns:
             dict: Access information or None if invalid
@@ -340,26 +342,30 @@ class FileEncryptionService:
                 )
                 
                 # Get file metadata
-                cursor.execute(
-                    """
+                file_query = """
                     SELECT 
-                        id, file_path, original_filename, nonce, tag,
-                        file_size_bytes, download_count, max_downloads,
-                        is_deleted
-                    FROM encrypted_files
+                        file_id as id, file_path, original_filename, nonce, tag,
+                        file_size as file_size_bytes, download_count, max_downloads,
+                        FALSE as is_deleted
+                    FROM files
                     WHERE session_id = %s
-                    """,
-                    (session_id,)
-                )
+                """
+                file_params = [session_id]
+                
+                # Filter by file_id if provided
+                if file_id:
+                    file_query += " AND file_id = %s"
+                    file_params.append(file_id)
+                else:
+                    # Get first file if no specific file requested (backwards compatibility)
+                    file_query += " ORDER BY uploaded_at ASC LIMIT 1"
+                
+                cursor.execute(file_query, file_params)
                 
                 file_info = cursor.fetchone()
                 
                 if not file_info:
-                    logger.warning("Encrypted file not found", session_id=session_id)
-                    return None
-                
-                if file_info['is_deleted']:
-                    logger.warning("File has been deleted", session_id=session_id)
+                    logger.warning("File not found", session_id=session_id, file_id=file_id)
                     return None
                 
                 # Check download limit
@@ -404,7 +410,8 @@ class FileEncryptionService:
         session_key: bytes,
         nonce: bytes,
         tag: bytes,
-        file_path: str
+        file_path: str,
+        file_id: str = None  # NEW: File ID to update download count
     ) -> Optional[bytes]:
         """
         Download and decrypt file.
@@ -416,6 +423,7 @@ class FileEncryptionService:
             nonce: Encryption nonce
             tag: Authentication tag
             file_path: Path to encrypted file
+            file_id: File ID to update download count
             
         Returns:
             bytes: Decrypted file data or None
@@ -447,16 +455,29 @@ class FileEncryptionService:
             
             # Update download counter
             with db_manager.get_cursor() as cursor:
-                cursor.execute(
-                    """
-                    UPDATE encrypted_files
-                    SET download_count = download_count + 1,
-                        last_downloaded_at = %s,
-                        last_downloaded_by = %s
-                    WHERE session_id = %s
-                    """,
-                    (datetime.now(timezone.utc), user_id, session_id)
-                )
+                if file_id:
+                    cursor.execute(
+                        """
+                        UPDATE files
+                        SET download_count = download_count + 1,
+                            last_downloaded_at = %s
+                        WHERE file_id = %s
+                        """,
+                        (datetime.now(timezone.utc), file_id)
+                    )
+                else:
+                    # Fallback: update by session_id (backwards compatibility)
+                    cursor.execute(
+                        """
+                        UPDATE files
+                        SET download_count = download_count + 1,
+                            last_downloaded_at = %s
+                        WHERE session_id = %s
+                        ORDER BY uploaded_at ASC
+                        LIMIT 1
+                        """,
+                        (datetime.now(timezone.utc), session_id)
+                    )
             
             logger.info(
                 "File decrypted successfully",

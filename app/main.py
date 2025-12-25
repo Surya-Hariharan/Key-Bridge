@@ -1792,13 +1792,19 @@ def create_app():
             if not data or 'client_key_half' not in data:
                 return jsonify({'error': 'client_key_half required'}), 400
             
+            # Get file_id from request (required for multi-file support)
+            file_id = data.get('file_id')
+            if not file_id:
+                return jsonify({'error': 'file_id required'}), 400
+            
             client_half_encoded = data['client_key_half']
             
             # Validate and get access
             access_info = FileEncryptionService.access_file_with_key(
                 session_id=session_id,
                 user_id=g.user_id,
-                client_half_encoded=client_half_encoded
+                client_half_encoded=client_half_encoded,
+                file_id=file_id  # NEW: Pass specific file_id
             )
             
             if not access_info:
@@ -1811,7 +1817,7 @@ def create_app():
                     session_id=session_id,
                     ip_address=request.remote_addr,
                     user_agent=request.headers.get('User-Agent'),
-                    metadata={'reason': 'Invalid key or expired'}
+                    metadata={'reason': 'Invalid key or expired', 'file_id': file_id}
                 )
                 
                 return jsonify({'error': 'Access denied - invalid key or expired'}), 403
@@ -1833,12 +1839,13 @@ def create_app():
             # Store session key in Flask session for download
             # (In production, use secure token or temporary cache)
             from flask import session as flask_session
-            flask_session[f'file_access_{session_id}'] = {
+            flask_session[f'file_access_{file_id}'] = {
                 'session_key': access_info['session_key'].hex(),
                 'nonce': access_info['nonce'].hex(),
                 'tag': access_info['tag'].hex(),
                 'file_path': access_info['file_path'],
-                'filename': access_info['original_filename']
+                'filename': access_info['original_filename'],
+                'session_id': session_id
             }
             
             return jsonify({
@@ -1856,9 +1863,64 @@ def create_app():
             logger.error("Access file endpoint error", error=str(e))
             return jsonify({'error': 'File access failed'}), 500
     
-    @app.route('/sessions/<session_id>/download', methods=['GET'])
+    @app.route('/sessions/<session_id>/files', methods=['GET'])
     @require_auth
-    def download_file(session_id):
+    def get_session_files(session_id):
+        """
+        Get all files associated with a session.
+        """
+        try:
+            # Check session access
+            session = SessionService.get_session_status(session_id, g.user_id)
+            
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            # Get files from database
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT 
+                        file_id, filename, original_filename, file_size,
+                        encrypted_size, content_type, download_count, max_downloads,
+                        uploaded_at, key_expires_at
+                    FROM files
+                    WHERE session_id = %s
+                    ORDER BY uploaded_at ASC
+                    """,
+                    (session_id,)
+                )
+                
+                files = cursor.fetchall()
+                
+                files_list = []
+                for f in files:
+                    files_list.append({
+                        'file_id': f['file_id'],
+                        'filename': f['original_filename'],
+                        'file_size': f['file_size'],
+                        'encrypted_size': f['encrypted_size'],
+                        'content_type': f['content_type'],
+                        'download_count': f['download_count'],
+                        'max_downloads': f['max_downloads'],
+                        'uploaded_at': f['uploaded_at'].isoformat() if f['uploaded_at'] else None,
+                        'key_expires_at': f['key_expires_at'].isoformat() if f['key_expires_at'] else None,
+                        'downloads_remaining': f['max_downloads'] - f['download_count'] if f['max_downloads'] != -1 else 'unlimited'
+                    })
+                
+                return jsonify({
+                    'session_id': session_id,
+                    'files': files_list,
+                    'total_files': len(files_list)
+                }), 200
+                
+        except Exception as e:
+            logger.error("Get session files error", error=str(e), session_id=session_id)
+            return jsonify({'error': 'Failed to retrieve files'}), 500
+    
+    @app.route('/sessions/<session_id>/download/<file_id>', methods=['GET'])
+    @require_auth
+    def download_file(session_id, file_id):
         """
         Download and decrypt file after access granted.
         Requires prior access grant.
@@ -1873,11 +1935,15 @@ def create_app():
             from io import BytesIO
             
             # Check if access was granted
-            access_key = f'file_access_{session_id}'
+            access_key = f'file_access_{file_id}'
             if access_key not in flask_session:
                 return jsonify({'error': 'Access not granted - call /access first'}), 403
             
             access_info = flask_session[access_key]
+            
+            # Verify session_id matches
+            if access_info.get('session_id') != session_id:
+                return jsonify({'error': 'Session mismatch'}), 403
             
             # Convert back from hex
             session_key = bytes.fromhex(access_info['session_key'])
@@ -1891,7 +1957,8 @@ def create_app():
                 session_key=session_key,
                 nonce=nonce,
                 tag=tag,
-                file_path=access_info['file_path']
+                file_path=access_info['file_path'],
+                file_id=file_id  # NEW: Pass file_id
             )
             
             if not plaintext:
@@ -1906,6 +1973,7 @@ def create_app():
                 resource_type='encrypted_file',
                 user_id=g.user_id,
                 session_id=session_id,
+                resource_id=file_id,
                 ip_address=request.remote_addr,
                 user_agent=request.headers.get('User-Agent'),
                 metadata={'filename': access_info['filename']}

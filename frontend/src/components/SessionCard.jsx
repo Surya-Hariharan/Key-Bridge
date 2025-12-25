@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { FiClock, FiUser, FiMail, FiDownload, FiPause, FiPlay, FiChevronDown, FiChevronUp, FiKey, FiAlertTriangle, FiCopy, FiEye, FiEyeOff, FiTrash2 } from 'react-icons/fi'
+import { FiClock, FiUser, FiMail, FiDownload, FiPause, FiPlay, FiChevronDown, FiChevronUp, FiKey, FiAlertTriangle, FiCopy, FiEye, FiEyeOff, FiTrash2, FiFile } from 'react-icons/fi'
 import { sessionAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
@@ -12,6 +12,8 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   const [keyShare, setKeyShare] = useState(null)
   const [showKeyShare, setShowKeyShare] = useState(false)
   const [loadingKeyShare, setLoadingKeyShare] = useState(false)
+  const [files, setFiles] = useState([])
+  const [loadingFiles, setLoadingFiles] = useState(false)
   const { user } = useAuthStore()
 
   const getStatusColor = (status) => {
@@ -80,6 +82,57 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
       toast.error('Failed to download file')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleDownloadFile = async (file) => {
+    // Get key from user or use server approach
+    const keyToUse = keyShare?.key_share || prompt('Enter the Shared Secret Key from your email:')
+    
+    if (!keyToUse) {
+      toast.error('Shared secret key is required to download files')
+      return
+    }
+
+    setLoading(true)
+    try {
+      // First, request access to the file
+      await sessionAPI.accessFile(session.session_id, file.file_id, keyToUse)
+      
+      // Then download the file
+      const response = await sessionAPI.downloadFile(session.session_id, file.file_id)
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', file.filename || 'download')
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      
+      toast.success(`${file.filename} downloaded successfully!`)
+      
+      // Refresh files to update download count
+      fetchFiles()
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to download file'
+      toast.error(errorMsg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchFiles = async () => {
+    if (!expanded || files.length > 0) return
+    
+    setLoadingFiles(true)
+    try {
+      const response = await sessionAPI.getFiles(session.session_id)
+      setFiles(response.data.files || [])
+    } catch (error) {
+      console.error('Failed to fetch files:', error)
+      toast.error('Failed to load files')
+    } finally {
+      setLoadingFiles(false)
     }
   }
 
@@ -168,6 +221,13 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   const isReceiver = session.receiver_id === user?.id || session.receiver_email === user?.email
   const isSender = session.sender_id === user?.id || session.sender_email === user?.email
   const isServerApproach = session.approach === 'server'
+
+  // Fetch files when expanded
+  useEffect(() => {
+    if (expanded && files.length === 0) {
+      fetchFiles()
+    }
+  }, [expanded])
 
   // Enhanced debug logging
   console.log('🔍 SessionCard Debug:', {
@@ -528,6 +588,69 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                     )}
                   </div>
                 </motion.div>
+              )}
+            </div>
+          )}
+
+          {/* Files Section - Show all files in the session */}
+          {(isSender || isReceiver) && session.status === 'ACTIVE' && (
+            <div className="mt-4 p-4 bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-2 border-blue-500/40 rounded-lg">
+              <div className="flex items-center gap-2 mb-3">
+                <FiFile className="text-blue-400 text-xl" />
+                <span className="font-bold text-blue-300 text-lg">Session Files</span>
+              </div>
+              
+              {loadingFiles ? (
+                <div className="flex justify-center py-4">
+                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500" />
+                </div>
+              ) : files.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-4">No files uploaded yet</p>
+              ) : (
+                <div className="space-y-3">
+                  {files.map((file, index) => (
+                    <motion.div
+                      key={file.file_id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.05 }}
+                      className="bg-gray-900/50 border border-blue-500/30 rounded-lg p-4"
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2">
+                            <FiFile className="text-blue-400 flex-shrink-0" />
+                            <h4 className="text-sm font-semibold text-white truncate" title={file.filename}>
+                              {file.filename}
+                            </h4>
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-400">
+                            <div>Size: {(file.file_size / 1024).toFixed(2)} KB</div>
+                            <div>Type: {file.content_type || 'Unknown'}</div>
+                            <div>Downloaded: {file.download_count} times</div>
+                            <div>
+                              {file.max_downloads === -1 
+                                ? 'Unlimited downloads' 
+                                : `${file.downloads_remaining} downloads left`}
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {isReceiver && (
+                          <button
+                            onClick={() => handleDownloadFile(file)}
+                            disabled={loading || (file.max_downloads !== -1 && file.download_count >= file.max_downloads)}
+                            className="px-4 py-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap"
+                            title={file.max_downloads !== -1 && file.download_count >= file.max_downloads ? 'Download limit reached' : 'Download this file'}
+                          >
+                            <FiDownload />
+                            Download
+                          </button>
+                        )}
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
               )}
             </div>
           )}

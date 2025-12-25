@@ -279,6 +279,35 @@ export const sessionAPI = {
   getCryptoStatus: (sessionId) => api.get(`/internal/sessions/${sessionId}/crypto-status`),
   
   /**
+   * Get all files in a session
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} { session_id, files: [], total_files: number }
+   */
+  getFiles: (sessionId) => api.get(`/sessions/${sessionId}/files`),
+  
+  /**
+   * Access specific encrypted file (provide client key half)
+   * @param {string} sessionId - Session UUID
+   * @param {string} fileId - File UUID
+   * @param {string} clientKeyHalf - Client key half (from OOB email)
+   * @returns {Promise} Access granted message with file details
+   */
+  accessFile: (sessionId, fileId, clientKeyHalf) => api.post(`/sessions/${sessionId}/access`, { 
+    file_id: fileId,
+    client_key_half: clientKeyHalf 
+  }),
+  
+  /**
+   * Download specific encrypted file (after access granted)
+   * @param {string} sessionId - Session UUID
+   * @param {string} fileId - File UUID
+   * @returns {Promise} File blob
+   */
+  downloadFile: (sessionId, fileId) => api.get(`/sessions/${sessionId}/download/${fileId}`, {
+    responseType: 'blob',
+  }),
+  
+  /**
    * Validate session cryptographic integrity
    * @param {string} sessionId - Session UUID
    * @param {Object} data - { checksum, verification_data }
