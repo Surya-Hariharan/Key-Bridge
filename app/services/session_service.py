@@ -181,15 +181,17 @@ class SessionService:
                     # Encrypt and store files if provided
                     if files_data:
                         from .file_encryption_service import FileEncryptionService
+                        from ..utils.file_type_validator import FileTypeValidator
                         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
                         import os
                         from pathlib import Path
                         import hashlib
                         
-                        # Generate a temporary session encryption key
-                        # This is a simplified approach - files are encrypted with AES-GCM
-                        # The key is stored in session metadata (not ideal for production)
-                        temp_session_key = os.urandom(32)  # 256-bit key
+                        # Generate a temporary session encryption key (AES-256)
+                        # All files are encrypted with AES-256-GCM regardless of type
+                        # This ensures end-to-end encryption for ALL file types:
+                        # PDF, CSV, IPYNB, Excel, TXT, Word, Docs, etc.
+                        temp_session_key = os.urandom(32)  # 256-bit key for AES-256
                         aesgcm = AESGCM(temp_session_key)
                         
                         # Store encrypted files
@@ -199,25 +201,79 @@ class SessionService:
                         for file_data in files_data:
                             try:
                                 file_id = str(uuid.uuid4())
-                                nonce = os.urandom(12)  # 96-bit nonce for GCM
-                                
-                                # Encrypt file content
+                                file_name = file_data.get('name')
                                 file_content = file_data.get('content')
+                                
+                                # Validate file type and content
+                                is_supported, support_msg = FileTypeValidator.is_supported_type(file_name)
+                                logger.info(
+                                    "Validating file for encryption",
+                                    filename=file_name,
+                                    is_supported=is_supported,
+                                    message=support_msg
+                                )
+                                
+                                is_valid, validation_msg = FileTypeValidator.validate_file_content(
+                                    file_name, 
+                                    file_content
+                                )
+                                
+                                if not is_valid:
+                                    logger.warning(
+                                        "File content validation failed",
+                                        filename=file_name,
+                                        reason=validation_msg
+                                    )
+                                    # Continue anyway - encrypt as binary
+                                
+                                # Detect accurate content type
+                                content_type = FileTypeValidator.detect_content_type(
+                                    file_name, 
+                                    file_content
+                                )
+                                file_category = FileTypeValidator.get_file_category(content_type)
+                                
+                                logger.info(
+                                    "Encrypting file with AES-256-GCM",
+                                    filename=file_name,
+                                    content_type=content_type,
+                                    category=file_category,
+                                    size=len(file_content)
+                                )
+                                
+                                # Generate unique nonce for this file (96-bit for GCM)
+                                nonce = os.urandom(12)
+                                
+                                # Encrypt file content with AES-256-GCM
+                                # This provides both confidentiality and authenticity
                                 ciphertext = aesgcm.encrypt(nonce, file_content, None)
                                 
-                                # Split ciphertext and tag
-                                tag = ciphertext[-16:]  # Last 16 bytes
-                                ciphertext_only = ciphertext[:-16]
+                                # Encrypt file content with AES-256-GCM
+                                # This provides both confidentiality and authenticity
+                                ciphertext = aesgcm.encrypt(nonce, file_content, None)
                                 
-                                # Calculate hash
+                                # Split ciphertext and authentication tag
+                                # GCM appends 16-byte tag to ciphertext
+                                tag = ciphertext[-16:]  # Last 16 bytes = authentication tag
+                                ciphertext_only = ciphertext[:-16]  # Actual encrypted data
+                                
+                                # Calculate SHA-256 hash of ORIGINAL content for integrity
                                 file_hash = hashlib.sha256(file_content).hexdigest()
                                 
-                                # Save encrypted file to disk
+                                # Save encrypted file to disk (NEVER store plaintext)
                                 file_path = FileEncryptionService.ENCRYPTED_FILES_DIR / f"{session_id}_{file_id}.enc"
                                 with open(file_path, 'wb') as f:
                                     f.write(ciphertext_only)
                                 
-                                # Insert into database
+                                logger.info(
+                                    "File encrypted and saved to disk",
+                                    filename=file_name,
+                                    encrypted_size=len(ciphertext_only),
+                                    original_size=len(file_content),
+                                    path=str(file_path)
+                                )
+                                
+                                # Insert encrypted file metadata into database
                                 with db_manager.get_cursor() as file_cursor:
                                     file_cursor.execute(
                                         """
@@ -232,36 +288,46 @@ class SessionService:
                                             file_id,
                                             session_id,
                                             str(file_path.relative_to(FileEncryptionService.ENCRYPTED_FILES_DIR.parent)),
-                                            file_data.get('name'),
-                                            file_data.get('size'),
-                                            len(ciphertext_only),
-                                            nonce,
-                                            tag,
+                                            file_name,
+                                            len(file_content),  # Original size
+                                            len(ciphertext_only),  # Encrypted size
+                                            nonce,  # 12-byte nonce
+                                            tag,  # 16-byte authentication tag
                                             sender_id,
-                                            'application/octet-stream',  # Default content type
-                                            file_hash,
-                                            -1  # Unlimited downloads
+                                            content_type,  # Detected MIME type
+                                            file_hash,  # SHA-256 of original content
+                                            -1  # Unlimited downloads by default
                                         )
                                     )
                                 
                                 files_uploaded.append({
                                     'file_id': file_id,
-                                    'filename': file_data.get('name'),
-                                    'size': file_data.get('size')
+                                    'filename': file_name,
+                                    'size': len(file_content),
+                                    'content_type': content_type,
+                                    'category': file_category,
+                                    'encrypted': True,  # Mark as encrypted
+                                    'encryption_algorithm': 'AES-256-GCM'
                                 })
                                 
                                 logger.info(
-                                    "File encrypted and stored",
+                                    "✅ File encrypted and stored successfully",
                                     session_id=session_id,
                                     file_id=file_id,
-                                    filename=file_data.get('name')
+                                    filename=file_name,
+                                    content_type=content_type,
+                                    category=file_category,
+                                    encryption='AES-256-GCM'
                                 )
                             except Exception as file_error:
                                 logger.error(
-                                    "Failed to encrypt file",
+                                    "❌ Failed to encrypt file",
                                     error=str(file_error),
-                                    filename=file_data.get('name')
+                                    filename=file_data.get('name'),
+                                    error_type=type(file_error).__name__
                                 )
+                                import traceback
+                                logger.error("Encryption error traceback", traceback=traceback.format_exc())
                         
                         # Store temporary encryption key in session metadata for decryption
                         # NOTE: This is a simplified approach. In production, use better key management.

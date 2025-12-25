@@ -1688,11 +1688,57 @@ def create_app():
             if file.filename == '':
                 return jsonify({'error': 'No file selected'}), 400
             
+            # Validate and detect file type
+            from app.utils.file_type_validator import FileTypeValidator
+            
+            is_supported, support_msg = FileTypeValidator.is_supported_type(file.filename)
+            logger.info(
+                "File upload requested",
+                filename=file.filename,
+                is_supported=is_supported,
+                message=support_msg
+            )
+            
             # Read file data
             file_data = file.read()
             
             if len(file_data) == 0:
                 return jsonify({'error': 'File is empty'}), 400
+            
+            # Validate file content
+            is_valid, validation_msg = FileTypeValidator.validate_file_content(
+                file.filename,
+                file_data
+            )
+            
+            if not is_valid:
+                logger.warning(
+                    "File validation warning",
+                    filename=file.filename,
+                    reason=validation_msg
+                )
+                # Continue anyway - will encrypt as binary
+            
+            # Detect accurate content type
+            detected_content_type = FileTypeValidator.detect_content_type(
+                file.filename,
+                file_data
+            )
+            
+            # Use detected type if browser type is generic
+            content_type = detected_content_type if (
+                not file.content_type or 
+                file.content_type == 'application/octet-stream'
+            ) else file.content_type
+            
+            logger.info(
+                "File validated for encryption",
+                filename=file.filename,
+                size=len(file_data),
+                content_type=content_type,
+                browser_type=file.content_type,
+                detected_type=detected_content_type
+            )
             
             # Get upload parameters
             max_downloads = int(request.form.get('max_downloads', -1))
@@ -1714,7 +1760,8 @@ def create_app():
             if not public_keys or not public_keys['public_b']:
                 return jsonify({'error': 'Session crypto not complete - receiver must activate first'}), 400
             
-            # Upload and encrypt
+            # Upload and encrypt with AES-256-GCM
+            # All file types (PDF, CSV, IPYNB, Excel, Word, TXT, etc.) are encrypted
             result = FileEncryptionService.upload_and_encrypt_file(
                 session_id=session_id,
                 user_id=g.user_id,
@@ -1722,7 +1769,7 @@ def create_app():
                 peer_public_key=public_keys['public_b'],
                 file_data=file_data,
                 original_filename=secure_filename(file.filename),
-                content_type=file.content_type,
+                content_type=content_type,  # Detected accurate content type
                 max_downloads=max_downloads,
                 key_expiry_hours=key_expiry_hours
             )

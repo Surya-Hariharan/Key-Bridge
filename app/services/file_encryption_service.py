@@ -1,6 +1,11 @@
 """
 File encryption service with split-key security
 Handles file upload, encryption, storage, and decryption
+
+ALL FILES ARE ENCRYPTED WITH AES-256-GCM:
+- PDF, CSV, IPYNB, Excel, TXT, Word, Docs, and all other file types
+- Files are NEVER stored in plain text
+- Industry-standard encryption with authenticated encryption
 """
 
 import os
@@ -13,6 +18,7 @@ import structlog
 
 from ..database import db_manager
 from ..utils.split_key import SplitKeyManager, KeyFragmentExpiry
+from ..utils.file_type_validator import FileTypeValidator
 from .crypto_enforcement_service import CryptoEnforcementService
 
 logger = structlog.get_logger(__name__)
@@ -78,18 +84,39 @@ class FileEncryptionService:
         try:
             FileEncryptionService.ensure_storage_directory()
             
-            # Calculate file hash for integrity
+            # Validate and detect file type
+            is_supported, support_msg = FileTypeValidator.is_supported_type(original_filename)
+            is_valid, validation_msg = FileTypeValidator.validate_file_content(
+                original_filename,
+                file_data
+            )
+            
+            # Detect accurate content type if not provided
+            if not content_type or content_type == 'application/octet-stream':
+                content_type = FileTypeValidator.detect_content_type(
+                    original_filename,
+                    file_data
+                )
+            
+            file_category = FileTypeValidator.get_file_category(content_type)
+            
+            # Calculate file hash for integrity verification
             file_hash = hashlib.sha256(file_data).hexdigest()
             file_size = len(file_data)
             
             logger.info(
-                "Starting file encryption",
+                "Starting DH-based file encryption (AES-256-GCM)",
                 session_id=session_id,
+                filename=original_filename,
                 file_size=file_size,
-                filename=original_filename
+                content_type=content_type,
+                category=file_category,
+                is_supported=is_supported,
+                is_valid=is_valid
             )
             
-            # Encrypt file using crypto enforcement service
+            # Encrypt file using crypto enforcement service with DH-derived key
+            # This uses AES-256-GCM with key derived from Diffie-Hellman exchange
             encrypted_result = CryptoEnforcementService.encrypt_file_for_session(
                 session_id=session_id,
                 private_key=private_key,
