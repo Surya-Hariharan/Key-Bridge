@@ -6,7 +6,13 @@ Ensures all supported file types are properly identified and encrypted.
 import mimetypes
 from pathlib import Path
 from typing import Optional, Tuple
-import magic  # python-magic for accurate file type detection
+
+# Optional: python-magic for accurate file type detection via magic numbers
+try:
+    import magic
+    HAS_MAGIC = True
+except ImportError:
+    HAS_MAGIC = False
 
 # Supported file types with their MIME types
 SUPPORTED_FILE_TYPES = {
@@ -81,15 +87,15 @@ class FileTypeValidator:
             if not content_type:
                 content_type = 'application/octet-stream'
         
-        # If file data provided, verify with magic numbers
-        if file_data:
+        # If file data provided, verify with magic numbers (if available)
+        if file_data and HAS_MAGIC:
             try:
                 detected_type = magic.from_buffer(file_data, mime=True)
                 # Use magic detection if it's more specific
                 if detected_type and detected_type != 'application/octet-stream':
                     content_type = detected_type
             except:
-                # If python-magic not available, use extension-based
+                # If magic detection fails, use extension-based
                 pass
         
         return content_type
