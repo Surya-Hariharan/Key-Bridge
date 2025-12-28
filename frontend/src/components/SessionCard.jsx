@@ -122,12 +122,15 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   }
 
   const fetchFiles = async () => {
-    if (!expanded || files.length > 0) return
+    // Always fetch files when expanded, don't skip if files already loaded
+    // This ensures we get the latest file list
+    if (!expanded) return
     
     setLoadingFiles(true)
     try {
       const response = await sessionAPI.getFiles(session.session_id)
       setFiles(response.data.files || [])
+      console.log(`✅ Fetched ${response.data.files?.length || 0} files for session ${session.session_id}`)
     } catch (error) {
       console.error('Failed to fetch files:', error)
       toast.error('Failed to load files')
@@ -224,7 +227,7 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
 
   // Fetch files when expanded
   useEffect(() => {
-    if (expanded && files.length === 0) {
+    if (expanded) {
       fetchFiles()
     }
   }, [expanded])

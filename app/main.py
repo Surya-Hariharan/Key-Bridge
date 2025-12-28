@@ -894,9 +894,11 @@ def create_app():
             # Log successful deletion
             AuditLogger.log_event(
                 action='SESSION_DELETED',
+                resource_type='session',
                 user_id=g.user_id,
                 session_id=session_id,
-                details={'reason': reason, 'is_admin': is_admin},
+                resource_id=session_id,
+                metadata={'reason': reason, 'is_admin': is_admin},
                 ip_address=request.remote_addr,
                 user_agent=request.headers.get('User-Agent')
             )
@@ -951,8 +953,9 @@ def create_app():
             # Log bulk deletion
             AuditLogger.log_event(
                 action='SESSIONS_BULK_DELETED',
+                resource_type='session',
                 user_id=g.user_id,
-                details={
+                metadata={
                     'total': result['total'],
                     'successful': result['successful'],
                     'failed': result['failed'],
