@@ -474,11 +474,11 @@ class SessionService:
         reason: str
     ) -> bool:
         """
-        Suspend a session (sender only).
+        Suspend a session (sender or receiver).
         
         Args:
             session_id: Session ID
-            user_id: ID of user suspending session
+            user_id: ID of user suspending session (sender or receiver)
             reason: Reason for suspension
             
         Returns:
@@ -486,9 +486,9 @@ class SessionService:
         """
         try:
             with db_manager.get_cursor() as cursor:
-                # Check authorization
+                # Check authorization (both sender and receiver can suspend)
                 cursor.execute(
-                    "SELECT sender_id, status FROM sessions WHERE session_id = %s",
+                    "SELECT sender_id, receiver_id, status FROM sessions WHERE session_id = %s",
                     (session_id,)
                 )
                 session = cursor.fetchone()
@@ -497,9 +497,10 @@ class SessionService:
                     logger.warning("Session not found", session_id=session_id)
                     return False
                 
-                if session['sender_id'] != user_id:
+                # Allow both sender and receiver to suspend the session
+                if session['sender_id'] != user_id and session['receiver_id'] != user_id:
                     logger.warning(
-                        "Only sender can suspend session",
+                        "Only sender or receiver can suspend session",
                         session_id=session_id,
                         user_id=user_id
                     )

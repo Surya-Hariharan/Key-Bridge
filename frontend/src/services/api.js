@@ -183,7 +183,7 @@ export const sessionAPI = {
   getStatus: (sessionId) => api.get(`/sessions/${sessionId}/status`),
   
   /**
-   * Suspend a session (sender only)
+   * Suspend a session (sender or receiver)
    * @param {string} sessionId - Session UUID
    * @param {string} reason - Suspension reason
    * @returns {Promise} Success message

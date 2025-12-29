@@ -823,7 +823,7 @@ def create_app():
     @app.route('/sessions/<session_id>/suspend', methods=['POST'])
     @require_auth
     def suspend_session(session_id):
-        """Suspend a session (sender only)."""
+        """Suspend a session (sender or receiver)."""
         try:
             data = request.get_json()
             reason = data.get('reason', 'No reason provided') if data else 'No reason provided'
