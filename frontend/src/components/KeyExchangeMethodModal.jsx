@@ -1,38 +1,46 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiX, FiMail, FiAlertTriangle, FiShield, FiLock, FiUnlock } from 'react-icons/fi'
-import { useEffect } from 'react'
+import { useEffect, useCallback } from 'react'
 
 const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
   // Prevent body scroll when modal is open
   useEffect(() => {
-    document.body.classList.add('modal-open')
+    document.body.style.overflow = 'hidden'
     return () => {
-      document.body.classList.remove('modal-open')
+      document.body.style.overflow = 'unset'
     }
   }, [])
 
-  const handleSelectSecure = () => {
+  const handleSelectSecure = useCallback(() => {
     onSelectMethod(true) // send_via_email = true
-  }
+    onClose()
+  }, [onSelectMethod, onClose])
 
-  const handleSelectInsecure = () => {
+  const handleSelectInsecure = useCallback(() => {
     onSelectMethod(false) // send_via_email = false
-  }
+    onClose()
+  }, [onSelectMethod, onClose])
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
+      <div 
+        className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" 
+        onClick={onClose}
+        style={{ willChange: 'opacity' }}
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="bg-gray-900/95 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl w-full max-w-3xl my-8 max-h-[90vh] flex flex-col"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 20 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="bg-gray-900 border border-purple-500/30 rounded-xl shadow-2xl w-full max-w-2xl my-8 max-h-[85vh] flex flex-col"
           onClick={(e) => e.stopPropagation()}
+          style={{ willChange: 'transform, opacity' }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-purple-500/20">
+          <div className="flex items-center justify-between p-5 border-b border-purple-500/20">
             <div>
-              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
                 <FiShield className="text-purple-400" />
                 Choose Key Exchange Method
               </h2>
@@ -49,7 +57,7 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
           </div>
 
           {/* Content */}
-          <div className="p-6 space-y-6 overflow-y-auto flex-1">
+          <div className="p-5 space-y-4 overflow-y-auto flex-1">
             {/* Educational Banner */}
             <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
               <p className="text-sm text-blue-200">
@@ -62,21 +70,21 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
             <div className="grid md:grid-cols-2 gap-4">
               {/* Secure Option */}
               <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.99 }}
                 onClick={handleSelectSecure}
-                className="text-left p-6 bg-gradient-to-br from-green-500/20 to-emerald-500/20 border-2 border-green-500/40 rounded-xl hover:border-green-400/60 transition-all group"
+                className="text-left p-4 bg-gradient-to-br from-green-500/20 to-emerald-500/20 border-2 border-green-500/40 rounded-xl hover:border-green-400/60 transition-colors group"
               >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="p-3 bg-green-500/20 rounded-lg">
-                    <FiMail className="text-green-400 text-2xl" />
+                <div className="flex items-start justify-between mb-3">
+                  <div className="p-2 bg-green-500/20 rounded-lg">
+                    <FiMail className="text-green-400 text-xl" />
                   </div>
-                  <div className="px-3 py-1 bg-green-500/30 text-green-300 text-xs font-bold rounded-full">
+                  <div className="px-2 py-1 bg-green-500/30 text-green-300 text-xs font-bold rounded-full">
                     RECOMMENDED
                   </div>
                 </div>
 
-                <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
                   <FiLock className="text-green-400" />
                   Out-of-Band (OOB) Approach
                 </h3>
@@ -121,21 +129,21 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
 
               {/* Insecure Option */}
               <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.99 }}
                 onClick={handleSelectInsecure}
-                className="text-left p-6 bg-gradient-to-br from-red-500/20 to-orange-500/20 border-2 border-red-500/40 rounded-xl hover:border-red-400/60 transition-all group"
+                className="text-left p-4 bg-gradient-to-br from-red-500/20 to-orange-500/20 border-2 border-red-500/40 rounded-xl hover:border-red-400/60 transition-colors group"
               >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="p-3 bg-red-500/20 rounded-lg">
-                    <FiAlertTriangle className="text-red-400 text-2xl" />
+                <div className="flex items-start justify-between mb-3">
+                  <div className="p-2 bg-red-500/20 rounded-lg">
+                    <FiAlertTriangle className="text-red-400 text-xl" />
                   </div>
-                  <div className="px-3 py-1 bg-orange-500/30 text-orange-300 text-xs font-bold rounded-full">
+                  <div className="px-2 py-1 bg-orange-500/30 text-orange-300 text-xs font-bold rounded-full">
                     FOR DEMO
                   </div>
                 </div>
 
-                <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
                   <FiUnlock className="text-red-400" />
                   Server Approach
                 </h3>
