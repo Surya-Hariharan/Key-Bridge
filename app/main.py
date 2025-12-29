@@ -667,6 +667,14 @@ def create_app():
                 data = request.form.to_dict()
                 files = request.files.getlist('files')
                 
+                logger.info(
+                    "Received session creation request",
+                    content_type=request.content_type,
+                    form_data=data,
+                    files_count=len(files),
+                    files_list=[f.filename for f in files]
+                )
+                
                 # Validate file count
                 max_files = app.config.get('MAX_FILES_PER_SESSION', 10)
                 if len(files) > max_files:

@@ -149,10 +149,16 @@ export const authAPI = {
 export const sessionAPI = {
   /**
    * Create a new session (sender only)
-   * @param {Object} data - { receiver_email, expires_hours?, file_name?, file_size?, encrypted_key?, metadata? }
+   * @param {Object|FormData} data - { receiver_email, expires_hours?, files?, approach?, message? }
    * @returns {Promise} Created session data
    */
-  create: (data) => api.post('/sessions/create', data),
+  create: (data) => {
+    // If FormData, set multipart/form-data header
+    const config = data instanceof FormData 
+      ? { headers: { 'Content-Type': 'multipart/form-data' } }
+      : {}
+    return api.post('/sessions/create', data, config)
+  },
   
   /**
    * Get all sessions for current user

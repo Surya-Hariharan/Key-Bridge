@@ -127,12 +127,23 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
     if (!expanded) return
     
     setLoadingFiles(true)
+    console.log(`🔄 Fetching files for session ${session.session_id}...`)
+    
     try {
       const response = await sessionAPI.getFiles(session.session_id)
-      setFiles(response.data.files || [])
-      console.log(`✅ Fetched ${response.data.files?.length || 0} files for session ${session.session_id}`)
+      const fetchedFiles = response.data.files || []
+      setFiles(fetchedFiles)
+      console.log(`✅ Fetched ${fetchedFiles.length} files for session ${session.session_id}:`, fetchedFiles)
+      
+      if (fetchedFiles.length === 0) {
+        console.warn(`⚠️  No files found for session ${session.session_id}`)
+        console.warn('   Session approach:', session.approach)
+        console.warn('   Session status:', session.status)
+      }
     } catch (error) {
-      console.error('Failed to fetch files:', error)
+      console.error('❌ Failed to fetch files:', error)
+      console.error('   Error response:', error.response?.data)
+      console.error('   Status code:', error.response?.status)
       toast.error('Failed to load files')
     } finally {
       setLoadingFiles(false)

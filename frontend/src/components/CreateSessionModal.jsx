@@ -179,13 +179,30 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       formDataToSend.append('approach', approach)
       
       // Append all files
-      files.forEach(file => {
+      console.log(`📤 Creating session with ${files.length} file(s):`)
+      files.forEach((file, index) => {
+        console.log(`   File ${index + 1}:`, file.name, `(${file.size} bytes)`, file.type)
         formDataToSend.append('files', file)
       })
       
+      // Debug: Log FormData contents
+      console.log('📋 FormData contents:')
+      for (let [key, value] of formDataToSend.entries()) {
+        if (value instanceof File) {
+          console.log(`   ${key}:`, value.name, `(${value.size} bytes)`)
+        } else {
+          console.log(`   ${key}:`, value)
+        }
+      }
+      
+      console.log('📨 Sending session creation request with approach:', approach)
       const response = await sessionAPI.create(formDataToSend)
       const session = response.data.session
       const emailSent = response.data.email_sent
+      
+      console.log('✅ Session created:', session.session_id)
+      console.log('   Files in response:', session.file_count)
+      console.log('   Session data:', session)
       
       // Show appropriate success message based on approach
       if (approach === 'oob') {
@@ -213,6 +230,8 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       })
     } catch (error) {
       const message = error.response?.data?.error || 'Failed to create session'
+      console.error('❌ Session creation failed:', error)
+      console.error('   Error details:', error.response?.data)
       toast.error(message)
       setErrors({ submit: message })
     } finally {
