@@ -5,6 +5,7 @@ import { sessionAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
 import CountdownTimer from './CountdownTimer'
+import ConfirmationModal from './ConfirmationModal'
 
 const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   const [expanded, setExpanded] = useState(false)
@@ -14,6 +15,8 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   const [loadingKeyShare, setLoadingKeyShare] = useState(false)
   const [files, setFiles] = useState([])
   const [loadingFiles, setLoadingFiles] = useState(false)
+  const [showSuspendModal, setShowSuspendModal] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
   const { user } = useAuthStore()
 
   const getStatusColor = (status) => {
@@ -36,8 +39,6 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   }
 
   const handleSuspend = async () => {
-    if (!confirm('Are you sure you want to suspend this session?')) return
-
     setLoading(true)
     try {
       await sessionAPI.suspend(session.session_id)
@@ -51,8 +52,6 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   }
 
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to delete this session? This action cannot be undone.')) return
-
     setLoading(true)
     try {
       await sessionAPI.deleteSession(session.session_id)
@@ -459,7 +458,7 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                 <FiDownload />
               </button>
               <button
-                onClick={handleSuspend}
+                onClick={() => setShowSuspendModal(true)}
                 disabled={loading}
                 className="p-2 bg-gray-800/50 border border-gray-700 rounded-lg text-pink-400 hover:bg-gray-700/50 hover:border-pink-500 transition-all disabled:opacity-50"
                 title="Suspend session"
@@ -470,7 +469,7 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
           )}
           {isSender && !selectionMode && (
             <button
-              onClick={handleDelete}
+              onClick={() => setShowDeleteModal(true)}
               disabled={loading}
               className="p-2 bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 hover:bg-red-500/30 hover:border-red-500 transition-all disabled:opacity-50"
               title="Delete session"
@@ -695,6 +694,29 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
           )}
         </motion.div>
       )}
+
+      {/* Confirmation Modals */}
+      <ConfirmationModal
+        isOpen={showSuspendModal}
+        onClose={() => setShowSuspendModal(false)}
+        onConfirm={handleSuspend}
+        title="Suspend Session"
+        message="Are you sure you want to suspend this session?"
+        type="warning"
+        confirmText="Suspend"
+        cancelText="Cancel"
+      />
+
+      <ConfirmationModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={handleDelete}
+        title="Delete Session"
+        message="Are you sure you want to delete this session? This action cannot be undone."
+        type="danger"
+        confirmText="Delete"
+        cancelText="Cancel"
+      />
     </motion.div>
   )
 }
