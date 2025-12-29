@@ -9,6 +9,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true,  // Enable cookies for Flask session
 })
 
 // Request interceptor to add auth token

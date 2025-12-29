@@ -21,12 +21,19 @@ SUPPORTED_FILE_TYPES = {
     'doc': 'application/msword',
     'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'odt': 'application/vnd.oasis.opendocument.text',
+    'rtf': 'application/rtf',
+    
+    # Presentations
+    'ppt': 'application/vnd.ms-powerpoint',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'odp': 'application/vnd.oasis.opendocument.presentation',
     
     # Spreadsheets
     'xls': 'application/vnd.ms-excel',
     'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'ods': 'application/vnd.oasis.opendocument.spreadsheet',
     'csv': 'text/csv',
+    'tsv': 'text/tab-separated-values',
     
     # Notebooks
     'ipynb': 'application/x-ipynb+json',
@@ -36,26 +43,100 @@ SUPPORTED_FILE_TYPES = {
     'md': 'text/markdown',
     'json': 'application/json',
     'xml': 'application/xml',
+    'yaml': 'text/yaml',
+    'yml': 'text/yaml',
     
     # Archives
     'zip': 'application/zip',
     'tar': 'application/x-tar',
     'gz': 'application/gzip',
     '7z': 'application/x-7z-compressed',
+    'rar': 'application/x-rar-compressed',
     
-    # Images (for completeness)
+    # Images
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
     'png': 'image/png',
     'gif': 'image/gif',
+    'bmp': 'image/bmp',
     'svg': 'image/svg+xml',
+    'webp': 'image/webp',
+    'ico': 'image/x-icon',
+    'tiff': 'image/tiff',
+    'tif': 'image/tiff',
     
-    # Code files
+    # Programming Languages - Python
     'py': 'text/x-python',
+    'pyw': 'text/x-python',
+    'pyx': 'text/x-python',
+    'pyi': 'text/x-python',
+    
+    # Programming Languages - Web
     'js': 'text/javascript',
+    'jsx': 'text/javascript',
+    'ts': 'text/typescript',
+    'tsx': 'text/typescript',
     'html': 'text/html',
+    'htm': 'text/html',
     'css': 'text/css',
+    'scss': 'text/x-scss',
+    'sass': 'text/x-sass',
+    'less': 'text/x-less',
+    'vue': 'text/x-vue',
+    
+    # Programming Languages - C/C++
+    'c': 'text/x-c',
+    'h': 'text/x-c',
+    'cpp': 'text/x-c++',
+    'cc': 'text/x-c++',
+    'cxx': 'text/x-c++',
+    'hpp': 'text/x-c++',
+    'hxx': 'text/x-c++',
+    'hh': 'text/x-c++',
+    
+    # Programming Languages - Java/Kotlin
     'java': 'text/x-java-source',
+    'class': 'application/java-vm',
+    'jar': 'application/java-archive',
+    'kt': 'text/x-kotlin',
+    'kts': 'text/x-kotlin',
+    
+    # Programming Languages - C#/.NET
+    'cs': 'text/x-csharp',
+    'vb': 'text/x-vb',
+    
+    # Programming Languages - Scripting
+    'sh': 'text/x-shellscript',
+    'bash': 'text/x-shellscript',
+    'zsh': 'text/x-shellscript',
+    'ps1': 'text/x-powershell',
+    'bat': 'text/x-bat',
+    'cmd': 'text/x-bat',
+    
+    # Programming Languages - Other
+    'go': 'text/x-go',
+    'rs': 'text/x-rust',
+    'rb': 'text/x-ruby',
+    'php': 'text/x-php',
+    'swift': 'text/x-swift',
+    'r': 'text/x-r',
+    'sql': 'text/x-sql',
+    'pl': 'text/x-perl',
+    'lua': 'text/x-lua',
+    'm': 'text/x-matlab',
+    'scala': 'text/x-scala',
+    
+    # Configuration files
+    'ini': 'text/plain',
+    'conf': 'text/plain',
+    'cfg': 'text/plain',
+    'toml': 'text/x-toml',
+    'env': 'text/plain',
+    
+    # Data files
+    'db': 'application/x-sqlite3',
+    'sqlite': 'application/x-sqlite3',
+    'sqlite3': 'application/x-sqlite3',
 }
 
 class FileTypeValidator:
@@ -160,12 +241,41 @@ class FileTypeValidator:
             except:
                 return False, "Invalid Jupyter notebook format"
         
-        elif ext == 'csv':
-            # CSV should be valid text
+        elif ext == 'csv' or ext == 'tsv':
+            # CSV/TSV should be valid text
             try:
                 file_data.decode('utf-8')
             except:
-                return False, "Invalid CSV file encoding"
+                return False, f"Invalid {ext.upper()} file encoding"
+        
+        elif ext in ['jpg', 'jpeg']:
+            # JPEG files should start with FFD8FF
+            if not file_data.startswith(b'\xff\xd8\xff'):
+                return False, "Invalid JPEG file format"
+        
+        elif ext == 'png':
+            # PNG files should start with PNG signature
+            if not file_data.startswith(b'\x89PNG\r\n\x1a\n'):
+                return False, "Invalid PNG file format"
+        
+        elif ext == 'gif':
+            # GIF files should start with GIF87a or GIF89a
+            if not (file_data.startswith(b'GIF87a') or file_data.startswith(b'GIF89a')):
+                return False, "Invalid GIF file format"
+        
+        elif ext in ['py', 'pyw', 'pyi']:
+            # Python files should be valid UTF-8 text
+            try:
+                file_data.decode('utf-8')
+            except:
+                return False, "Invalid Python file encoding"
+        
+        elif ext in ['c', 'cpp', 'h', 'hpp', 'java', 'js', 'ts', 'html', 'css']:
+            # Code files should be valid UTF-8 text
+            try:
+                file_data.decode('utf-8')
+            except:
+                return False, f"Invalid {ext.upper()} file encoding"
         
         return True, "File content validated"
     
@@ -181,18 +291,28 @@ class FileTypeValidator:
             Category string
         """
         if content_type.startswith('text/'):
-            return 'text'
+            # Check if it's a programming language
+            if any(lang in content_type for lang in ['python', 'java', 'javascript', 'typescript', 'c++', 'c-', 'csharp', 'go', 'rust', 'ruby', 'php', 'swift', 'shellscript']):
+                return 'code'
+            elif 'csv' in content_type:
+                return 'spreadsheet'
+            else:
+                return 'text'
         elif 'pdf' in content_type:
             return 'document'
         elif 'word' in content_type or 'document' in content_type:
             return 'document'
+        elif 'powerpoint' in content_type or 'presentation' in content_type:
+            return 'presentation'
         elif 'spreadsheet' in content_type or 'excel' in content_type or 'csv' in content_type:
             return 'spreadsheet'
         elif 'ipynb' in content_type:
             return 'notebook'
-        elif 'image' in content_type:
+        elif content_type.startswith('image/'):
             return 'image'
-        elif 'zip' in content_type or 'compressed' in content_type:
+        elif 'zip' in content_type or 'compressed' in content_type or 'archive' in content_type:
             return 'archive'
+        elif 'sql' in content_type or 'database' in content_type:
+            return 'database'
         else:
             return 'other'

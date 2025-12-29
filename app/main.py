@@ -43,7 +43,7 @@ def create_app():
     # Configure CORS for frontend communication
     CORS(app, resources={
         r"/*": {
-            "origins": ["http://localhost:3000", "http://localhost:5173"],
+            "origins": ["http://localhost:3000", "http://localhost:3001", "http://localhost:5173"],
             "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization"],
             "expose_headers": ["Content-Type", "Authorization"],
