@@ -1,13 +1,22 @@
-import { motion, AnimatePresence } from 'framer-motion'
 import { FiX, FiMail, FiAlertTriangle, FiShield, FiLock, FiUnlock } from 'react-icons/fi'
-import { useEffect, useCallback } from 'react'
+import { useEffect, useCallback, memo } from 'react'
 
-const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
+const KeyExchangeMethodModal = memo(({ onClose, onSelectMethod, receiverEmail }) => {
   // Prevent body scroll when modal is open
   useEffect(() => {
-    document.body.style.overflow = 'hidden'
+    const body = document.body
+    const html = document.documentElement
+    
+    body.style.overflow = 'hidden'
+    body.style.margin = '0'
+    body.style.padding = '0'
+    html.style.overflow = 'hidden'
+    
     return () => {
-      document.body.style.overflow = 'unset'
+      body.style.overflow = ''
+      body.style.margin = ''
+      body.style.padding = ''
+      html.style.overflow = ''
     }
   }, [])
 
@@ -22,21 +31,23 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
   }, [onSelectMethod, onClose])
 
   return (
-    <AnimatePresence>
-      <div 
-        className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" 
-        onClick={onClose}
-        style={{ willChange: 'opacity' }}
+    <div 
+      className=\"modal-backdrop-full bg-gray-900/95 z-[100] flex items-center justify-center\" 
+      onClick={onClose}
+      style={{ 
+        margin: 0, 
+        padding: '1rem',
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '100vw',
+        height: '100vh'
+      }}
+    >
+      <div
+        className="bg-gray-800 border border-purple-500/30 rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
       >
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 20 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="bg-gray-900 border border-purple-500/30 rounded-xl shadow-2xl w-full max-w-2xl my-8 max-h-[85vh] flex flex-col"
-          onClick={(e) => e.stopPropagation()}
-          style={{ willChange: 'transform, opacity' }}
-        >
           {/* Header */}
           <div className="flex items-center justify-between p-5 border-b border-purple-500/20">
             <div>
@@ -69,11 +80,9 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
             {/* Options Grid */}
             <div className="grid md:grid-cols-2 gap-4">
               {/* Secure Option */}
-              <motion.button
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
+              <button
                 onClick={handleSelectSecure}
-                className="text-left p-4 bg-gradient-to-br from-green-500/20 to-emerald-500/20 border-2 border-green-500/40 rounded-xl hover:border-green-400/60 transition-colors group"
+                className="text-left p-4 bg-gradient-to-br from-green-500/20 to-emerald-500/20 border-2 border-green-500/40 rounded-xl hover:border-green-400/60 hover:scale-[1.01] active:scale-[0.99] transition-all duration-150 group"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="p-2 bg-green-500/20 rounded-lg">
@@ -125,14 +134,12 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
                     Security Level: <span className="text-green-400 font-bold">HIGH</span>
                   </p>
                 </div>
-              </motion.button>
+              </button>
 
               {/* Insecure Option */}
-              <motion.button
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
+              <button
                 onClick={handleSelectInsecure}
-                className="text-left p-4 bg-gradient-to-br from-red-500/20 to-orange-500/20 border-2 border-red-500/40 rounded-xl hover:border-red-400/60 transition-colors group"
+                className="text-left p-4 bg-gradient-to-br from-red-500/20 to-orange-500/20 border-2 border-red-500/40 rounded-xl hover:border-red-400/60 hover:scale-[1.01] active:scale-[0.99] transition-all duration-150 group"
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="p-2 bg-red-500/20 rounded-lg">
@@ -184,7 +191,7 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
                     Security Level: <span className="text-red-400 font-bold">LOW (INSECURE)</span>
                   </p>
                 </div>
-              </motion.button>
+              </button>
             </div>
 
             {/* Security Explanation */}
@@ -205,10 +212,12 @@ const KeyExchangeMethodModal = ({ onClose, onSelectMethod, receiverEmail }) => {
               Click on either option to proceed with your choice
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
-    </AnimatePresence>
+    </div>
   )
-}
+})
+
+KeyExchangeMethodModal.displayName = 'KeyExchangeMethodModal'
 
 export default KeyExchangeMethodModal
