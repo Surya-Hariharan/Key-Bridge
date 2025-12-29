@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { FiClock, FiUser, FiMail, FiDownload, FiPause, FiPlay, FiChevronDown, FiChevronUp, FiKey, FiAlertTriangle, FiCopy, FiEye, FiEyeOff, FiTrash2, FiFile } from 'react-icons/fi'
+import { FiClock, FiUser, FiMail, FiDownload, FiPause, FiPlay, FiChevronDown, FiChevronUp, FiKey, FiAlertTriangle, FiCopy, FiEye, FiEyeOff, FiTrash2, FiFile, FiMessageSquare } from 'react-icons/fi'
 import { sessionAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
@@ -311,6 +311,19 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
               </div>
             )}
           </div>
+
+          {/* Message from Sender - Only visible to receiver */}
+          {session.message && session.message.trim() !== '' && isReceiver && (
+            <div className="mt-4 p-4 bg-gradient-to-br from-blue-500/10 to-purple-500/10 border-2 border-blue-500/30 rounded-lg">
+              <div className="flex items-center gap-2 mb-2">
+                <FiMessageSquare className="text-blue-400" />
+                <span className="font-semibold text-blue-300">Message from Sender</span>
+              </div>
+              <p className="text-sm text-gray-200 whitespace-pre-wrap">
+                {session.message}
+              </p>
+            </div>
+          )}
 
           {/* Join Session Information - For Receivers */}
           {isReceiver && session.status === 'PENDING' && (

@@ -416,7 +416,7 @@ class SessionService:
                     SELECT 
                         s.session_id, s.sender_id, s.receiver_id,
                         s.receiver_email, s.status, s.file_name,
-                        s.file_size, s.created_at, s.expires_at,
+                        s.file_size, s.message, s.created_at, s.expires_at,
                         s.activated_at, s.suspended_at, s.completed_at,
                         s.suspension_reason, s.metadata,
                         su.email as sender_email,
@@ -451,6 +451,7 @@ class SessionService:
                     'receiver_id': session['receiver_id'],
                     'receiver_email': session['receiver_email_actual'],
                     'status': session['status'],
+                    'message': session['message'],  # Include sender's message
                     'file_name': session['file_name'],
                     'file_size': session['file_size'],
                     'created_at': session['created_at'].isoformat(),

@@ -1851,6 +1851,12 @@ def create_app():
             if not session:
                 return jsonify({'error': 'Session not found or unauthorized'}), 404
             
+            # Validate session is ACTIVE - prevent downloads from expired/completed sessions
+            if session['status'] != 'ACTIVE':
+                return jsonify({
+                    'error': f'Cannot access files from {session["status"]} session. Only ACTIVE sessions allow file downloads.'
+                }), 403
+            
             # Get client key half from request
             data = request.get_json()
             if not data or 'client_key_half' not in data:
@@ -1940,6 +1946,9 @@ def create_app():
             if not session:
                 return jsonify({'error': 'Session not found or unauthorized'}), 404
             
+            # Note: Files can be VIEWED from any session status, but DOWNLOADED only from ACTIVE
+            # This allows users to see what files were shared even after session expires
+            
             # Get files from database
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
@@ -1997,6 +2006,16 @@ def create_app():
             
             from flask import session as flask_session, send_file
             from io import BytesIO
+            
+            # Verify session is still ACTIVE
+            session = SessionService.get_session_status(session_id, g.user_id)
+            if not session:
+                return jsonify({'error': 'Session not found or unauthorized'}), 404
+            
+            if session['status'] != 'ACTIVE':
+                return jsonify({
+                    'error': f'Cannot download files from {session["status"]} session. Session must be ACTIVE.'
+                }), 403
             
             # Check if access was granted
             access_key = f'file_access_{file_id}'
