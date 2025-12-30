@@ -32,7 +32,7 @@ const KeyExchangeMethodModal = memo(({ onClose, onSelectMethod, receiverEmail })
 
   return (
     <div 
-      className=\"modal-backdrop-full bg-gray-900/95 z-[100] flex items-center justify-center\" 
+      className="modal-backdrop-full bg-gray-900/95 z-[100] flex items-center justify-center" 
       onClick={onClose}
       style={{ 
         margin: 0, 
