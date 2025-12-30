@@ -214,7 +214,6 @@ const KeyExchangeMethodModal = memo(({ onClose, onSelectMethod, receiverEmail })
           </div>
         </div>
       </div>
-    </div>
   )
 })
 
