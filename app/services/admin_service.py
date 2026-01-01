@@ -365,38 +365,35 @@ class AdminService:
     @staticmethod
     def purge_all_data() -> Tuple[bool, Optional[str]]:
         """
-        Delete all users (except admins) and all sessions
+        Delete all users (except admins) and all sessions using TRUNCATE CASCADE
         
         Returns:
             Tuple of (success boolean, error message)
         """
         try:
-            # Delete all crypto-related data first (due to foreign key constraints)
+            # Truncate all crypto-related and session tables with CASCADE
+            # CASCADE automatically handles foreign key dependencies
             db_manager.execute_update(
-                "DELETE FROM vrh_records WHERE session_id IS NOT NULL"
+                "TRUNCATE TABLE vrh_records CASCADE"
             )
             
-            # Delete key fragments
             db_manager.execute_update(
-                "DELETE FROM key_fragments WHERE session_id IS NOT NULL"
+                "TRUNCATE TABLE key_fragments CASCADE"
             )
             
-            # Delete encrypted files
             db_manager.execute_update(
-                "DELETE FROM encrypted_files WHERE uploaded_by IS NOT NULL"
+                "TRUNCATE TABLE encrypted_files CASCADE"
             )
             
-            # Delete DH keys
             db_manager.execute_update(
-                "DELETE FROM dh_keys WHERE session_id IS NOT NULL"
+                "TRUNCATE TABLE dh_keys CASCADE"
             )
             
-            # Delete all sessions
             db_manager.execute_update(
-                "DELETE FROM sessions WHERE sender_id IS NOT NULL OR receiver_id IS NOT NULL"
+                "TRUNCATE TABLE sessions CASCADE"
             )
             
-            # Delete all non-admin users
+            # Delete non-admin users (can't use TRUNCATE with WHERE clause)
             db_manager.execute_update(
                 "DELETE FROM users WHERE role != 'ADMIN'"
             )
