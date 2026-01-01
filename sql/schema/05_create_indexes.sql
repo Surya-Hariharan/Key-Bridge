@@ -2,7 +2,7 @@
 -- DATABASE INDEXES
 -- ================================================
 -- Description: Performance indexes for all tables
--- Version: 3.0
+-- Version: 4.0
 -- Author: KeyBridge Team
 -- Date: 2025-12-23
 -- ================================================
@@ -92,6 +92,18 @@ CREATE INDEX idx_files_active ON files(session_id, key_expires_at)
 COMMENT ON INDEX idx_files_session_id IS 'Fast lookup of files by session';
 COMMENT ON INDEX idx_files_active IS 'Partial index for downloadable files';
 COMMENT ON INDEX idx_files_key_expires_at IS 'Cleanup expired file keys efficiently';
+
+-- ================================================
+-- ENCRYPTED FILES TABLE INDEXES
+-- ================================================
+
+CREATE INDEX idx_encrypted_files_session_id ON encrypted_files(session_id);
+CREATE INDEX idx_encrypted_files_uploaded_by ON encrypted_files(uploaded_by);
+CREATE INDEX idx_encrypted_files_uploaded_at ON encrypted_files(uploaded_at DESC);
+
+COMMENT ON INDEX idx_encrypted_files_session_id IS 'Fast lookup of encrypted files by session';
+COMMENT ON INDEX idx_encrypted_files_uploaded_by IS 'Fast lookup by uploader';
+COMMENT ON INDEX idx_encrypted_files_uploaded_at IS 'Sort files by upload time';
 
 -- ================================================
 -- KEY FRAGMENTS TABLE INDEXES
@@ -194,6 +206,6 @@ COMMENT ON INDEX idx_deleted_sessions_archive_deleted_at IS 'Sort archived sessi
 DO $$
 BEGIN
     RAISE NOTICE 'All indexes created successfully';
-    RAISE NOTICE 'Total indexes: 70+';
+    RAISE NOTICE 'Total indexes: 75+';
     RAISE NOTICE 'Includes: Regular, Partial, GIN (JSONB), and Unique indexes';
 END $$;

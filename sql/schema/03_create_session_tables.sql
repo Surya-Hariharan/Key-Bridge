@@ -1,8 +1,8 @@
 -- ================================================
 -- SESSION TABLES: FILE TRANSFERS & ENCRYPTION
 -- ================================================
--- Description: Sessions, files, key fragments, and DH key exchange
--- Version: 3.0
+-- Description: Sessions, files, encrypted_files, key fragments, and DH key exchange
+-- Version: 4.0
 -- Author: KeyBridge Team
 -- Date: 2025-12-23
 -- ================================================
@@ -10,6 +10,8 @@
 -- ================================================
 -- SESSIONS TABLE
 -- ================================================
+DROP TABLE IF EXISTS sessions CASCADE;
+
 CREATE TABLE sessions (
     -- Primary Key
     session_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -73,6 +75,8 @@ COMMENT ON COLUMN sessions.max_downloads IS 'Maximum downloads allowed (-1 = unl
 -- ================================================
 -- FILES TABLE
 -- ================================================
+DROP TABLE IF EXISTS files CASCADE;
+
 CREATE TABLE files (
     -- Primary Key
     file_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -91,7 +95,7 @@ CREATE TABLE files (
     file_path TEXT NOT NULL,
     storage_location VARCHAR(50) DEFAULT 'local' NOT NULL,
     
-    -- Encryption Details
+    -- Encryption Details (AES-GCM)
     nonce BYTEA NOT NULL,
     tag BYTEA NOT NULL,
     checksum_sha256 CHAR(64) NOT NULL,
@@ -129,14 +133,71 @@ COMMENT ON COLUMN files.tag IS 'AES-GCM authentication tag (16 bytes)';
 COMMENT ON COLUMN files.checksum_sha256 IS 'SHA-256 checksum for integrity verification';
 
 -- ================================================
+-- ENCRYPTED FILES TABLE
+-- ================================================
+DROP TABLE IF EXISTS encrypted_files CASCADE;
+
+CREATE TABLE encrypted_files (
+    -- Primary Key
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    
+    -- Session Association
+    session_id UUID NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+    
+    -- File Information
+    file_path TEXT NOT NULL,
+    original_filename VARCHAR(500) NOT NULL,
+    file_size_bytes BIGINT NOT NULL,
+    encrypted_size_bytes BIGINT NOT NULL,
+    content_type VARCHAR(255),
+    
+    -- Encryption Details (AES-GCM)
+    nonce BYTEA NOT NULL,
+    tag BYTEA NOT NULL,
+    checksum_sha256 CHAR(64) NOT NULL,
+    
+    -- Upload Details
+    uploaded_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    
+    -- Download Tracking
+    max_downloads INTEGER DEFAULT -1 NOT NULL,
+    download_count INTEGER DEFAULT 0 NOT NULL,
+    last_downloaded_at TIMESTAMP WITH TIME ZONE,
+    last_downloaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    
+    -- Soft Delete
+    is_deleted BOOLEAN DEFAULT FALSE NOT NULL,
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    
+    -- Constraints
+    CONSTRAINT encrypted_files_file_size_positive CHECK (file_size_bytes > 0),
+    CONSTRAINT encrypted_files_encrypted_size_positive CHECK (encrypted_size_bytes > 0),
+    CONSTRAINT encrypted_files_nonce_valid CHECK (LENGTH(nonce) = 12),
+    CONSTRAINT encrypted_files_tag_valid CHECK (LENGTH(tag) = 16),
+    CONSTRAINT encrypted_files_checksum_valid CHECK (checksum_sha256 ~ '^[a-f0-9]{64}$'),
+    CONSTRAINT encrypted_files_max_downloads_valid CHECK (max_downloads >= -1),
+    CONSTRAINT encrypted_files_download_count_valid CHECK (download_count >= 0),
+    CONSTRAINT encrypted_files_download_limit CHECK (max_downloads = -1 OR download_count <= max_downloads)
+);
+
+COMMENT ON TABLE encrypted_files IS 'Encrypted file metadata with download tracking and soft delete support';
+COMMENT ON COLUMN encrypted_files.nonce IS 'AES-GCM nonce (12 bytes)';
+COMMENT ON COLUMN encrypted_files.tag IS 'AES-GCM authentication tag (16 bytes)';
+COMMENT ON COLUMN encrypted_files.checksum_sha256 IS 'SHA-256 checksum for integrity verification';
+COMMENT ON COLUMN encrypted_files.is_deleted IS 'Soft delete flag for file recovery';
+
+-- ================================================
 -- KEY FRAGMENTS TABLE
 -- ================================================
+DROP TABLE IF EXISTS key_fragments CASCADE;
+
 CREATE TABLE key_fragments (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     
     -- Associations
-    file_id UUID NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
+    file_id UUID UNIQUE NOT NULL REFERENCES files(file_id) ON DELETE CASCADE,
     session_id UUID NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
     
     -- Key Fragments (split-key scheme)
@@ -159,8 +220,7 @@ CREATE TABLE key_fragments (
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     
     -- Constraints
-    CONSTRAINT key_fragments_expires_after_created CHECK (expires_at > created_at),
-    CONSTRAINT key_fragments_unique_file UNIQUE (file_id)
+    CONSTRAINT key_fragments_expires_after_created CHECK (expires_at > created_at)
 );
 
 COMMENT ON TABLE key_fragments IS 'Split-key fragments for enhanced security';
@@ -172,6 +232,8 @@ COMMENT ON COLUMN key_fragments.oob_accessed IS 'Whether receiver accessed OOB l
 -- ================================================
 -- DH KEYS TABLE (Diffie-Hellman Key Exchange)
 -- ================================================
+DROP TABLE IF EXISTS dh_keys CASCADE;
+
 CREATE TABLE dh_keys (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -203,6 +265,8 @@ COMMENT ON COLUMN dh_keys.exchange_method IS 'SECURE_EMAIL (MITM-resistant) or I
 -- ================================================
 -- VRH RECORDS TABLE (Variable Round Hash)
 -- ================================================
+DROP TABLE IF EXISTS vrh_records CASCADE;
+
 CREATE TABLE vrh_records (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -237,5 +301,6 @@ COMMENT ON COLUMN vrh_records.hash_value IS 'Final hash value after N rounds';
 -- ================================================
 DO $$
 BEGIN
-    RAISE NOTICE 'Session tables created: sessions, files, key_fragments, dh_keys, vrh_records';
+    RAISE NOTICE 'Session tables created: sessions, files, encrypted_files, key_fragments, dh_keys, vrh_records';
 END $$;
+

@@ -2,7 +2,7 @@
 -- CORE TABLES: USERS & AUTHENTICATION
 -- ================================================
 -- Description: User accounts, authentication, and profile management
--- Version: 3.0
+-- Version: 4.0
 -- Author: KeyBridge Team
 -- Date: 2025-12-23
 -- ================================================
@@ -10,6 +10,8 @@
 -- ================================================
 -- USERS TABLE
 -- ================================================
+DROP TABLE IF EXISTS users CASCADE;
+
 CREATE TABLE users (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -59,6 +61,8 @@ COMMENT ON COLUMN users.last_name IS 'Last name for avatar initials';
 -- ================================================
 -- OTP CODES TABLE
 -- ================================================
+DROP TABLE IF EXISTS otp_codes CASCADE;
+
 CREATE TABLE otp_codes (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -96,6 +100,8 @@ COMMENT ON COLUMN otp_codes.expires_at IS 'OTP expiration time (typically 10 min
 -- ================================================
 -- REFRESH TOKENS TABLE
 -- ================================================
+DROP TABLE IF EXISTS refresh_tokens CASCADE;
+
 CREATE TABLE refresh_tokens (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -125,6 +131,8 @@ COMMENT ON COLUMN refresh_tokens.expires_at IS 'Token expiration time (typically
 -- ================================================
 -- PROFILE PICTURES TABLE
 -- ================================================
+DROP TABLE IF EXISTS profile_pictures CASCADE;
+
 CREATE TABLE profile_pictures (
     -- Primary Key
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
