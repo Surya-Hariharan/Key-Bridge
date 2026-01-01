@@ -323,16 +323,6 @@ class AdminService:
                     (user_id, user_id)
                 )
                 db_manager.execute_update(
-                    """
-                    DELETE FROM oob_deliveries 
-                    WHERE session_id IN (
-                        SELECT session_id FROM sessions 
-                        WHERE sender_id = %s OR receiver_id = %s
-                    )
-                    """,
-                    (user_id, user_id)
-                )
-                db_manager.execute_update(
                     "DELETE FROM encrypted_files WHERE uploaded_by = %s",
                     (user_id,)
                 )
@@ -389,11 +379,6 @@ class AdminService:
             # Delete key fragments
             db_manager.execute_update(
                 "DELETE FROM key_fragments WHERE session_id IS NOT NULL"
-            )
-            
-            # Delete OOB deliveries
-            db_manager.execute_update(
-                "DELETE FROM oob_deliveries WHERE session_id IS NOT NULL"
             )
             
             # Delete encrypted files
