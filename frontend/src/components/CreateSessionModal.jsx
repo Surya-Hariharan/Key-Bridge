@@ -496,18 +496,19 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
 
       {/* Server Approach Warning Modal */}
       {showServerWarning && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 bg-gray-900/80 z-[100] flex items-center justify-center p-4">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-gray-900/95 backdrop-blur-xl border-2 border-red-500/50 rounded-2xl shadow-2xl w-full max-w-xl my-8 max-h-[90vh] flex flex-col"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="bg-gray-800/95 border border-red-500/40 rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col"
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b border-red-500/30 bg-red-500/10">
+            <div className="flex items-center justify-between p-4 border-b border-red-500/30 bg-red-500/10">
               <div className="flex items-center gap-3">
-                <FiAlertTriangle className="text-red-400 text-3xl" />
+                <FiAlertTriangle className="text-red-400 text-2xl" />
                 <div>
-                  <h2 className="text-xl font-bold text-white">
+                  <h2 className="text-lg font-bold text-white">
                     Security Warning
                   </h2>
                   <p className="text-sm text-red-300">Server Approach Selected</p>
@@ -516,9 +517,9 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
             </div>
 
             {/* Content */}
-            <div className="p-6 space-y-4 overflow-y-auto flex-1">
-              <div className="bg-red-500/20 border border-red-500/40 rounded-lg p-4">
-                <h3 className="text-lg font-bold text-red-300 mb-2 flex items-center gap-2">
+            <div className="p-4 space-y-3 overflow-y-auto flex-1">
+              <div className="bg-red-500/20 border border-red-500/40 rounded-lg p-3">
+                <h3 className="text-base font-bold text-red-300 mb-2 flex items-center gap-2">
                   <FiUnlock />
                   You are about to create an INSECURE session
                 </h3>
@@ -527,9 +528,9 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                 </p>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <h4 className="text-sm font-bold text-white">This means:</h4>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <div className="flex items-start gap-2 text-sm text-gray-300">
                     <span className="text-red-400 mt-1">⚠</span>
                     <span>An attacker could intercept and replace the encryption key</span>
@@ -545,14 +546,14 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                 </div>
               </div>
 
-              <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4">
+              <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-3">
                 <p className="text-sm text-orange-200">
                   <strong>📚 Educational Purpose:</strong> This option is designed for demonstrating security vulnerabilities. Use the <strong>Out-of-Band (Email)</strong> approach for real secure file transfers.
                 </p>
               </div>
 
-              <div className="pt-4">
-                <p className="text-sm font-bold text-white mb-2">Are you sure you want to continue?</p>
+              <div className="pt-2">
+                <p className="text-sm font-bold text-white mb-1">Are you sure you want to continue?</p>
                 <p className="text-xs text-gray-400">
                   Only proceed if you understand the risks and are using this for demonstration purposes.
                 </p>
@@ -560,21 +561,21 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
             </div>
 
             {/* Actions */}
-            <div className="flex gap-3 p-6 border-t border-red-500/20 flex-shrink-0">
+            <div className="flex gap-2 p-4 border-t border-red-500/20 flex-shrink-0">
               <button
                 onClick={() => {
                   setShowServerWarning(false)
                   setShowApproachModal(true) // Go back to selection
                 }}
-                className="flex-1 px-4 py-3 bg-gray-800/50 border border-gray-600 text-gray-300 rounded-lg font-semibold hover:bg-gray-700/50 transition-colors"
+                className="flex-1 px-4 py-2 bg-gray-700/50 border border-gray-600 text-gray-300 rounded-lg text-sm font-semibold hover:bg-gray-600/50 transition-colors"
               >
                 Go Back
               </button>
               <button
                 onClick={handleServerWarningConfirm}
-                className="flex-1 px-4 py-3 bg-gradient-to-r from-red-600 to-orange-600 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-red-500/50 transition-all flex items-center justify-center gap-2"
+                className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-orange-600 text-white rounded-lg text-sm font-semibold hover:shadow-lg hover:shadow-red-500/50 transition-all flex items-center justify-center gap-2"
               >
-                <FiAlertTriangle />
+                <FiAlertTriangle size={16} />
                 I Understand, Proceed
               </button>
             </div>

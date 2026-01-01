@@ -120,10 +120,12 @@ class AdminService:
                     sender.email as sender_email,
                     sender.name as sender_name,
                     receiver.email as receiver_email,
-                    receiver.name as receiver_name
+                    receiver.name as receiver_name,
+                    COUNT(ef.id) as file_count
                 FROM sessions s
                 LEFT JOIN users sender ON s.sender_id = sender.id
                 LEFT JOIN users receiver ON s.receiver_id = receiver.id
+                LEFT JOIN encrypted_files ef ON s.session_id = ef.session_id
             """
             
             params = []
@@ -138,6 +140,7 @@ class AdminService:
                     query += " WHERE s.status = %s"
                     params.append(status_filter)
             
+            query += " GROUP BY s.session_id, s.sender_id, s.receiver_id, s.status, s.file_name, s.file_size, s.created_at, s.activated_at, s.completed_at, s.expires_at, sender.email, sender.name, receiver.email, receiver.name"
             query += " ORDER BY s.created_at DESC"
             
             if limit:
@@ -163,7 +166,8 @@ class AdminService:
                     'sender_email': session[10],
                     'sender_name': session[11],
                     'receiver_email': session[12],
-                    'receiver_name': session[13]
+                    'receiver_name': session[13],
+                    'file_count': session[14] or 0
                 })
             
             return session_list, None
