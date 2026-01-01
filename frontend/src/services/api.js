@@ -142,6 +142,13 @@ export const authAPI = {
    * @returns {Promise} { access_token, token_type }
    */
   refresh: (refreshToken) => api.post('/auth/refresh', { refresh_token: refreshToken }),
+  
+  /**
+   * Check if an email belongs to an admin user
+   * @param {string} email - Email address to check
+   * @returns {Promise} { is_admin: boolean, exists: boolean }
+   */
+  checkIfAdmin: (email) => api.post('/api/users/check-admin', { email }),
 }
 
 // ============================================

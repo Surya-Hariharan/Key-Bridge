@@ -641,6 +641,49 @@ def create_app():
             logger.error("List users endpoint error", error=str(e))
             return jsonify({'error': 'Failed to list users'}), 500
     
+    @app.route('/api/users/check-admin', methods=['POST'])
+    @limiter.limit("100 per minute")
+    def check_if_admin():
+        """Check if an email address belongs to an admin user."""
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            email = data.get('email')
+            
+            if not email:
+                return jsonify({'error': 'Email is required'}), 400
+            
+            email = email.lower().strip()
+            
+            # Check if user exists and get their role
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    "SELECT role FROM users WHERE email = %s",
+                    (email,)
+                )
+                user = cursor.fetchone()
+                
+                if not user:
+                    # User doesn't exist - not an admin
+                    return jsonify({
+                        'is_admin': False,
+                        'exists': False
+                    }), 200
+                
+                is_admin = user['role'] == 'ADMIN'
+                
+                return jsonify({
+                    'is_admin': is_admin,
+                    'exists': True
+                }), 200
+                
+        except Exception as e:
+            logger.error("Check admin endpoint error", error=str(e))
+            return jsonify({'error': 'Failed to check admin status'}), 500
+    
     # ============================================
     # SESSION MANAGEMENT ENDPOINTS
     # ============================================

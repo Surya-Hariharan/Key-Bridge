@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare, FiLock, FiAlertTriangle, FiUnlock } from 'react-icons/fi'
-import { sessionAPI, dhKeyExchangeAPI } from '../services/api'
+import { FiX, FiMail, FiUpload, FiFile, FiTrash2, FiClock, FiMessageSquare, FiLock, FiAlertTriangle, FiUnlock, FiShield } from 'react-icons/fi'
+import { sessionAPI, dhKeyExchangeAPI, authAPI } from '../services/api'
 import { useAuthStore } from '../store/authStore'
 import toast from 'react-hot-toast'
 import KeyExchangeMethodModal from './KeyExchangeMethodModal'
@@ -21,6 +21,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
   const [showApproachModal, setShowApproachModal] = useState(false)
   const [showServerWarning, setShowServerWarning] = useState(false)
   const [selectedApproach, setSelectedApproach] = useState(null)
+  const [showAdminWarning, setShowAdminWarning] = useState(false)
 
   // Auto-fill sender email from logged-in user
   useEffect(() => {
@@ -37,11 +38,31 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
     }
   }, [])
 
+  // Check if receiver email is admin
+  const checkReceiverEmail = useCallback(async (email) => {
+    if (!email || !/\S+@\S+\.\S+/.test(email)) return
+
+    try {
+      const response = await authAPI.checkIfAdmin(email)
+      if (response.data.is_admin) {
+        setShowAdminWarning(true)
+        setErrors(prev => ({ ...prev, receiver_email: 'This email is registered as an admin' }))
+      }
+    } catch (error) {
+      console.error('Failed to check admin status:', error)
+    }
+  }, [])
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }))
+    }
+
+    // Check if receiver email is admin when it changes
+    if (name === 'receiver_email' && value && /\S+@\S+\.\S+/.test(value)) {
+      checkReceiverEmail(value)
     }
   }
 
@@ -142,6 +163,20 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
     const validationErrors = validate()
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
+      return
+    }
+
+    // Check if receiver email is an admin before proceeding
+    try {
+      const response = await authAPI.checkIfAdmin(formData.receiver_email)
+      if (response.data.is_admin) {
+        setShowAdminWarning(true)
+        setErrors(prev => ({ ...prev, receiver_email: 'This email is registered as an admin' }))
+        return
+      }
+    } catch (error) {
+      console.error('Failed to check admin status:', error)
+      toast.error('Failed to validate receiver email. Please try again.')
       return
     }
 
@@ -577,6 +612,58 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
               >
                 <FiAlertTriangle size={16} />
                 I Understand, Proceed
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Admin Email Warning Modal */}
+      {showAdminWarning && (
+        <div className="fixed inset-0 bg-gray-900/80 z-[100] flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="bg-gray-800/95 border border-red-500/40 rounded-xl shadow-2xl w-full max-w-md"
+          >
+            {/* Header */}
+            <div className="flex items-center gap-3 p-4 border-b border-red-500/30 bg-red-500/10">
+              <FiShield className="text-red-400 text-xl" />
+              <div>
+                <h2 className="text-base font-bold text-white">Cannot Send to Admin</h2>
+                <p className="text-xs text-red-300">Restricted Recipient</p>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="p-4 space-y-3">
+              <div className="bg-red-500/20 border border-red-500/40 rounded-lg p-3">
+                <p className="text-sm text-gray-200">
+                  The email address you entered is registered as an <strong>administrator</strong> in the system.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs text-gray-300">
+                  For security reasons, you cannot create file transfer sessions to admin accounts. Admin accounts are reserved for system management only.
+                </p>
+                <p className="text-xs text-gray-400">
+                  Please use a different email address for the recipient.
+                </p>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2 p-4 border-t border-red-500/20">
+              <button
+                onClick={() => {
+                  setShowAdminWarning(false)
+                  setFormData(prev => ({ ...prev, receiver_email: '' }))
+                }}
+                className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-sm font-semibold hover:shadow-lg hover:shadow-purple-500/50 transition-all"
+              >
+                Understood
               </button>
             </div>
           </motion.div>
