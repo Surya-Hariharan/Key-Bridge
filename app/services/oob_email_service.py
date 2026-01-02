@@ -13,17 +13,8 @@ from pathlib import Path
 import structlog
 
 import os
-import sys
-
-# Handle imports for both module and direct execution
-try:
-    from ..database import db_manager
-    from ..config.settings import settings
-except ImportError:
-    # Direct execution fallback
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-    from app.database import db_manager
-    from app.config.settings import settings
+from ..database import db_manager
+from ..config.settings import settings
 
 logger = structlog.get_logger(__name__)
 
@@ -215,17 +206,31 @@ This is an automated message. Please do not reply.
                 
                 server.send_message(msg)
             
-            # Update database - mark OOB as sent
+            # Update database
             with db_manager.get_cursor() as cursor:
                 # Mark key fragment as sent
                 cursor.execute(
                     """
                     UPDATE key_fragments
-                    SET oob_sent = TRUE,
-                        oob_sent_at = %s
+                    SET client_half_sent = TRUE,
+                        client_half_sent_at = %s
                     WHERE session_id = %s
                     """,
                     (datetime.now(timezone.utc), session_id)
+                )
+                
+                # Update OOB delivery status
+                cursor.execute(
+                    """
+                    UPDATE oob_deliveries
+                    SET status = 'SENT',
+                        sent_at = %s,
+                        delivery_attempts = delivery_attempts + 1,
+                        last_attempt_at = %s,
+                        email_provider = 'smtp'
+                    WHERE session_id = %s
+                    """,
+                    (datetime.now(timezone.utc), datetime.now(timezone.utc), session_id)
                 )
             
             logger.info(
@@ -238,6 +243,23 @@ This is an automated message. Please do not reply.
             
         except Exception as e:
             logger.error("Failed to send OOB email", error=str(e), session_id=session_id)
+            
+            # Update failure status
+            try:
+                with db_manager.get_cursor() as cursor:
+                    cursor.execute(
+                        """
+                        UPDATE oob_deliveries
+                        SET status = 'FAILED',
+                            delivery_attempts = delivery_attempts + 1,
+                            last_attempt_at = %s
+                        WHERE session_id = %s
+                        """,
+                        (datetime.now(timezone.utc), session_id)
+                    )
+            except:
+                pass
+            
             return False
     
     @staticmethod
@@ -253,27 +275,31 @@ This is an automated message. Please do not reply.
         """
         try:
             with db_manager.get_cursor() as cursor:
-                # Get unsent key fragments that haven't expired
+                # Get failed deliveries that haven't exceeded max attempts
                 cursor.execute(
                     """
                     SELECT 
-                        kf.session_id, s.receiver_email,
+                        od.session_id, od.recipient_email,
                         kf.expires_at, s.sender_id
-                    FROM key_fragments kf
-                    JOIN sessions s ON kf.session_id = s.session_id
-                    WHERE kf.oob_sent = FALSE
-                    AND kf.expires_at > NOW()
+                    FROM oob_deliveries od
+                    JOIN key_fragments kf ON od.session_id = kf.session_id
+                    JOIN sessions s ON od.session_id = s.session_id
+                    WHERE od.status = 'FAILED'
+                    AND od.delivery_attempts < %s
+                    AND od.expires_at > NOW()
                     LIMIT 10
-                    """
+                    """,
+                    (max_attempts,)
                 )
                 
                 failed_deliveries = cursor.fetchall()
                 
                 retried = 0
                 for delivery in failed_deliveries:
-                    # Log that manual intervention needed (cannot re-send without client_half)
+                    # Get the client half (would need to re-derive or store temporarily)
+                    # For now, log that manual intervention needed
                     logger.warning(
-                        "Unsent OOB requires manual intervention",
+                        "Failed delivery requires manual intervention",
                         session_id=delivery['session_id']
                     )
                     retried += 1
@@ -299,11 +325,11 @@ This is an automated message. Please do not reply.
             with db_manager.get_cursor() as cursor:
                 cursor.execute(
                     """
-                    UPDATE key_fragments
-                    SET oob_accessed = TRUE,
-                        oob_accessed_at = %s
+                    UPDATE oob_deliveries
+                    SET accessed = TRUE,
+                        accessed_at = %s
                     WHERE session_id = %s
-                    AND oob_accessed = FALSE
+                    AND accessed = FALSE
                     """,
                     (datetime.now(timezone.utc), session_id)
                 )

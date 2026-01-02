@@ -918,18 +918,6 @@ def create_app():
                 user = cursor.fetchone()
                 is_admin = user and user['role'] == 'ADMIN'
             
-            # Log deletion before actually deleting (to avoid FK constraint violation)
-            AuditLogger.log_event(
-                action='SESSION_DELETED',
-                resource_type='session',
-                user_id=g.user_id,
-                session_id=session_id,
-                resource_id=session_id,
-                metadata={'reason': reason, 'is_admin': is_admin},
-                ip_address=request.remote_addr,
-                user_agent=request.headers.get('User-Agent')
-            )
-            
             # Delete session using service
             result = SessionService.delete_session(
                 session_id=session_id,
@@ -953,6 +941,18 @@ def create_app():
                     return jsonify({'error': result['error']}), 403
                 else:
                     return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log successful deletion
+            AuditLogger.log_event(
+                action='SESSION_DELETED',
+                resource_type='session',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=session_id,
+                metadata={'reason': reason, 'is_admin': is_admin},
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
             
             return jsonify({
                 'message': result['message'],
