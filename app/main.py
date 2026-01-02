@@ -796,8 +796,12 @@ def create_app():
             # Send email notification to receiver (only for OOB approach)
             email_sent = False
             if approach == 'oob':
-                from .workers.email_worker import send_session_invite_email
                 try:
+                    if RUNNING_AS_MODULE:
+                        from .workers.email_worker import send_session_invite_email
+                    else:
+                        from app.workers.email_worker import send_session_invite_email
+                    
                     send_session_invite_email(
                         receiver_email=receiver_email,
                         sender_email=sender_email,
