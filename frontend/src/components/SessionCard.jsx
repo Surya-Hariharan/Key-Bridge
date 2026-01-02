@@ -84,6 +84,20 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
     }
   }
 
+  const handleComplete = async () => {
+    setLoading(true)
+    try {
+      await sessionAPI.complete(session.session_id)
+      toast.success('✅ Session marked as completed!')
+      onUpdate()
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to complete session'
+      toast.error(errorMsg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleDownloadFile = async (file) => {
     // Get key from user or use server approach
     const keyToUse = keyShare?.key_share || prompt('Enter the Shared Secret Key from your email:')
@@ -444,6 +458,19 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
             >
               <FiKey />
               Join Session
+            </button>
+          )}
+          
+          {/* Complete Session Button - For Receivers with ACTIVE or PENDING status */}
+          {isReceiver && (session.status === 'ACTIVE' || session.status === 'PENDING') && (
+            <button
+              onClick={handleComplete}
+              disabled={loading}
+              className="px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-green-500/50 transition-all disabled:opacity-50 flex items-center gap-2"
+              title="Mark session as completed"
+            >
+              <FiPlay />
+              Complete Session
             </button>
           )}
           

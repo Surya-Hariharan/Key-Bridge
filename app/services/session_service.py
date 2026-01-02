@@ -622,6 +622,11 @@ class SessionService:
         """
         Mark session as completed.
         
+        Can be called by:
+        - Receiver: To manually complete after downloading files (from ACTIVE/PENDING state)
+        - Sender: To manually complete session (from ACTIVE state)
+        - System: Automatically on timeout (handled by expire_old_sessions function)
+        
         Args:
             session_id: Session ID
             user_id: ID of user completing session
@@ -648,20 +653,33 @@ class SessionService:
                 if user_id not in [session['sender_id'], session['receiver_id']]:
                     return False
                 
-                if session['status'] != 'ACTIVE':
+                # Allow completion from ACTIVE or PENDING states
+                # Receiver can complete even from PENDING (after viewing files)
+                if session['status'] not in ['ACTIVE', 'PENDING']:
+                    logger.warning(
+                        "Cannot complete session - invalid status",
+                        session_id=session_id,
+                        current_status=session['status']
+                    )
                     return False
                 
                 cursor.execute(
                     """
                     UPDATE sessions
                     SET status = 'COMPLETED',
-                        completed_at = %s
+                        completed_at = %s,
+                        updated_at = %s
                     WHERE session_id = %s
                     """,
-                    (datetime.now(timezone.utc), session_id)
+                    (datetime.now(timezone.utc), datetime.now(timezone.utc), session_id)
                 )
                 
-                logger.info("Session completed", session_id=session_id)
+                logger.info(
+                    "Session completed by user",
+                    session_id=session_id,
+                    user_id=user_id,
+                    previous_status=session['status']
+                )
                 return True
                 
         except Exception as e:

@@ -93,6 +93,8 @@ COMMENT ON FUNCTION update_user_status IS 'Update user presence status (ONLINE, 
 -- ================================================
 
 -- Expire old sessions past expiry time
+-- Changed: Sessions now move to COMPLETED instead of EXPIRED on timeout
+-- This allows automatic completion on timeout while tracking completion status
 CREATE OR REPLACE FUNCTION expire_old_sessions()
 RETURNS INTEGER AS $$
 DECLARE
@@ -100,7 +102,8 @@ DECLARE
 BEGIN
     WITH expired AS (
         UPDATE sessions
-        SET status = 'EXPIRED',
+        SET status = 'COMPLETED',
+            completed_at = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
         WHERE status IN ('PENDING', 'ACTIVE')
         AND expires_at < CURRENT_TIMESTAMP
@@ -112,7 +115,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-COMMENT ON FUNCTION expire_old_sessions IS 'Mark expired sessions and return count';
+COMMENT ON FUNCTION expire_old_sessions IS 'Mark expired sessions as COMPLETED and return count';
 
 -- Cleanup old OTP codes
 CREATE OR REPLACE FUNCTION cleanup_old_otps()
