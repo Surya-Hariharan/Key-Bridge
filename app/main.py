@@ -1060,6 +1060,236 @@ def create_app():
             logger.error("Activate session endpoint error", error=str(e))
             return jsonify({'error': 'Failed to activate session'}), 500
     
+    # ========================================================================
+    # OOB (Out-of-Band) Session Endpoints
+    # ========================================================================
+    
+    @app.route('/sessions/oob/create', methods=['POST'])
+    @require_auth
+    def create_oob_session():
+        """
+        Create OOB session with split-key protocol.
+        
+        Process:
+        1. Sender and receiver perform DH key exchange
+        2. Server derives session key from DH shared secret
+        3. Server splits session key into two fragments
+        4. Fragment A stored in database
+        5. Fragment B sent via email to receiver
+        6. Both fragments required for file decryption
+        
+        Request Body:
+        {
+            "receiver_email": "receiver@example.com",
+            "sender_email": "sender@example.com",
+            "session_id": "uuid",
+            "file_id": "uuid",
+            "dh_shared_secret_b64": "base64-encoded-shared-secret"
+        }
+        """
+        try:
+            if RUNNING_AS_MODULE:
+                from .services.oob_session_service import OOBSessionService
+            else:
+                from app.services.oob_session_service import OOBSessionService
+            
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            # Required fields
+            receiver_email = data.get('receiver_email')
+            sender_email = data.get('sender_email')
+            session_id = data.get('session_id')
+            file_id = data.get('file_id')
+            dh_shared_secret_b64 = data.get('dh_shared_secret_b64')
+            
+            if not all([receiver_email, sender_email, session_id, file_id, dh_shared_secret_b64]):
+                return jsonify({
+                    'error': 'Missing required fields: receiver_email, sender_email, session_id, file_id, dh_shared_secret_b64'
+                }), 400
+            
+            # Decode DH shared secret
+            import base64
+            try:
+                dh_shared_secret = base64.b64decode(dh_shared_secret_b64)
+            except Exception as e:
+                return jsonify({'error': 'Invalid DH shared secret encoding'}), 400
+            
+            # Create OOB session
+            result = OOBSessionService.create_oob_session(
+                session_id=session_id,
+                file_id=file_id,
+                dh_shared_secret=dh_shared_secret,
+                receiver_email=receiver_email,
+                sender_id=g.user_id,
+                ip_address=request.remote_addr
+            )
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log audit event
+            AuditLogger.log_event(
+                action='OOB_SESSION_CREATED',
+                resource_type='oob_session',
+                user_id=g.user_id,
+                session_id=session_id,
+                resource_id=result['fragment_id'],
+                metadata={
+                    'file_id': file_id,
+                    'receiver_email': receiver_email,
+                    'expires_at': result['expires_at']
+                },
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': result['message'],
+                'fragment_id': result['fragment_id'],
+                'expires_at': result['expires_at']
+            }), 201
+            
+        except Exception as e:
+            logger.error("Create OOB session endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to create OOB session'}), 500
+    
+    @app.route('/sessions/oob/<session_id>/reconstruct', methods=['POST'])
+    @require_auth
+    def reconstruct_oob_key(session_id):
+        """
+        Reconstruct session key from OOB fragments.
+        
+        Process:
+        1. Receiver provides Fragment B from email
+        2. Server retrieves Fragment A from database
+        3. Server verifies Fragment B hash
+        4. Server checks expiration and single-use status
+        5. Server reconstructs session key = Fragment A XOR Fragment B
+        6. Server returns session key to receiver
+        
+        Request Body:
+        {
+            "fragment_b_b64": "base64-encoded-fragment-b-from-email"
+        }
+        """
+        try:
+            if RUNNING_AS_MODULE:
+                from .services.oob_session_service import OOBSessionService
+            else:
+                from app.services.oob_session_service import OOBSessionService
+            
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            fragment_b_b64 = data.get('fragment_b_b64')
+            
+            if not fragment_b_b64:
+                return jsonify({'error': 'fragment_b_b64 is required'}), 400
+            
+            # Reconstruct key
+            result = OOBSessionService.retrieve_and_reconstruct_key(
+                session_id=session_id,
+                fragment_b_encoded=fragment_b_b64,
+                receiver_id=g.user_id
+            )
+            
+            if not result['success']:
+                # Log failed reconstruction attempt
+                AuditLogger.log_security_event(
+                    event_type='OOB_KEY_RECONSTRUCTION_FAILED',
+                    user_id=g.user_id,
+                    session_id=session_id,
+                    metadata={'error': result['error']},
+                    ip_address=request.remote_addr,
+                    user_agent=request.headers.get('User-Agent')
+                )
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log successful reconstruction
+            AuditLogger.log_event(
+                action='OOB_KEY_RECONSTRUCTED',
+                resource_type='oob_session',
+                user_id=g.user_id,
+                session_id=session_id,
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': 'Session key reconstructed successfully',
+                'session_key_b64': result['session_key_b64']
+            }), 200
+            
+        except Exception as e:
+            logger.error("Reconstruct OOB key endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to reconstruct session key'}), 500
+    
+    @app.route('/sessions/oob/<session_id>/revoke', methods=['POST'])
+    @require_auth
+    def revoke_oob_fragments(session_id):
+        """
+        Revoke OOB key fragments.
+        
+        Use cases:
+        - Sender suspects email compromise
+        - Receiver reports not receiving email
+        - Security concern requires fragment invalidation
+        
+        Request Body:
+        {
+            "reason": "Email compromised" (optional)
+        }
+        """
+        try:
+            if RUNNING_AS_MODULE:
+                from .services.oob_session_service import OOBSessionService
+            else:
+                from app.services.oob_session_service import OOBSessionService
+            
+            data = request.get_json() or {}
+            reason = data.get('reason', 'User requested revocation')
+            
+            # Revoke fragments
+            result = OOBSessionService.revoke_fragments(
+                session_id=session_id,
+                reason=reason,
+                revoked_by=g.user_id
+            )
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log revocation
+            AuditLogger.log_security_event(
+                event_type='OOB_FRAGMENTS_REVOKED',
+                user_id=g.user_id,
+                session_id=session_id,
+                metadata={
+                    'reason': reason,
+                    'revoked_count': result['revoked_count']
+                },
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': result['message'],
+                'revoked_count': result['revoked_count']
+            }), 200
+            
+        except Exception as e:
+            logger.error("Revoke OOB fragments endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to revoke fragments'}), 500
+    
+    # ========================================================================
+    # End OOB Session Endpoints
+    # ========================================================================
+    
     @app.route('/sessions/<session_id>/complete', methods=['POST'])
     @require_auth
     def complete_session(session_id):
