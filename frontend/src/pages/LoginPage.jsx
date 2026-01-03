@@ -48,11 +48,13 @@ const LoginPage = () => {
     }
 
     setLoading(true)
+    setErrors({}) // Clear previous errors
+    
     try {
       const response = await authAPI.login(formData)
       const { access_token, refresh_token, user } = response.data
       setAuth(user, access_token, refresh_token)
-      toast.success('Login successful!')
+      toast.success('✅ Login successful!')
       
       // Redirect admins to admin dashboard, normal users to dashboard
       if (user.role === 'ADMIN') {
@@ -65,13 +67,48 @@ const LoginPage = () => {
       const requiresVerification = error.response?.data?.requiresVerification
       
       if (requiresVerification) {
-        toast.error(message, { duration: 5000 })
+        toast.error('❌ ' + message, { 
+          duration: 5000,
+          position: 'top-center',
+          style: {
+            background: '#991B1B',
+            color: '#FEE2E2',
+            border: '2px solid #DC2626',
+            borderRadius: '12px',
+            padding: '16px',
+            fontSize: '14px',
+            fontWeight: '600'
+          }
+        })
         // Redirect to register page with email pre-filled for OTP verification
         navigate('/register', { state: { email: formData.email, needsVerification: true } })
       } else {
-        toast.error(message)
-        if (message.includes('email') || message.includes('password')) {
-          setErrors({ password: 'Invalid email or password' })
+        // Show prominent error toast
+        toast.error('❌ ' + message, {
+          duration: 4000,
+          position: 'top-center',
+          style: {
+            background: '#991B1B',
+            color: '#FEE2E2',
+            border: '2px solid #DC2626',
+            borderRadius: '12px',
+            padding: '16px',
+            fontSize: '14px',
+            fontWeight: '600'
+          }
+        })
+        
+        // Set form errors for visual feedback
+        if (message.toLowerCase().includes('credentials') || 
+            message.toLowerCase().includes('email') || 
+            message.toLowerCase().includes('password') ||
+            message.toLowerCase().includes('invalid')) {
+          setErrors({ 
+            email: 'Invalid credentials',
+            password: 'Please check your email and password' 
+          })
+        } else {
+          setErrors({ password: message })
         }
       }
     } finally {
@@ -80,7 +117,7 @@ const LoginPage = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 relative overflow-hidden p-4">
+    <div className="min-h-screen flex flex-col bg-gray-950 relative overflow-y-auto">
       {/* Aurora Background */}
       <div className="fixed inset-0 z-0">
         <Aurora
@@ -91,12 +128,14 @@ const LoginPage = () => {
         />
       </div>
       
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.3 }}
-        className="w-full max-w-md relative z-10"
-      >
+      {/* Main Content Container */}
+      <div className="flex-grow flex items-center justify-center p-4 py-8 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+          className="w-full max-w-md"
+        >
         {/* Back button */}
         <Link
           to="/"
@@ -272,13 +311,29 @@ const LoginPage = () => {
                 Sign up
               </Link>
             </p>
+            <div className="mt-3 pt-3 border-t border-purple-500/20">
+              <Link
+                to="/register"
+                className="inline-flex items-center px-4 py-2 bg-purple-500/10 border border-purple-500/30 rounded-lg text-purple-400 hover:bg-purple-500/20 hover:border-purple-500/50 font-medium transition-all"
+              >
+                Register Here →
+              </Link>
+            </div>
           </div>
         </div>
-      </motion.div>
+        </motion.div>
+      </div>
 
       {/* Footer */}
-      <footer className="absolute bottom-0 left-0 right-0 bg-gray-950/60 backdrop-blur-xl text-gray-400 py-6 px-4 border-t border-purple-500/20 z-10">
+      <footer className="bg-gray-950/60 backdrop-blur-xl text-gray-400 py-12 px-4 sm:px-6 lg:px-8 border-t border-purple-500/20 relative z-10 mt-auto">
         <div className="max-w-7xl mx-auto text-center">
+          <div className="flex items-center justify-center mb-4">
+            <Logo size="small" />
+            <span className="ml-3 text-xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">Key-Bridge</span>
+          </div>
+          <p className="mb-4 text-gray-300">
+            Secure file transfer with end-to-end encryption
+          </p>
           <p className="text-sm text-gray-400">
             © 2025 Key-Bridge. All rights reserved.
           </p>
