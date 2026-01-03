@@ -630,40 +630,7 @@ def create_app():
     # ADMIN ENDPOINTS (Example)
     # ============================================
     
-    @app.route('/admin/users', methods=['GET'])
-    @require_auth
-    @admin_only
-    def list_users():
-        """Admin-only: List all users."""
-        try:
-            with db_manager.get_cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT id, email, role, is_active, created_at, last_login_at
-                    FROM users
-                    ORDER BY created_at DESC
-                    """
-                )
-                users = cursor.fetchall()
-                
-                return jsonify({
-                    'users': [
-                        {
-                            'user_id': user['id'],
-                            'email': user['email'],
-                            'role': user['role'],
-                            'is_active': user['is_active'],
-                            'created_at': user['created_at'].isoformat() if user['created_at'] else None,
-                            'last_login_at': user['last_login_at'].isoformat() if user['last_login_at'] else None
-                        }
-                        for user in users
-                    ],
-                    'total': len(users)
-                }), 200
-                
-        except Exception as e:
-            logger.error("List users endpoint error", error=str(e))
-            return jsonify({'error': 'Failed to list users'}), 500
+    # Removed duplicate - using AdminService endpoint below
     
     @app.route('/api/users/check-admin', methods=['POST'])
     @limiter.limit("100 per minute")

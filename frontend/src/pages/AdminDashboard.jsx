@@ -64,12 +64,12 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   useEffect(() => {
     fetchAllData()
     
-    // Set up polling for live status (every 30 seconds)
+    // Set up polling for live status (every 60 seconds)
     const interval = setInterval(() => {
       fetchSummary()
       if (currentTab === 'users') fetchUsers()
       if (currentTab === 'sessions') fetchSessions()
-    }, 30000)
+    }, 60000)
     
     return () => clearInterval(interval)
   }, [currentTab])
@@ -554,11 +554,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.2 }}
-            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-blue-500/20 to-blue-600/10 border border-blue-500/30 rounded-xl p-6"
+            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-purple-500/20 to-pink-500/10 border border-purple-500/30 rounded-xl p-6"
           >
             <div className="flex items-center justify-between mb-2">
-              <FiActivity className="text-blue-400" size={24} />
-              <span className="text-xs text-blue-300 font-medium">TOTAL SESSIONS</span>
+              <FiActivity className="text-purple-400" size={24} />
+              <span className="text-xs text-purple-300 font-medium">TOTAL SESSIONS</span>
             </div>
             <p className="text-3xl font-bold text-white">{summary?.total_sessions || 0}</p>
             <p className="text-sm text-gray-400 mt-1">
@@ -570,11 +570,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.3 }}
-            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-green-500/20 to-green-600/10 border border-green-500/30 rounded-xl p-6"
+            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-pink-500/20 to-purple-600/10 border border-pink-500/30 rounded-xl p-6"
           >
             <div className="flex items-center justify-between mb-2">
-              <FiCheckCircle className="text-green-400" size={24} />
-              <span className="text-xs text-green-300 font-medium">COMPLETED</span>
+              <FiCheckCircle className="text-pink-400" size={24} />
+              <span className="text-xs text-pink-300 font-medium">COMPLETED</span>
             </div>
             <p className="text-3xl font-bold text-white">{summary?.completed_sessions || 0}</p>
             <p className="text-sm text-gray-400 mt-1">
@@ -606,9 +606,9 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             animate={{ opacity: 1, y: 0 }}
             className="grid grid-cols-12 gap-6 mb-6"
           >
-            <div className="col-span-12 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded-2xl p-6 overflow-hidden">
+            <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
               <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <FiTrendingUp className="text-blue-400" />
+                <FiTrendingUp className="text-purple-400" />
                 Session Activity Trends (Last 30 Days)
               </h3>
               <ResponsiveContainer width="100%" height={300}>
@@ -683,7 +683,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             >
               {/* User Filters */}
               <div className="grid grid-cols-12 gap-6 mb-6">
-                <div className="col-span-12 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded-xl p-6 overflow-hidden">
+                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
                   <div className="flex flex-col md:flex-row gap-4">
                     <div className="flex-1">
                       <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -721,7 +721,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
 
               {/* User Table */}
               <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded-xl overflow-hidden">
+                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead className="bg-gray-800/50 border-b border-gray-700">
@@ -874,7 +874,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             >
               {/* MITM Attack Graph */}
               <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded-xl p-6 overflow-hidden">
+                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
                   <h3 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
                     <FiShield className="text-red-400" />
                     Potential MITM Attacks & Security Insights
@@ -890,13 +890,13 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                     {/* MITM Stats */}
                     <div>
                       <div className="grid grid-cols-2 gap-4 mb-6">
-                        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
+                        <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4">
                           <p className="text-sm text-red-300 mb-1">Total Failed Validations</p>
                           <p className="text-3xl font-bold text-red-400">
                             {mitmStats?.total_failed_validations || 0}
                           </p>
                         </div>
-                        <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4">
+                        <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
                           <p className="text-sm text-orange-300 mb-1">Sessions Affected</p>
                           <p className="text-3xl font-bold text-orange-400">
                             {mitmStats?.sessions_with_failures || 0}
@@ -904,11 +904,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                         </div>
                       </div>
                       
-                      <div className="bg-gray-800/50 rounded-lg p-4">
+                      <div className="bg-gray-800/50 rounded-xl p-4">
                         <h4 className="text-sm font-medium text-gray-300 mb-3">Recent MITM Detections</h4>
                         <div className="space-y-2 max-h-48 overflow-y-auto">
                           {mitmStats?.recent_failures?.slice(0, 5).map((failure, idx) => (
-                            <div key={idx} className="flex items-center justify-between p-2 bg-red-500/5 border border-red-500/20 rounded">
+                            <div key={idx} className="flex items-center justify-between p-2 bg-red-500/5 border border-red-500/20 rounded-xl">
                               <div>
                                 <p className="text-xs text-red-400 font-medium">{failure.failure_type}</p>
                                 <p className="text-xs text-gray-500">Session #{failure.session_id}</p>
@@ -969,7 +969,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
 
               {/* Session Filters */}
               <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded-xl p-6 overflow-hidden">
+                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
                   <div className="flex flex-col md:flex-row gap-4">
                     <div className="flex-1">
                       <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -1006,7 +1006,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
 
               {/* Session Table */}
               <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gray-900/80 backdrop-blur-sm border border-gray-800 rounded-xl overflow-hidden">
+                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead className="bg-gray-800/50 border-b border-gray-700">
