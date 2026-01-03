@@ -53,7 +53,7 @@ const SessionsGrid = ({ sessions }) => {
   }))
 
   return (
-    <div style={{ minHeight: '600px', position: 'relative' }}>
+    <div style={{ minHeight: '600px', position: 'relative' }} className="rounded-lg">
       <ChromaGrid 
         items={items}
         radius={300}
