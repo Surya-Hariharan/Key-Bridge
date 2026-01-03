@@ -406,6 +406,277 @@ class AdminService:
             return False, f"Failed to purge data: {str(e)}\n{tb}"
     
     @staticmethod
+    def update_user(
+        user_id: str,
+        is_active: Optional[bool] = None,
+        role: Optional[str] = None
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """
+        Update user account (suspend/activate or change role)
+        
+        Args:
+            user_id: UUID of the user to update
+            is_active: True to activate, False to suspend
+            role: New role (NORMAL_USER or ADMIN)
+            
+        Returns:
+            Tuple of (updated user dict, error message)
+        """
+        try:
+            # Check if user exists
+            user_check = db_manager.execute_query(
+                "SELECT id, email, role, is_active FROM users WHERE id = %s",
+                (user_id,)
+            )
+            if not user_check:
+                return None, "User not found"
+            
+            old_role = user_check[0][2]
+            old_is_active = user_check[0][3]
+            
+            # Build dynamic update query
+            update_fields = []
+            params = []
+            
+            if is_active is not None:
+                update_fields.append("is_active = %s")
+                params.append(is_active)
+            
+            if role is not None:
+                if role not in ['NORMAL_USER', 'ADMIN']:
+                    return None, "Invalid role. Must be NORMAL_USER or ADMIN"
+                update_fields.append("role = %s")
+                params.append(role)
+            
+            if not update_fields:
+                return None, "No fields to update"
+            
+            params.append(user_id)
+            query = f"UPDATE users SET {', '.join(update_fields)} WHERE id = %s RETURNING id, email, role, is_active"
+            
+            result = db_manager.execute_query(query, tuple(params))
+            
+            if result:
+                return {
+                    'id': str(result[0][0]),
+                    'email': result[0][1],
+                    'role': result[0][2],
+                    'is_active': result[0][3],
+                    'old_role': old_role,
+                    'old_is_active': old_is_active
+                }, None
+            
+            return None, "Failed to update user"
+            
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to update user: {str(e)}\n{tb}"
+            return None, error_msg
+    
+    @staticmethod
+    def get_user_activity_logs(
+        user_id: str,
+        limit: int = 100
+    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        """
+        Get detailed activity logs for a specific user
+        
+        Args:
+            user_id: UUID of the user
+            limit: Maximum number of logs to return
+            
+        Returns:
+            Tuple of (activity log list, error message)
+        """
+        try:
+            query = """
+                SELECT 
+                    al.id,
+                    al.action,
+                    al.resource_type,
+                    al.resource_id,
+                    al.status,
+                    al.ip_address,
+                    al.user_agent,
+                    al.metadata,
+                    al.created_at,
+                    al.session_id
+                FROM audit_logs al
+                WHERE al.user_id = %s
+                ORDER BY al.created_at DESC
+                LIMIT %s
+            """
+            
+            results = db_manager.execute_query(query, (user_id, limit))
+            
+            activity_logs = []
+            for row in results:
+                activity_logs.append({
+                    'id': str(row[0]),
+                    'action': row[1],
+                    'resource_type': row[2],
+                    'resource_id': str(row[3]) if row[3] else None,
+                    'status': row[4],
+                    'ip_address': row[5],
+                    'user_agent': row[6],
+                    'metadata': row[7],
+                    'created_at': row[8].isoformat() if row[8] else None,
+                    'session_id': str(row[9]) if row[9] else None
+                })
+            
+            return activity_logs, None
+            
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to fetch activity logs: {str(e)}\n{tb}"
+            return [], error_msg
+    
+    @staticmethod
+    def generate_session_report(
+        format_type: str = 'json',
+        days: int = 30
+    ) -> Tuple[Optional[Any], Optional[str]]:
+        """
+        Generate downloadable session statistics report
+        
+        Args:
+            format_type: 'json' or 'csv'
+            days: Number of days to include in report
+            
+        Returns:
+            Tuple of (report data, error message)
+        """
+        try:
+            query = """
+                SELECT 
+                    s.session_id,
+                    s.status,
+                    s.created_at,
+                    s.expires_at,
+                    s.completed_at,
+                    sender.email as sender_email,
+                    receiver.email as receiver_email,
+                    COUNT(ef.id) as file_count,
+                    s.approach
+                FROM sessions s
+                LEFT JOIN users sender ON s.sender_id = sender.id
+                LEFT JOIN users receiver ON s.receiver_id = receiver.id
+                LEFT JOIN encrypted_files ef ON s.session_id = ef.session_id
+                WHERE s.created_at > NOW() - INTERVAL '%s days'
+                GROUP BY s.session_id, sender.email, receiver.email
+                ORDER BY s.created_at DESC
+            """
+            
+            results = db_manager.execute_query(query, (days,))
+            
+            report_data = []
+            for row in results:
+                report_data.append({
+                    'session_id': str(row[0]),
+                    'status': row[1],
+                    'created_at': row[2].isoformat() if row[2] else None,
+                    'expires_at': row[3].isoformat() if row[3] else None,
+                    'completed_at': row[4].isoformat() if row[4] else None,
+                    'sender_email': row[5],
+                    'receiver_email': row[6],
+                    'file_count': row[7] or 0,
+                    'approach': row[8]
+                })
+            
+            if format_type == 'csv':
+                import csv
+                from io import StringIO
+                
+                output = StringIO()
+                if report_data:
+                    writer = csv.DictWriter(output, fieldnames=report_data[0].keys())
+                    writer.writeheader()
+                    writer.writerows(report_data)
+                
+                return output.getvalue(), None
+            else:
+                return report_data, None
+            
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to generate report: {str(e)}\n{tb}"
+            return None, error_msg
+    
+    @staticmethod
+    def generate_user_report(
+        format_type: str = 'json'
+    ) -> Tuple[Optional[Any], Optional[str]]:
+        """
+        Generate downloadable user statistics report
+        
+        Args:
+            format_type: 'json' or 'csv'
+            
+        Returns:
+            Tuple of (report data, error message)
+        """
+        try:
+            query = """
+                SELECT 
+                    u.id,
+                    u.email,
+                    u.name,
+                    u.role,
+                    u.is_active,
+                    u.created_at,
+                    u.last_login_at,
+                    COUNT(DISTINCT s.session_id) FILTER (WHERE s.sender_id = u.id) as sessions_sent,
+                    COUNT(DISTINCT s.session_id) FILTER (WHERE s.receiver_id = u.id) as sessions_received,
+                    COUNT(DISTINCT ef.id) as files_uploaded
+                FROM users u
+                LEFT JOIN sessions s ON (u.id = s.sender_id OR u.id = s.receiver_id)
+                LEFT JOIN encrypted_files ef ON u.id = ef.uploaded_by
+                WHERE u.role != 'ADMIN'
+                GROUP BY u.id
+                ORDER BY u.created_at DESC
+            """
+            
+            results = db_manager.execute_query(query)
+            
+            report_data = []
+            for row in results:
+                report_data.append({
+                    'user_id': str(row[0]),
+                    'email': row[1],
+                    'name': row[2],
+                    'role': row[3],
+                    'is_active': row[4],
+                    'created_at': row[5].isoformat() if row[5] else None,
+                    'last_login_at': row[6].isoformat() if row[6] else None,
+                    'sessions_sent': row[7] or 0,
+                    'sessions_received': row[8] or 0,
+                    'files_uploaded': row[9] or 0
+                })
+            
+            if format_type == 'csv':
+                import csv
+                from io import StringIO
+                
+                output = StringIO()
+                if report_data:
+                    writer = csv.DictWriter(output, fieldnames=report_data[0].keys())
+                    writer.writeheader()
+                    writer.writerows(report_data)
+                
+                return output.getvalue(), None
+            else:
+                return report_data, None
+            
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            error_msg = f"Failed to generate user report: {str(e)}\n{tb}"
+            return None, error_msg
+    
+    @staticmethod
     def get_dashboard_summary() -> Tuple[Dict[str, Any], Optional[str]]:
         """
         Get summary statistics for admin dashboard

@@ -4,7 +4,8 @@ import {
   FiUsers, FiActivity, FiShield, FiAlertTriangle, FiRefreshCw, 
   FiTrash2, FiCheckCircle, FiXCircle, FiClock, FiFilter, 
   FiTrendingUp, FiDatabase, FiUserX, FiSearch, FiDownload,
-  FiEye, FiEyeOff, FiMoreVertical, FiEdit, FiLock
+  FiEye, FiEyeOff, FiMoreVertical, FiEdit, FiLock, FiUserCheck,
+  FiFileText
 } from 'react-icons/fi'
 import { 
   LineChart, Line, AreaChart, Area, BarChart, Bar, 
@@ -20,6 +21,17 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   // Purge modal state
   const [showPurgeModal, setShowPurgeModal] = useState(false)
   const [purgeConfirmText, setPurgeConfirmText] = useState('')
+  
+  // Activity logs modal state
+  const [showActivityModal, setShowActivityModal] = useState(false)
+  const [activityLogs, setActivityLogs] = useState([])
+  const [activityUserId, setActivityUserId] = useState(null)
+  const [loadingActivity, setLoadingActivity] = useState(false)
+  
+  // Suspension modal state
+  const [showSuspendModal, setShowSuspendModal] = useState(false)
+  const [suspendUserId, setSuspendUserId] = useState(null)
+  const [suspendReason, setSuspendReason] = useState('')
   
   // Summary data
   const [summary, setSummary] = useState(null)
@@ -253,6 +265,116 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
     }
   }
 
+  const handleSuspendUser = (userId) => {
+    setSuspendUserId(userId)
+    setSuspendReason('')
+    setShowSuspendModal(true)
+  }
+  
+  const confirmSuspendUser = async () => {
+    if (!suspendUserId) return
+    
+    try {
+      await adminAPI.suspendUser(suspendUserId, suspendReason || 'Admin action')
+      toast.success('User suspended successfully')
+      setShowSuspendModal(false)
+      setSuspendUserId(null)
+      setSuspendReason('')
+      fetchUsers()
+      fetchSummary()
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to suspend user'
+      toast.error(errorMsg)
+    }
+  }
+
+  const handleActivateUser = async (userId) => {
+    const confirmed = window.confirm('Are you sure you want to activate this user account?')
+    if (!confirmed) return
+    
+    try {
+      await adminAPI.activateUser(userId)
+      toast.success('User activated successfully')
+      fetchUsers()
+      fetchSummary()
+    } catch (error) {
+      const errorMsg = error.response?.data?.error || 'Failed to activate user'
+      toast.error(errorMsg)
+    }
+  }
+
+  const handleViewActivity = async (userId) => {
+    setActivityUserId(userId)
+    setShowActivityModal(true)
+    setLoadingActivity(true)
+    
+    try {
+      const response = await adminAPI.getUserActivity(userId, 50)
+      setActivityLogs(response.data.activity_logs || [])
+    } catch (error) {
+      console.error('Failed to load activity logs:', error)
+      toast.error('Failed to load activity logs')
+      setActivityLogs([])
+    } finally {
+      setLoadingActivity(false)
+    }
+  }
+
+  const handleExportSessions = async (format) => {
+    const days = window.prompt('Enter number of days (default 30):', '30')
+    if (days === null) return
+    
+    try {
+      toast.loading('Generating report...')
+      const response = await adminAPI.exportSessionReport(format, parseInt(days) || 30)
+      
+      if (format === 'csv') {
+        const url = window.URL.createObjectURL(response.data)
+        const link = document.createElement('a')
+        link.href = url
+        link.setAttribute('download', `sessions_report_${days}days.csv`)
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        toast.dismiss()
+        toast.success('Report downloaded successfully')
+      } else {
+        console.log('Session Report:', response.data)
+        toast.dismiss()
+        toast.success(`Report generated: ${response.data.total} sessions`)
+      }
+    } catch (error) {
+      toast.dismiss()
+      toast.error('Failed to generate report')
+    }
+  }
+
+  const handleExportUsers = async (format) => {
+    try {
+      toast.loading('Generating report...')
+      const response = await adminAPI.exportUserReport(format)
+      
+      if (format === 'csv') {
+        const url = window.URL.createObjectURL(response.data)
+        const link = document.createElement('a')
+        link.href = url
+        link.setAttribute('download', 'users_report.csv')
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        toast.dismiss()
+        toast.success('Report downloaded successfully')
+      } else {
+        console.log('User Report:', response.data)
+        toast.dismiss()
+        toast.success(`Report generated: ${response.data.total} users`)
+      }
+    } catch (error) {
+      toast.dismiss()
+      toast.error('Failed to generate report')
+    }
+  }
+
   const handlePurgeAllUsers = () => {
     setShowPurgeModal(true)
     setPurgeConfirmText('')
@@ -378,6 +500,22 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             </div>
             <div className="flex items-center gap-3">
               <button
+                onClick={() => handleExportUsers('csv')}
+                className="px-4 py-2 bg-green-500/20 border border-green-500/30 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors flex items-center gap-2"
+                title="Export users to CSV"
+              >
+                <FiDownload size={18} />
+                Export Users
+              </button>
+              <button
+                onClick={() => handleExportSessions('csv')}
+                className="px-4 py-2 bg-blue-500/20 border border-blue-500/30 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors flex items-center gap-2"
+                title="Export sessions to CSV"
+              >
+                <FiDownload size={18} />
+                Export Sessions
+              </button>
+              <button
                 onClick={handleRefresh}
                 className="px-4 py-2 bg-gray-800 border border-purple-500/30 rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2"
               >
@@ -461,6 +599,50 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             </p>
           </motion.div>
         </div>
+
+        {/* Session Trends Chart */}
+        {securityInsights?.mitm_trend && securityInsights.mitm_trend.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-gray-900/30 border border-gray-800 rounded-2xl p-6 mb-6"
+          >
+            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <FiTrendingUp className="text-blue-400" />
+              Session Activity Trends (Last 30 Days)
+            </h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={securityInsights.mitm_trend}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                <XAxis 
+                  dataKey="date" 
+                  stroke="#9CA3AF"
+                  tick={{ fill: '#9CA3AF' }}
+                />
+                <YAxis 
+                  stroke="#9CA3AF"
+                  tick={{ fill: '#9CA3AF' }}
+                />
+                <Tooltip 
+                  contentStyle={{
+                    backgroundColor: '#1F2937',
+                    border: '1px solid #374151',
+                    borderRadius: '8px',
+                    color: '#fff'
+                  }}
+                />
+                <Legend wrapperStyle={{ color: '#9CA3AF' }} />
+                <Area 
+                  type="monotone" 
+                  dataKey="attacks" 
+                  stroke="#EF4444" 
+                  fill="#EF444420" 
+                  name="Failed Sessions"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </motion.div>
+        )}
 
         {/* Tab Navigation */}
         <div className="flex gap-4 mb-6 border-b border-gray-800">
@@ -634,13 +816,39 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                             </td>
                             <td className="px-6 py-4 text-right">
                               {user.role !== 'ADMIN' && (
-                                <button
-                                  onClick={() => handleDeleteUser(user.id)}
-                                  className="px-3 py-1 bg-red-500/20 border border-red-500/50 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors text-sm flex items-center gap-1 ml-auto"
-                                >
-                                  <FiUserX size={14} />
-                                  Delete
-                                </button>
+                                <div className="flex items-center gap-2 justify-end">
+                                  <button
+                                    onClick={() => handleViewActivity(user.user_id)}
+                                    className="p-2 bg-blue-500/20 border border-blue-500/30 rounded-lg text-blue-400 hover:bg-blue-500/30 hover:border-blue-500 transition-all"
+                                    title="View activity logs"
+                                  >
+                                    <FiFileText size={14} />
+                                  </button>
+                                  {user.is_active ? (
+                                    <button
+                                      onClick={() => handleSuspendUser(user.user_id)}
+                                      className="p-2 bg-orange-500/20 border border-orange-500/30 rounded-lg text-orange-400 hover:bg-orange-500/30 hover:border-orange-500 transition-all"
+                                      title="Suspend user"
+                                    >
+                                      <FiLock size={14} />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={() => handleActivateUser(user.user_id)}
+                                      className="p-2 bg-green-500/20 border border-green-500/30 rounded-lg text-green-400 hover:bg-green-500/30 hover:border-green-500 transition-all"
+                                      title="Activate user"
+                                    >
+                                      <FiUserCheck size={14} />
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleDeleteUser(user.user_id)}
+                                    className="p-2 bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 hover:bg-red-500/30 hover:border-red-500 transition-all"
+                                    title="Delete user"
+                                  >
+                                    <FiUserX size={14} />
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </motion.tr>
@@ -974,6 +1182,188 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                 >
                   <FiTrash2 size={18} />
                   Confirm Purge All Data
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Activity Logs Modal */}
+      <AnimatePresence>
+        {showActivityModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 px-4"
+            onClick={() => setShowActivityModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-gray-900 border-2 border-purple-500/50 rounded-2xl p-8 max-w-4xl w-full max-h-[80vh] overflow-y-auto shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-3xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                    User Activity Logs
+                  </h2>
+                  <p className="text-gray-400 mt-1">User ID: {activityUserId}</p>
+                </div>
+                <button
+                  onClick={() => setShowActivityModal(false)}
+                  className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+                >
+                  <FiXCircle size={24} className="text-gray-400" />
+                </button>
+              </div>
+
+              {/* Activity Logs Table */}
+              {loadingActivity ? (
+                <div className="text-center py-12">
+                  <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-4" />
+                  <p className="text-gray-400">Loading activity logs...</p>
+                </div>
+              ) : activityLogs.length === 0 ? (
+                <div className="text-center py-12">
+                  <FiActivity className="w-16 h-16 text-gray-600 mx-auto mb-4" />
+                  <p className="text-gray-400">No activity logs found for this user</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activityLogs.map((log, index) => (
+                    <motion.div
+                      key={log.id}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: index * 0.05 }}
+                      className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 hover:bg-gray-800 transition-colors"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <span className={`px-2 py-1 rounded text-xs font-medium ${
+                              log.status === 'SUCCESS' 
+                                ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                                : log.status === 'FAILURE'
+                                ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                            }`}>
+                              {log.status}
+                            </span>
+                            <span className="text-sm font-medium text-white">{log.action}</span>
+                            <span className="text-xs text-gray-500">{log.resource_type}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-xs text-gray-400">
+                            <div>
+                              <span className="font-medium">Time:</span> {new Date(log.created_at).toLocaleString()}
+                            </div>
+                            <div>
+                              <span className="font-medium">IP:</span> {log.ip_address || 'N/A'}
+                            </div>
+                            {log.session_id && (
+                              <div className="col-span-2">
+                                <span className="font-medium">Session ID:</span> {log.session_id}
+                              </div>
+                            )}
+                            {log.metadata && Object.keys(log.metadata).length > 0 && (
+                              <div className="col-span-2">
+                                <span className="font-medium">Details:</span> {JSON.stringify(log.metadata)}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+
+              {/* Close Button */}
+              <div className="mt-6 flex justify-end">
+                <button
+                  onClick={() => setShowActivityModal(false)}
+                  className="px-6 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 transition-all"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Suspension Modal */}
+      <AnimatePresence>
+        {showSuspendModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 px-4"
+            onClick={() => setShowSuspendModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-gray-900 border-2 border-orange-500/50 rounded-2xl p-8 max-w-md w-full shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-3 bg-orange-500/20 border border-orange-500/30 rounded-xl">
+                  <FiLock className="text-orange-400" size={24} />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Suspend User</h2>
+                  <p className="text-gray-400 text-sm">Temporarily deactivate this account</p>
+                </div>
+              </div>
+
+              {/* Warning */}
+              <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4 mb-6">
+                <p className="text-orange-300 text-sm">
+                  ⚠️ <strong>This will:</strong>
+                </p>
+                <ul className="text-orange-200 text-sm mt-2 ml-4 space-y-1 list-disc">
+                  <li>Prevent user from logging in</li>
+                  <li>Log them out immediately</li>
+                  <li>Record suspension in audit logs</li>
+                </ul>
+              </div>
+
+              {/* Reason Input */}
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Suspension Reason (Optional)
+                </label>
+                <textarea
+                  value={suspendReason}
+                  onChange={(e) => setSuspendReason(e.target.value)}
+                  placeholder="e.g., Policy violation, security concern..."
+                  className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
+                  rows="3"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowSuspendModal(false)}
+                  className="flex-1 px-4 py-3 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg hover:bg-gray-700 transition-all font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmSuspendUser}
+                  className="flex-1 px-4 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg hover:shadow-lg hover:shadow-orange-500/50 transition-all font-medium"
+                >
+                  Suspend User
                 </button>
               </div>
             </motion.div>

@@ -171,6 +171,85 @@ class AuditLogger:
         )
     
     @staticmethod
+    def log_user_suspended(
+        admin_id: str,
+        target_user_id: str,
+        reason: Optional[str] = None,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None
+    ):
+        """Log user suspension by admin"""
+        return AuditLogger.log_event(
+            action='USER_SUSPENDED',
+            resource_type='user',
+            user_id=admin_id,
+            resource_id=target_user_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={'reason': reason, 'target_user_id': target_user_id}
+        )
+    
+    @staticmethod
+    def log_user_activated(
+        admin_id: str,
+        target_user_id: str,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None
+    ):
+        """Log user activation by admin"""
+        return AuditLogger.log_event(
+            action='USER_ACTIVATED',
+            resource_type='user',
+            user_id=admin_id,
+            resource_id=target_user_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={'target_user_id': target_user_id}
+        )
+    
+    @staticmethod
+    def log_user_role_changed(
+        admin_id: str,
+        target_user_id: str,
+        old_role: str,
+        new_role: str,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None
+    ):
+        """Log user role change by admin"""
+        return AuditLogger.log_event(
+            action='USER_ROLE_CHANGED',
+            resource_type='user',
+            user_id=admin_id,
+            resource_id=target_user_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={
+                'target_user_id': target_user_id,
+                'old_role': old_role,
+                'new_role': new_role
+            }
+        )
+    
+    @staticmethod
+    def log_user_profile_updated(
+        user_id: str,
+        updated_fields: list,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None
+    ):
+        """Log user profile update"""
+        return AuditLogger.log_event(
+            action='USER_PROFILE_UPDATED',
+            resource_type='user',
+            user_id=user_id,
+            resource_id=user_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={'updated_fields': updated_fields}
+        )
+    
+    @staticmethod
     def get_session_audit_trail(session_id: str) -> list:
         """
         Get complete audit trail for a session.

@@ -463,6 +463,74 @@ export const adminAPI = {
    * @returns {Promise} Cleanup summary
    */
   triggerCleanup: (cleanupType) => api.post('/admin/cleanup/trigger', { cleanup_type: cleanupType }),
+  
+  /**
+   * Suspend user account (admin only)
+   * @param {string} userId - User UUID
+   * @param {string} reason - Suspension reason
+   * @returns {Promise} Updated user data
+   */
+  suspendUser: (userId, reason = null) => api.put(`/admin/users/${userId}`, { 
+    is_active: false, 
+    reason 
+  }),
+  
+  /**
+   * Activate user account (admin only)
+   * @param {string} userId - User UUID
+   * @returns {Promise} Updated user data
+   */
+  activateUser: (userId) => api.put(`/admin/users/${userId}`, { 
+    is_active: true 
+  }),
+  
+  /**
+   * Get user activity logs (admin only)
+   * @param {string} userId - User UUID
+   * @param {number} limit - Maximum number of logs to return
+   * @returns {Promise} { user_id, activity_logs: [], total }
+   */
+  getUserActivity: (userId, limit = 100) => {
+    const params = new URLSearchParams()
+    params.append('limit', limit)
+    return api.get(`/admin/users/${userId}/activity?${params.toString()}`)
+  },
+  
+  /**
+   * Export session report (admin only)
+   * @param {string} format - 'json' or 'csv'
+   * @param {number} days - Number of days to include
+   * @returns {Promise} Report data or CSV blob
+   */
+  exportSessionReport: (format = 'json', days = 30) => {
+    const params = new URLSearchParams()
+    params.append('format', format)
+    params.append('days', days)
+    
+    if (format === 'csv') {
+      return api.get(`/admin/reports/sessions?${params.toString()}`, {
+        responseType: 'blob'
+      })
+    }
+    return api.get(`/admin/reports/sessions?${params.toString()}`)
+  },
+  
+  /**
+   * Export user report (admin only)
+   * @param {string} format - 'json' or 'csv'
+   * @returns {Promise} Report data or CSV blob
+   */
+  exportUserReport: (format = 'json') => {
+    const params = new URLSearchParams()
+    params.append('format', format)
+    
+    if (format === 'csv') {
+      return api.get(`/admin/reports/users?${params.toString()}`, {
+        responseType: 'blob'
+      })
+    }
+    return api.get(`/admin/reports/users?${params.toString()}`)
+  },
 }
 
 // ============================================

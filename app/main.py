@@ -2605,6 +2605,175 @@ def create_app():
             logger.error("Failed to delete user", error=str(e), user_id=user_id)
             return jsonify({'error': 'Failed to delete user'}), 500
     
+    @app.route('/admin/users/<user_id>', methods=['PUT', 'PATCH'])
+    @require_auth
+    @admin_only
+    def update_user_admin(user_id):
+        """
+        Update user account (suspend/activate or change role).
+        Admin-only endpoint.
+        """
+        try:
+            data = request.get_json()
+            is_active = data.get('is_active')
+            role = data.get('role')
+            
+            if is_active is None and role is None:
+                return jsonify({'error': 'No fields to update'}), 400
+            
+            user_data, error = AdminService.update_user(user_id, is_active, role)
+            
+            if error:
+                return jsonify({'error': error}), 400
+            
+            # Log appropriate audit event
+            if RUNNING_AS_MODULE:
+                from .utils.audit import AuditLogger
+            else:
+                from app.utils.audit import AuditLogger
+            
+            if is_active is not None:
+                if is_active:
+                    AuditLogger.log_user_activated(
+                        admin_id=g.user_id,
+                        target_user_id=user_id,
+                        ip_address=request.remote_addr,
+                        user_agent=request.headers.get('User-Agent')
+                    )
+                    logger.info("Admin activated user", admin_id=g.user_id, user_id=user_id)
+                else:
+                    AuditLogger.log_user_suspended(
+                        admin_id=g.user_id,
+                        target_user_id=user_id,
+                        reason=data.get('reason', 'Admin action'),
+                        ip_address=request.remote_addr,
+                        user_agent=request.headers.get('User-Agent')
+                    )
+                    logger.info("Admin suspended user", admin_id=g.user_id, user_id=user_id)
+            
+            if role is not None and user_data.get('old_role') != role:
+                AuditLogger.log_user_role_changed(
+                    admin_id=g.user_id,
+                    target_user_id=user_id,
+                    old_role=user_data.get('old_role'),
+                    new_role=role,
+                    ip_address=request.remote_addr,
+                    user_agent=request.headers.get('User-Agent')
+                )
+                logger.info("Admin changed user role", admin_id=g.user_id, user_id=user_id, old_role=user_data.get('old_role'), new_role=role)
+            
+            return jsonify({
+                'message': 'User updated successfully',
+                'user': {
+                    'id': user_data['id'],
+                    'email': user_data['email'],
+                    'role': user_data['role'],
+                    'is_active': user_data['is_active']
+                }
+            }), 200
+            
+        except Exception as e:
+            logger.error("Failed to update user", error=str(e), user_id=user_id)
+            return jsonify({'error': 'Failed to update user'}), 500
+    
+    @app.route('/admin/users/<user_id>/activity', methods=['GET'])
+    @require_auth
+    @admin_only
+    def get_user_activity(user_id):
+        """
+        Get detailed activity logs for a specific user.
+        Admin-only endpoint.
+        """
+        try:
+            limit = request.args.get('limit', 100, type=int)
+            
+            activity_logs, error = AdminService.get_user_activity_logs(user_id, limit)
+            
+            if error:
+                return jsonify({'error': error}), 400
+            
+            return jsonify({
+                'user_id': user_id,
+                'activity_logs': activity_logs,
+                'total': len(activity_logs)
+            }), 200
+            
+        except Exception as e:
+            logger.error("Failed to get user activity", error=str(e), user_id=user_id)
+            return jsonify({'error': 'Failed to retrieve activity logs'}), 500
+    
+    @app.route('/admin/reports/sessions', methods=['GET'])
+    @require_auth
+    @admin_only
+    def export_session_report():
+        """
+        Generate and download session statistics report.
+        Supports JSON and CSV formats.
+        Admin-only endpoint.
+        """
+        try:
+            format_type = request.args.get('format', 'json')  # json or csv
+            days = request.args.get('days', 30, type=int)
+            
+            report_data, error = AdminService.generate_session_report(format_type, days)
+            
+            if error:
+                return jsonify({'error': error}), 400
+            
+            if format_type == 'csv':
+                from flask import Response
+                return Response(
+                    report_data,
+                    mimetype='text/csv',
+                    headers={'Content-Disposition': f'attachment; filename=sessions_report_{days}days.csv'}
+                )
+            else:
+                return jsonify({
+                    'report_type': 'sessions',
+                    'days': days,
+                    'data': report_data,
+                    'total': len(report_data)
+                }), 200
+            
+        except Exception as e:
+            logger.error("Failed to generate session report", error=str(e))
+            return jsonify({'error': 'Failed to generate report'}), 500
+    
+    @app.route('/admin/reports/users', methods=['GET'])
+    @require_auth
+    @admin_only
+    def export_user_report():
+        """
+        Generate and download user statistics report.
+        Supports JSON and CSV formats.
+        Admin-only endpoint.
+        """
+        try:
+            format_type = request.args.get('format', 'json')  # json or csv
+            
+            report_data, error = AdminService.generate_user_report(format_type)
+            
+            if error:
+                return jsonify({'error': error}), 400
+            
+            if format_type == 'csv':
+                from flask import Response
+                return Response(
+                    report_data,
+                    mimetype='text/csv',
+                    headers={'Content-Disposition': 'attachment; filename=users_report.csv'}
+                )
+            else:
+                return jsonify({
+                    'report_type': 'users',
+                    'data': report_data,
+                    'total': len(report_data)
+                }), 200
+            
+        except Exception as e:
+            logger.error("Failed to generate user report", error=str(e))
+            return jsonify({'error': 'Failed to generate report'}), 500
+    
     logger.info("Flask application initialized successfully")
     return app
 
