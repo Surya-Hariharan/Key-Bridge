@@ -301,7 +301,7 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                 {session.approach === 'oob' ? '🔒 OOB' : '⚠️ Server'}
               </span>
             )}
-            <CountdownTimer expiresAt={session.expires_at} />
+            <CountdownTimer expiresAt={session.expires_at} sessionStatus={session.status} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">

@@ -1,21 +1,37 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { FiClock } from 'react-icons/fi'
 
-const CountdownTimer = ({ expiresAt, className = '' }) => {
+const CountdownTimer = ({ expiresAt, sessionStatus, className = '' }) => {
   const [timeRemaining, setTimeRemaining] = useState('')
   const [isExpired, setIsExpired] = useState(false)
   const [urgency, setUrgency] = useState('normal') // 'normal', 'warning', 'critical'
+  const [isFrozen, setIsFrozen] = useState(false)
+  const frozenTimeRef = useRef(null)
 
   useEffect(() => {
     const calculateTimeRemaining = () => {
+      // If session is completed, freeze the timer at current time
+      if (sessionStatus === 'COMPLETED' && !isFrozen) {
+        frozenTimeRef.current = timeRemaining
+        setIsFrozen(true)
+        setUrgency('completed')
+        return
+      }
+
+      // If already frozen (completed), don't update
+      if (isFrozen) {
+        return
+      }
+
       const now = new Date()
       const expiry = new Date(expiresAt)
       const diff = expiry - now
 
       if (diff <= 0) {
         setIsExpired(true)
-        setTimeRemaining('Expired')
+        setTimeRemaining('00:00')
         setUrgency('expired')
+        setIsFrozen(true) // Freeze at 00:00 when expired by timeout
         return
       }
 
@@ -50,14 +66,21 @@ const CountdownTimer = ({ expiresAt, className = '' }) => {
     // Initial calculation
     calculateTimeRemaining()
 
+    // Don't start interval if already frozen or completed
+    if (isFrozen || sessionStatus === 'COMPLETED' || sessionStatus === 'EXPIRED') {
+      return
+    }
+
     // Update every second
     const interval = setInterval(calculateTimeRemaining, 1000)
 
     return () => clearInterval(interval)
-  }, [expiresAt])
+  }, [expiresAt, sessionStatus, isFrozen])
 
   const getColorClasses = () => {
     switch (urgency) {
+      case 'completed':
+        return 'text-purple-400 bg-purple-500/10 border-purple-500/30'
       case 'expired':
         return 'text-red-400 bg-red-500/10 border-red-500/30'
       case 'critical':
@@ -70,6 +93,9 @@ const CountdownTimer = ({ expiresAt, className = '' }) => {
   }
 
   const getIcon = () => {
+    if (urgency === 'completed') {
+      return '✅'
+    }
     if (isExpired) {
       return '⏰'
     }
@@ -84,7 +110,7 @@ const CountdownTimer = ({ expiresAt, className = '' }) => {
       <span className="text-sm">{getIcon()}</span>
       <FiClock className="text-sm" />
       <span className="text-sm font-semibold">
-        {isExpired ? 'Expired' : timeRemaining}
+        {isFrozen ? (frozenTimeRef.current || timeRemaining) : (isExpired ? '00:00' : timeRemaining)}
       </span>
     </div>
   )
