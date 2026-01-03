@@ -31,6 +31,7 @@ def get_smtp_connection(config):
     """
     Get or create an SMTP connection from the pool.
     Implements connection reuse and automatic cleanup of stale connections.
+    Enhanced with better error handling and immediate connection validation.
     """
     global _smtp_connection_pool
     
@@ -46,7 +47,7 @@ def get_smtp_connection(config):
             # Reuse connection if it's less than 5 minutes old
             if age < _pool_max_age:
                 try:
-                    # Test if connection is still alive
+                    # Test if connection is still alive with quick noop
                     conn_data['connection'].noop()
                     logger.debug(f"Reusing SMTP connection (age: {age:.1f}s)")
                     return conn_data['connection']
@@ -59,25 +60,55 @@ def get_smtp_connection(config):
                         pass
                     del _smtp_connection_pool[thread_id]
         
-        # Create new connection
+        # Create new connection with retry logic
         logger.debug("Creating new SMTP connection")
-        try:
-            server = smtplib.SMTP(config['host'], config['port'], timeout=config.get('timeout', 10))
-            if config.get('use_tls', True):
-                server.starttls()
-            server.login(config['username'], config['password'])
-            
-            # Store in pool
-            _smtp_connection_pool[thread_id] = {
-                'connection': server,
-                'created_at': current_time
-            }
-            
-            logger.info("SMTP connection established and cached")
-            return server
-        except Exception as e:
-            logger.error(f"Failed to create SMTP connection: {e}")
-            raise
+        max_retries = 3
+        retry_delay = 1  # seconds
+        
+        for attempt in range(max_retries):
+            try:
+                server = smtplib.SMTP(config['host'], config['port'], timeout=config.get('timeout', 10))
+                server.set_debuglevel(0)  # Disable debug for performance
+                
+                if config.get('use_tls', True):
+                    server.starttls()
+                
+                # Only login if credentials are provided
+                if config.get('username') and config.get('password'):
+                    server.login(config['username'], config['password'])
+                    logger.debug("SMTP authentication successful")
+                else:
+                    logger.warning("No SMTP credentials provided - using unauthenticated connection")
+                
+                # Test connection immediately
+                server.noop()
+                
+                # Store in pool
+                _smtp_connection_pool[thread_id] = {
+                    'connection': server,
+                    'created_at': current_time
+                }
+                
+                logger.info(f"SMTP connection established and cached (attempt {attempt + 1}/{max_retries})")
+                return server
+                
+            except smtplib.SMTPAuthenticationError as e:
+                logger.error(f"SMTP authentication failed: {e}")
+                raise ValueError("SMTP authentication failed. Please check your email credentials.")
+            except smtplib.SMTPConnectError as e:
+                logger.error(f"SMTP connection failed: {e}")
+                if attempt < max_retries - 1:
+                    import time
+                    time.sleep(retry_delay)
+                    continue
+                raise ValueError(f"Could not connect to SMTP server at {config['host']}:{config['port']}")
+            except Exception as e:
+                logger.error(f"Failed to create SMTP connection (attempt {attempt + 1}/{max_retries}): {e}")
+                if attempt < max_retries - 1:
+                    import time
+                    time.sleep(retry_delay)
+                    continue
+                raise
 
 
 def cleanup_smtp_pool():
@@ -102,7 +133,10 @@ def cleanup_smtp_pool():
 
 
 def load_smtp_config():
-    """Load SMTP configuration from environment variables or config/smtp.json (cached)"""
+    """
+    Load SMTP configuration from environment variables or config/smtp.json (cached).
+    Enhanced with better error messages and validation.
+    """
     global _smtp_config_cache
     
     # Return cached config if available
@@ -116,7 +150,7 @@ def load_smtp_config():
         smtp_pass = os.getenv("SMTP_PASSWORD")
         
         if smtp_user and smtp_pass:
-            logger.info("Using SMTP credentials from environment variables")
+            logger.info("✓ Using SMTP credentials from environment variables")
             _smtp_config_cache = {
                 "host": os.getenv("SMTP_HOST", "smtp.gmail.com"),
                 "port": int(os.getenv("SMTP_PORT", "587")),
@@ -125,8 +159,9 @@ def load_smtp_config():
                 "password": smtp_pass,
                 "from_email": os.getenv("SMTP_FROM_EMAIL", "Key-Bridge <noreply@keybridge.com>"),
                 "from_name": os.getenv("SMTP_FROM_NAME", "Key-Bridge Security"),
-                "timeout": int(os.getenv("SMTP_TIMEOUT", "10"))  # 10 second timeout
+                "timeout": int(os.getenv("SMTP_TIMEOUT", "15"))  # Increased to 15 seconds
             }
+            logger.info(f"SMTP Config: {_smtp_config_cache['host']}:{_smtp_config_cache['port']} (TLS: {_smtp_config_cache['use_tls']})")
             return _smtp_config_cache
         
         # Fallback to smtp.json
@@ -137,19 +172,59 @@ def load_smtp_config():
                 
                 # Validate required fields
                 if not config.get('username') or not config.get('password'):
-                    logger.error("SMTP credentials missing in smtp.json. Set SMTP_USERNAME and SMTP_PASSWORD environment variables.")
-                    raise ValueError("SMTP credentials not configured")
+                    error_msg = """
+                    ╔════════════════════════════════════════════════════════════╗
+                    ║  SMTP CREDENTIALS NOT CONFIGURED                           ║
+                    ╠════════════════════════════════════════════════════════════╣
+                    ║  Email functionality requires SMTP credentials.            ║
+                    ║                                                            ║
+                    ║  Option 1: Environment Variables (Recommended)             ║
+                    ║  --------------------------------------------------        ║
+                    ║  Set the following environment variables:                  ║
+                    ║    SMTP_USERNAME=your-email@gmail.com                      ║
+                    ║    SMTP_PASSWORD=your-app-specific-password                ║
+                    ║    SMTP_HOST=smtp.gmail.com                                ║
+                    ║    SMTP_PORT=587                                           ║
+                    ║                                                            ║
+                    ║  Option 2: config/smtp.json                                ║
+                    ║  --------------------------------------------------        ║
+                    ║  Update config/smtp.json with:                             ║
+                    ║    {                                                       ║
+                    ║      "username": "your-email@gmail.com",                   ║
+                    ║      "password": "your-app-specific-password"              ║
+                    ║    }                                                       ║
+                    ║                                                            ║
+                    ║  For Gmail: Use App-Specific Password                      ║
+                    ║  1. Enable 2FA on your Google Account                      ║
+                    ║  2. Go to: https://myaccount.google.com/apppasswords      ║
+                    ║  3. Generate a new app password                            ║
+                    ║  4. Use that 16-character password                         ║
+                    ╚════════════════════════════════════════════════════════════╝
+                    """
+                    logger.error(error_msg)
+                    raise ValueError("SMTP credentials not configured. See logs for setup instructions.")
                 
                 # Add timeout if not present
                 if 'timeout' not in config:
-                    config['timeout'] = 10
+                    config['timeout'] = 15
                 
-                logger.info("Using SMTP credentials from smtp.json")
+                logger.info("✓ Using SMTP credentials from smtp.json")
+                logger.warning("⚠ Consider using environment variables instead of smtp.json for better security")
                 _smtp_config_cache = config
                 return _smtp_config_cache
         except FileNotFoundError:
-            logger.error("SMTP config file not found and no environment variables set")
-            raise ValueError("SMTP configuration not found")
+            error_msg = f"""
+            ╔════════════════════════════════════════════════════════════╗
+            ║  SMTP CONFIGURATION FILE NOT FOUND                         ║
+            ╠════════════════════════════════════════════════════════════╣
+            ║  File not found: {config_path}
+            ║                                                            ║
+            ║  Please set SMTP environment variables or create the      ║
+            ║  smtp.json file with your email credentials.              ║
+            ╚════════════════════════════════════════════════════════════╝
+            """
+            logger.error(error_msg)
+            raise ValueError("SMTP configuration not found. Set SMTP_USERNAME and SMTP_PASSWORD environment variables.")
 
 
 def generate_session_invite_html(
@@ -659,6 +734,7 @@ def generate_otp_email_html(email: str, otp_code: str, expiry_minutes: int = 10)
 def send_otp_email(email: str, otp_code: str, expiry_minutes: int = 10):
     """
     Send OTP verification email (synchronous version with optimizations).
+    Enhanced with immediate sending, retry logic, and better error messages.
     
     Args:
         email: Recipient email address
@@ -669,16 +745,22 @@ def send_otp_email(email: str, otp_code: str, expiry_minutes: int = 10):
         bool: True if email sent successfully
         
     Raises:
-        Exception: If email sending fails
+        Exception: If email sending fails with detailed error message
     """
     try:
+        logger.info(f"Attempting to send OTP email to {email}")
         config = load_smtp_config()
+        
+        # Validate email before attempting to send
+        if not email or '@' not in email:
+            raise ValueError(f"Invalid email address: {email}")
         
         # Create message
         msg = MIMEMultipart('alternative')
         msg['Subject'] = f'Verify Your Email - OTP: {otp_code} - Key-Bridge'
-        msg['From'] = f"{config['from_name']} <{config['from_email']}>"
+        msg['From'] = f"{config.get('from_name', 'Key-Bridge')} <{config.get('from_email', 'noreply@keybridge.com')}>"
         msg['To'] = email
+        msg['Date'] = datetime.now().strftime('%a, %d %b %Y %H:%M:%S %z')
         
         # Generate HTML content
         html_content = generate_otp_email_html(email, otp_code, expiry_minutes)
@@ -706,19 +788,43 @@ Key-Bridge Secure Platform
         msg.attach(MIMEText(text_content, 'plain'))
         msg.attach(MIMEText(html_content, 'html'))
         
-        # Send email using connection pool for better performance
-        server = get_smtp_connection(config)
-        server.send_message(msg)
+        # Send email using connection pool with retry logic
+        max_send_retries = 2
+        for send_attempt in range(max_send_retries):
+            try:
+                server = get_smtp_connection(config)
+                server.send_message(msg)
+                
+                # Periodically clean up old connections
+                cleanup_smtp_pool()
+                
+                logger.info(f"✓ OTP email sent successfully to {email} (code: {otp_code})")
+                return True
+                
+            except Exception as send_error:
+                logger.warning(f"Send attempt {send_attempt + 1}/{max_send_retries} failed: {send_error}")
+                if send_attempt < max_send_retries - 1:
+                    # Clear the connection pool to force reconnection
+                    with _pool_lock:
+                        thread_id = threading.get_ident()
+                        if thread_id in _smtp_connection_pool:
+                            try:
+                                _smtp_connection_pool[thread_id]['connection'].quit()
+                            except:
+                                pass
+                            del _smtp_connection_pool[thread_id]
+                    import time
+                    time.sleep(0.5)
+                    continue
+                raise
         
-        # Periodically clean up old connections
-        cleanup_smtp_pool()
-        
-        logger.info("OTP email sent successfully", email=email)
-        return True
-        
-    except Exception as e:
-        logger.error("Failed to send OTP email", error=str(e), email=email)
+    except ValueError as e:
+        # Configuration or validation errors
+        logger.error(f"OTP email validation error: {e}", email=email)
         raise
+    except Exception as e:
+        logger.error(f"✗ Failed to send OTP email: {e}", email=email, exc_info=True)
+        raise Exception(f"Email sending failed: {str(e)}. Please check SMTP configuration.")
 
 
 def send_otp_email_async(email: str, otp_code: str, expiry_minutes: int = 10, callback=None):

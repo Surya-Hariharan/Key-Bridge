@@ -207,14 +207,15 @@ def create_app():
         """
         Register a new user and send OTP for email verification.
         User account is created but not verified until OTP is confirmed.
+        OTP email is sent IMMEDIATELY and SYNCHRONOUSLY for reliability.
         """
         try:
             if RUNNING_AS_MODULE:
                 from .utils.otp import validate_gmail_address, create_otp
-                from .workers.email_worker import send_otp_email_async
+                from .workers.email_worker import send_otp_email
             else:
                 from app.utils.otp import validate_gmail_address, create_otp
-                from app.workers.email_worker import send_otp_email_async
+                from app.workers.email_worker import send_otp_email
             
             data = request.get_json()
             
@@ -243,35 +244,49 @@ def create_app():
             # Register user (email_verified will be FALSE by default)
             user = AuthService.register_user(email, password, role=role, name=name)
             
-            # Generate and send OTP
+            # Generate OTP
             otp_code, error = create_otp(email)
             if error:
                 # Registration succeeded but OTP failed - still allow user to try again
                 logger.warning("OTP generation failed after registration", email=email, error=error)
                 return jsonify({
-                    'message': 'User registered but OTP generation failed. Please contact support.',
+                    'error': 'User registered but OTP generation failed. Please contact support.',
                     'email': email,
                     'requiresVerification': True
-                }), 201
+                }), 500
             
-            # Send OTP email
+            # Send OTP email IMMEDIATELY (synchronous for reliability)
             try:
-                send_otp_email_async(email, otp_code, expiry_minutes=10)
-                logger.info("Registration OTP email queued", email=email)
-            except Exception as email_error:
-                logger.error("Failed to queue OTP email", email=email, error=str(email_error))
-                # Don't fail registration, just warn user
+                logger.info(f"Sending OTP email immediately to {email}")
+                send_otp_email(email, otp_code, expiry_minutes=10)
+                logger.info(f"✓ OTP email sent successfully to {email}")
+                
                 return jsonify({
-                    'message': 'User registered but email sending failed. Please request a new OTP.',
+                    'message': 'Registration successful! OTP sent to your email.',
                     'email': email,
-                    'requiresVerification': True
+                    'requiresVerification': True,
+                    'otpSent': True
                 }), 201
-            
-            return jsonify({
-                'message': 'Registration successful. Please check your email for the verification code.',
-                'email': email,
-                'requiresVerification': True
-            }), 201
+                
+            except ValueError as email_error:
+                # Configuration error - this is critical
+                logger.error(f"SMTP configuration error: {email_error}", email=email)
+                return jsonify({
+                    'error': f'Registration successful but email configuration error: {str(email_error)}',
+                    'email': email,
+                    'requiresVerification': True,
+                    'otpSent': False
+                }), 500
+            except Exception as email_error:
+                # Email sending failed - log details but don't fail registration
+                logger.error(f"Failed to send OTP email: {email_error}", email=email, exc_info=True)
+                return jsonify({
+                    'error': 'Registration successful but email sending failed. Please click "Resend OTP".',
+                    'email': email,
+                    'requiresVerification': True,
+                    'otpSent': False,
+                    'emailError': str(email_error)
+                }), 500
             
         except ValueError as e:
             return jsonify({'error': str(e)}), 400
@@ -333,14 +348,15 @@ def create_app():
     def resend_otp_endpoint():
         """
         Resend OTP code to user's email.
+        Uses synchronous sending for immediate delivery.
         """
         try:
             if RUNNING_AS_MODULE:
                 from .utils.otp import validate_gmail_address, create_otp
-                from .workers.email_worker import send_otp_email_async
+                from .workers.email_worker import send_otp_email
             else:
                 from app.utils.otp import validate_gmail_address, create_otp
-                from app.workers.email_worker import send_otp_email_async
+                from app.workers.email_worker import send_otp_email
             
             data = request.get_json()
             
@@ -373,18 +389,25 @@ def create_app():
             if error:
                 return jsonify({'error': error}), 500
             
-            # Send OTP email
+            # Send OTP email IMMEDIATELY (synchronous)
             try:
-                send_otp_email_async(email, otp_code, expiry_minutes=10)
-                logger.info("OTP resent (async)", email=email)
+                logger.info(f"Resending OTP email to {email}")
+                send_otp_email(email, otp_code, expiry_minutes=10)
+                logger.info(f"✓ OTP resent successfully to {email}")
+                
+                return jsonify({
+                    'message': 'OTP code sent successfully. Please check your email.',
+                    'email': email,
+                    'otpSent': True
+                }), 200
+                
             except Exception as email_error:
-                logger.error("Failed to queue OTP email", email=email, error=str(email_error))
-                return jsonify({'error': 'Failed to send email. Please try again.'}), 500
-            
-            return jsonify({
-                'message': 'OTP code sent successfully. Please check your email.',
-                'email': email
-            }), 200
+                logger.error(f"Failed to resend OTP email: {email_error}", email=email, exc_info=True)
+                return jsonify({
+                    'error': f'Failed to send email: {str(email_error)}',
+                    'email': email,
+                    'otpSent': False
+                }), 500
             
         except Exception as e:
             logger.error("Resend OTP endpoint error", error=str(e))
