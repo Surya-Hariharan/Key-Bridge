@@ -484,14 +484,12 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-900 to-slate-900 text-white pt-16">
       <div className="container mx-auto px-4 max-w-7xl py-8">
-        {/* Unified Dashboard Canvas */}
-        <div className="bg-gradient-to-br from-gray-900/90 via-slate-900/90 to-gray-900/90 border-2 border-purple-500/40 rounded-3xl p-8 shadow-2xl shadow-purple-900/20 backdrop-blur-sm overflow-hidden">
-          {/* Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-6"
-          >
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6"
+        >
           <div className="flex items-center justify-between mb-4">
             <div>
               <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent mb-2">
@@ -1103,8 +1101,6 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             </motion.div>
           )}
         </AnimatePresence>
-        </div>
-        {/* End of Unified Dashboard Canvas */}
       </div>
 
       {/* Custom Purge Confirmation Modal */}
