@@ -11,8 +11,8 @@ import Logo from '../components/Logo'
 const RegisterPage = () => {
   const navigate = useNavigate()
   const { setAuth } = useAuthStore()
-  const [step, setStep] = useState(1) // 1: Email, 2: Password, 3: OTP
-  const [formData, setFormData] = useState({ email: '', password: '', confirmPassword: '', otp: '' })
+  const [step, setStep] = useState(1) // 1: Email & Name, 2: Password, 3: OTP
+  const [formData, setFormData] = useState({ name: '', email: '', password: '', confirmPassword: '', otp: '' })
   const [userType, setUserType] = useState('user')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -29,6 +29,11 @@ const RegisterPage = () => {
 
   const validateEmail = () => {
     const newErrors = {}
+    if (!formData.name) {
+      newErrors.name = 'Name is required'
+    } else if (formData.name.trim().length < 2) {
+      newErrors.name = 'Name must be at least 2 characters'
+    }
     if (!formData.email) {
       newErrors.email = 'Email is required'
     } else if (!/^[a-z0-9][a-z0-9.+_-]*[a-z0-9]@gmail\.com$|^[a-z0-9]@gmail\.com$/i.test(formData.email)) {
@@ -109,6 +114,7 @@ const RegisterPage = () => {
     setLoading(true)
     try {
       const response = await authAPI.register({
+        name: formData.name,
         email: formData.email,
         password: formData.password,
         role: userType === 'admin' ? 'ADMIN' : 'NORMAL_USER',
@@ -262,7 +268,7 @@ const RegisterPage = () => {
           </div>
 
           <form onSubmit={step === 1 ? (e) => { e.preventDefault(); handleNext(); } : handleSubmit}>
-            {/* Step 1: Email & User Type */}
+            {/* Step 1: Name, Email & User Type */}
             {step === 1 && (
               <motion.div
                 initial={{ opacity: 0, x: -20 }}
@@ -302,6 +308,38 @@ const RegisterPage = () => {
                 </div>
 
                 <div>
+                  <label htmlFor="name" className="block text-sm font-medium text-white mb-2">
+                    Full Name
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      id="name"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      className={`w-full px-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
+                        errors.name
+                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                      }`}
+                      placeholder="John Doe"
+                      autoComplete="name"
+                      autoFocus
+                    />
+                  </div>
+                  {errors.name && (
+                    <motion.p
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-1 text-sm text-red-400"
+                    >
+                      {errors.name}
+                    </motion.p>
+                  )}
+                </div>
+
+                <div>
                   <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
                     Email Address
                   </label>
@@ -320,7 +358,6 @@ const RegisterPage = () => {
                       }`}
                       placeholder="you@example.com"
                       autoComplete="email"
-                      autoFocus
                     />
                   </div>
                   {errors.email && (

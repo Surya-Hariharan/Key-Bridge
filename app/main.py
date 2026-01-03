@@ -223,6 +223,7 @@ def create_app():
             
             email = data.get('email')
             password = data.get('password')
+            name = data.get('name')  # Get optional name field
             role = data.get('role', 'NORMAL_USER')  # Default to NORMAL_USER if not specified
             
             if not email or not password:
@@ -240,7 +241,7 @@ def create_app():
                 return jsonify({'error': 'Invalid role. Must be NORMAL_USER or ADMIN'}), 400
             
             # Register user (email_verified will be FALSE by default)
-            user = AuthService.register_user(email, password, role=role)
+            user = AuthService.register_user(email, password, role=role, name=name)
             
             # Generate and send OTP
             otp_code, error = create_otp(email)

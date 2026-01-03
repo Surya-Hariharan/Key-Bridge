@@ -482,9 +482,9 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white pb-8 pt-20">
+    <div className="min-h-screen bg-gray-950 text-white pb-8 pt-20" style={{ marginTop: '-10px' }}>
       <div className="container mx-auto px-4 max-w-7xl">
-        <div className="bg-gray-900/30 border border-gray-800 rounded-2xl p-6" style={{ marginTop: '20px' }}>
+        <div className="bg-transparent border-transparent rounded-2xl p-6" style={{ marginTop: '20px' }}>
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -771,11 +771,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-sm font-medium">
-                                  {user.email?.charAt(0).toUpperCase()}
+                                  {(user.name || user.email)?.charAt(0).toUpperCase()}
                                 </div>
                                 <div>
-                                  <p className="text-sm font-medium text-white">{user.email}</p>
-                                  <p className="text-xs text-gray-500">ID: {user.id}</p>
+                                  <p className="text-sm font-medium text-white">{user.name || user.email}</p>
+                                  <p className="text-xs text-gray-500">{user.email}</p>
                                 </div>
                               </div>
                             </td>

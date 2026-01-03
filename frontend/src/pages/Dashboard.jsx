@@ -76,7 +76,7 @@ const Dashboard = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-white">
-            Welcome back, {user?.email?.split('@')[0]}!
+            Welcome back, {user?.name || user?.email?.split('@')[0]}!
           </h1>
           <p className="text-gray-300 mt-1">
             {isAdmin ? 'Admin access: Use Admin Dashboard for full controls' : "Here's what's happening with your secure transfers"}

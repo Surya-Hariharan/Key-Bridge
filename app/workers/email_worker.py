@@ -21,7 +21,84 @@ EMAIL_EXECUTOR = ThreadPoolExecutor(max_workers=5, thread_name_prefix='email_wor
 
 # SMTP connection pool cache (thread-safe)
 _smtp_config_cache = None
+_smtp_connection_pool = {}
 _config_lock = threading.Lock()
+_pool_lock = threading.Lock()
+_pool_max_age = 300  # 5 minutes max connection age
+
+
+def get_smtp_connection(config):
+    """
+    Get or create an SMTP connection from the pool.
+    Implements connection reuse and automatic cleanup of stale connections.
+    """
+    global _smtp_connection_pool
+    
+    thread_id = threading.get_ident()
+    current_time = datetime.now().timestamp()
+    
+    with _pool_lock:
+        # Check if we have a valid connection for this thread
+        if thread_id in _smtp_connection_pool:
+            conn_data = _smtp_connection_pool[thread_id]
+            age = current_time - conn_data['created_at']
+            
+            # Reuse connection if it's less than 5 minutes old
+            if age < _pool_max_age:
+                try:
+                    # Test if connection is still alive
+                    conn_data['connection'].noop()
+                    logger.debug(f"Reusing SMTP connection (age: {age:.1f}s)")
+                    return conn_data['connection']
+                except Exception as e:
+                    logger.warning(f"Stale SMTP connection detected, creating new one: {e}")
+                    # Connection is dead, remove it
+                    try:
+                        conn_data['connection'].quit()
+                    except:
+                        pass
+                    del _smtp_connection_pool[thread_id]
+        
+        # Create new connection
+        logger.debug("Creating new SMTP connection")
+        try:
+            server = smtplib.SMTP(config['host'], config['port'], timeout=config.get('timeout', 10))
+            if config.get('use_tls', True):
+                server.starttls()
+            server.login(config['username'], config['password'])
+            
+            # Store in pool
+            _smtp_connection_pool[thread_id] = {
+                'connection': server,
+                'created_at': current_time
+            }
+            
+            logger.info("SMTP connection established and cached")
+            return server
+        except Exception as e:
+            logger.error(f"Failed to create SMTP connection: {e}")
+            raise
+
+
+def cleanup_smtp_pool():
+    """Clean up old SMTP connections from the pool."""
+    global _smtp_connection_pool
+    
+    current_time = datetime.now().timestamp()
+    with _pool_lock:
+        threads_to_remove = []
+        for thread_id, conn_data in _smtp_connection_pool.items():
+            age = current_time - conn_data['created_at']
+            if age > _pool_max_age:
+                try:
+                    conn_data['connection'].quit()
+                    logger.debug(f"Cleaned up old SMTP connection (age: {age:.1f}s)")
+                except:
+                    pass
+                threads_to_remove.append(thread_id)
+        
+        for thread_id in threads_to_remove:
+            del _smtp_connection_pool[thread_id]
 
 
 def load_smtp_config():
@@ -31,6 +108,7 @@ def load_smtp_config():
     # Return cached config if available
     with _config_lock:
         if _smtp_config_cache is not None:
+            logger.debug("Using cached SMTP configuration")
             return _smtp_config_cache
         
         # Try environment variables first (more secure)
@@ -405,12 +483,12 @@ Key-Bridge Secure File Transfer
         msg.attach(MIMEText(text_content, 'plain'))
         msg.attach(MIMEText(html_content, 'html'))
         
-        # Send email
-        with smtplib.SMTP(config['host'], config['port']) as server:
-            server.starttls()
-            if config['username'] and config['password']:
-                server.login(config['username'], config['password'])
-            server.send_message(msg)
+        # Send email using connection pool for better performance
+        server = get_smtp_connection(config)
+        server.send_message(msg)
+        
+        # Periodically clean up old connections
+        cleanup_smtp_pool()
         
         logger.info(
             "Session invite email sent successfully",
@@ -628,14 +706,12 @@ Key-Bridge Secure Platform
         msg.attach(MIMEText(text_content, 'plain'))
         msg.attach(MIMEText(html_content, 'html'))
         
-        # Send email with timeout
-        timeout = config.get('timeout', 10)
-        with smtplib.SMTP(config['host'], config['port'], timeout=timeout) as server:
-            server.set_debuglevel(0)  # Disable debug output for speed
-            server.starttls()
-            if config['username'] and config['password']:
-                server.login(config['username'], config['password'])
-            server.send_message(msg)
+        # Send email using connection pool for better performance
+        server = get_smtp_connection(config)
+        server.send_message(msg)
+        
+        # Periodically clean up old connections
+        cleanup_smtp_pool()
         
         logger.info("OTP email sent successfully", email=email)
         return True

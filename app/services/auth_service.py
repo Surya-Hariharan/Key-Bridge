@@ -20,7 +20,7 @@ class AuthService:
     """Authentication service using raw SQL queries"""
     
     @staticmethod
-    def register_user(email: str, password: str, role: str = 'NORMAL_USER') -> Dict[str, Any]:
+    def register_user(email: str, password: str, role: str = 'NORMAL_USER', name: str = None) -> Dict[str, Any]:
         """
         Register a new user.
         
@@ -28,6 +28,7 @@ class AuthService:
             email: User email (must be unique)
             password: Plain text password
             role: User role (NORMAL_USER or ADMIN)
+            name: User's full name (optional)
             
         Returns:
             Dictionary with user information
@@ -67,11 +68,11 @@ class AuthService:
                 user_id = str(uuid.uuid4())
                 cursor.execute(
                     """
-                    INSERT INTO users (id, email, password_hash, role, is_active, created_at)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                    RETURNING id, email, role, is_active, created_at
+                    INSERT INTO users (id, email, password_hash, name, role, is_active, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id, email, name, role, is_active, created_at
                     """,
-                    (user_id, email, password_hash, role, True, datetime.now(timezone.utc))
+                    (user_id, email, password_hash, name, role, True, datetime.now(timezone.utc))
                 )
                 
                 user = cursor.fetchone()
@@ -84,6 +85,7 @@ class AuthService:
                 return {
                     'user_id': user['id'],
                     'email': user['email'],
+                    'name': user.get('name'),
                     'role': user['role'],
                     'is_active': user['is_active'],
                     'created_at': user['created_at'].isoformat()
@@ -117,7 +119,7 @@ class AuthService:
                 # Get user by email
                 cursor.execute(
                     """
-                    SELECT id, email, password_hash, role, is_active
+                    SELECT id, email, name, password_hash, role, is_active
                     FROM users
                     WHERE email = %s
                     """,
