@@ -55,8 +55,11 @@ def create_app():
     limiter = Limiter(
         app=app,
         key_func=get_remote_address,
-        default_limits=["200 per hour"],
-        storage_uri="memory://"
+        default_limits=["1000 per hour", "100 per minute"],
+        storage_uri="memory://",
+        swallow_errors=True,  # Don't crash if rate limit storage fails
+        # Exempt OPTIONS requests (CORS preflight) from rate limiting
+        request_filter=lambda: request.method == "OPTIONS"
     )
     
     # File upload configuration
@@ -2428,6 +2431,7 @@ def create_app():
         from app.services.admin_service import AdminService
     
     @app.route('/admin/dashboard/summary', methods=['GET'])
+    @limiter.limit("200 per minute")
     @require_auth
     @admin_only
     def get_admin_dashboard_summary():
@@ -2445,6 +2449,7 @@ def create_app():
             return jsonify({'error': 'Failed to fetch dashboard summary'}), 500
     
     @app.route('/admin/users', methods=['GET'])
+    @limiter.limit("200 per minute")
     @require_auth
     @admin_only
     def get_all_users():
@@ -2471,6 +2476,7 @@ def create_app():
             return jsonify({'error': f'Failed to fetch users: {str(e)}', 'detail': tb}), 500
     
     @app.route('/admin/sessions', methods=['GET'])
+    @limiter.limit("200 per minute")
     @require_auth
     @admin_only
     def get_all_sessions():
@@ -2503,6 +2509,7 @@ def create_app():
             return jsonify({'error': 'Failed to fetch sessions'}), 500
     
     @app.route('/admin/security/insights', methods=['GET'])
+    @limiter.limit("200 per minute")
     @require_auth
     @admin_only
     def get_security_insights():

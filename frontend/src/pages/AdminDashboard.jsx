@@ -62,13 +62,25 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }, [activeTab])
 
   useEffect(() => {
-    fetchAllData()
+    // Initial load - fetch only what's needed for current tab
+    fetchSummary()
+    if (currentTab === 'users') {
+      fetchUsers()
+    } else {
+      fetchSessions()
+      fetchMitmStats()
+    }
+    fetchSecurityInsights()
+    setLoading(false)
     
-    // Set up polling for live status (every 60 seconds)
+    // Set up polling for live updates (every 60 seconds to avoid rate limiting)
     const interval = setInterval(() => {
-      fetchSummary()
-      if (currentTab === 'users') fetchUsers()
-      if (currentTab === 'sessions') fetchSessions()
+      fetchSummary()  // Always fetch summary for header stats
+      if (currentTab === 'users') {
+        fetchUsers()
+      } else {
+        fetchSessions()
+      }
     }, 60000)
     
     return () => clearInterval(interval)
@@ -82,17 +94,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
     if (currentTab === 'sessions') fetchSessions()
   }, [sessionFilter, currentTab])
 
-  const fetchAllData = async () => {
-    setLoading(true)
-    await Promise.all([
-      fetchSummary(),
-      fetchUsers(),
-      fetchSessions(),
-      fetchMitmStats(),
-      fetchSecurityInsights()
-    ])
-    setLoading(false)
-  }
+  // Removed fetchAllData to prevent duplicate API calls and rate limiting
 
   const fetchSummary = async () => {
     try {
@@ -403,13 +405,14 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   const handleRefresh = () => {
+    fetchSummary()
     if (currentTab === 'users') {
       fetchUsers()
-      fetchSummary()
     } else {
       fetchSessions()
       fetchMitmStats()
     }
+    toast.success('Dashboard refreshed')
   }
 
   // Filter users based on search query
@@ -482,15 +485,16 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-900 to-slate-900 text-white pt-16">
-      <div className="container mx-auto px-4 max-w-7xl py-8">
+    <div className="min-h-screen bg-gray-950 text-white pb-8 pt-20" style={{ marginTop: '-10px' }}>
+      <div className="container mx-auto px-4 max-w-7xl">
+        <div className="bg-transparent border-transparent rounded-2xl p-6" style={{ marginTop: '20px' }}>
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
+          className="mb-3"
         >
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-2">
             <div>
               <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent mb-2">
                 Admin Dashboard
@@ -516,7 +520,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               </button>
               <button
                 onClick={handleRefresh}
-                className="px-4 py-2 bg-gray-800 border border-purple-500/30 rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2"
+                className="px-4 py-2 bg-gray-800 border border-cyan-500/30 rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2"
               >
                 <FiRefreshCw size={18} />
                 Refresh
@@ -532,13 +536,13 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
           </div>
         </motion.div>
 
-        {/* Summary Cards Grid */}
-        <div className="grid grid-cols-12 gap-6 mb-6 rounded-2xl overflow-hidden">
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-5">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.1 }}
-            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-purple-500/20 to-purple-600/10 border border-purple-500/30 rounded-xl p-6"
+            className="bg-gradient-to-br from-purple-500/20 to-purple-600/10 border border-purple-500/30 rounded-xl p-6"
           >
             <div className="flex items-center justify-between mb-2">
               <FiUsers className="text-purple-400" size={24} />
@@ -554,11 +558,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.2 }}
-            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-purple-500/20 to-pink-500/10 border border-purple-500/30 rounded-xl p-6"
+            className="bg-gradient-to-br from-blue-500/20 to-blue-600/10 border border-blue-500/30 rounded-xl p-6"
           >
             <div className="flex items-center justify-between mb-2">
-              <FiActivity className="text-purple-400" size={24} />
-              <span className="text-xs text-purple-300 font-medium">TOTAL SESSIONS</span>
+              <FiActivity className="text-blue-400" size={24} />
+              <span className="text-xs text-blue-300 font-medium">TOTAL SESSIONS</span>
             </div>
             <p className="text-3xl font-bold text-white">{summary?.total_sessions || 0}</p>
             <p className="text-sm text-gray-400 mt-1">
@@ -570,11 +574,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.3 }}
-            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-pink-500/20 to-purple-600/10 border border-pink-500/30 rounded-xl p-6"
+            className="bg-gradient-to-br from-green-500/20 to-green-600/10 border border-green-500/30 rounded-xl p-6"
           >
             <div className="flex items-center justify-between mb-2">
-              <FiCheckCircle className="text-pink-400" size={24} />
-              <span className="text-xs text-pink-300 font-medium">COMPLETED</span>
+              <FiCheckCircle className="text-green-400" size={24} />
+              <span className="text-xs text-green-300 font-medium">COMPLETED</span>
             </div>
             <p className="text-3xl font-bold text-white">{summary?.completed_sessions || 0}</p>
             <p className="text-sm text-gray-400 mt-1">
@@ -586,7 +590,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.4 }}
-            className="col-span-12 md:col-span-6 lg:col-span-3 bg-gradient-to-br from-red-500/20 to-red-600/10 border border-red-500/30 rounded-xl p-6"
+            className="bg-gradient-to-br from-red-500/20 to-red-600/10 border border-red-500/30 rounded-xl p-6"
           >
             <div className="flex items-center justify-between mb-2">
               <FiAlertTriangle className="text-red-400" size={24} />
@@ -604,44 +608,42 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="grid grid-cols-12 gap-6 mb-6"
+            className="bg-gray-900/30 border border-gray-800 rounded-2xl p-6 mb-6"
           >
-            <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
-              <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                <FiTrendingUp className="text-purple-400" />
-                Session Activity Trends (Last 30 Days)
-              </h3>
-              <ResponsiveContainer width="100%" height={300}>
-                <AreaChart data={securityInsights.mitm_trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                  <XAxis 
-                    dataKey="date" 
-                    stroke="#9CA3AF"
-                    tick={{ fill: '#9CA3AF' }}
-                  />
-                  <YAxis 
-                    stroke="#9CA3AF"
-                    tick={{ fill: '#9CA3AF' }}
-                  />
-                  <Tooltip 
-                    contentStyle={{
-                      backgroundColor: '#1F2937',
-                      border: '1px solid #374151',
-                      borderRadius: '8px',
-                      color: '#fff'
-                    }}
-                  />
-                  <Legend wrapperStyle={{ color: '#9CA3AF' }} />
-                  <Area 
-                    type="monotone" 
-                    dataKey="attacks" 
-                    stroke="#EF4444" 
-                    fill="#EF444420" 
-                    name="Failed Sessions"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+              <FiTrendingUp className="text-blue-400" />
+              Session Activity Trends (Last 30 Days)
+            </h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={securityInsights.mitm_trend}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                <XAxis 
+                  dataKey="date" 
+                  stroke="#9CA3AF"
+                  tick={{ fill: '#9CA3AF' }}
+                />
+                <YAxis 
+                  stroke="#9CA3AF"
+                  tick={{ fill: '#9CA3AF' }}
+                />
+                <Tooltip 
+                  contentStyle={{
+                    backgroundColor: '#1F2937',
+                    border: '1px solid #374151',
+                    borderRadius: '8px',
+                    color: '#fff'
+                  }}
+                />
+                <Legend wrapperStyle={{ color: '#9CA3AF' }} />
+                <Area 
+                  type="monotone" 
+                  dataKey="attacks" 
+                  stroke="#EF4444" 
+                  fill="#EF444420" 
+                  name="Failed Sessions"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
           </motion.div>
         )}
 
@@ -682,74 +684,71 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               className="space-y-6"
             >
               {/* User Filters */}
-              <div className="grid grid-cols-12 gap-6 mb-6">
-                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
-                  <div className="flex flex-col md:flex-row gap-4">
-                    <div className="flex-1">
-                      <label className="block text-sm font-medium text-gray-400 mb-2">
-                        <FiSearch className="inline mr-2" />
-                        Search Users
-                      </label>
-                      <input
-                        type="text"
-                        value={userSearchQuery}
-                        onChange={(e) => setUserSearchQuery(e.target.value)}
-                        placeholder="Search by email or ID..."
-                        className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-                    <div className="md:w-64">
-                      <label className="block text-sm font-medium text-gray-400 mb-2">
-                        <FiFilter className="inline mr-2" />
-                        Filter & Sort
-                      </label>
-                      <select
-                        value={userFilter}
-                        onChange={(e) => setUserFilter(e.target.value)}
-                        className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        <option value="all">All Users</option>
-                        <option value="top_senders">Top Senders (Most Files)</option>
-                        <option value="first_account">First Account Created</option>
-                        <option value="oldest">Oldest Accounts</option>
-                        <option value="newest">Newest Accounts</option>
-                      </select>
-                    </div>
+              <div className="rounded-xl p-6">
+                <div className="flex flex-col md:flex-row gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiSearch className="inline mr-2" />
+                      Search Users
+                    </label>
+                    <input
+                      type="text"
+                      value={userSearchQuery}
+                      onChange={(e) => setUserSearchQuery(e.target.value)}
+                      placeholder="Search by email or ID..."
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                  <div className="md:w-64">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiFilter className="inline mr-2" />
+                      Filter & Sort
+                    </label>
+                    <select
+                      value={userFilter}
+                      onChange={(e) => setUserFilter(e.target.value)}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    >
+                      <option value="all">All Users</option>
+                      <option value="top_senders">Top Senders (Most Files)</option>
+                      <option value="first_account">First Account Created</option>
+                      <option value="oldest">Oldest Accounts</option>
+                      <option value="newest">Newest Accounts</option>
+                    </select>
                   </div>
                 </div>
               </div>
 
               {/* User Table */}
-              <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="bg-gray-800/50 border-b border-gray-700">
-                        <tr>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            User
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Role
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Status
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Sessions Sent
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Last Login
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Created
-                          </th>
-                          <th className="px-6 py-4 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Actions
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-800">
+              <div className="rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-800/50 border-b border-gray-700">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          User
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Role
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Status
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Sessions Sent
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Last Login
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Created
+                        </th>
+                        <th className="px-6 py-4 text-right text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
                       {loadingUsers ? (
                         <tr>
                           <td colSpan="7" className="px-6 py-12 text-center">
@@ -785,7 +784,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                             </td>
                             <td className="px-6 py-4">
                               {user.role === 'ADMIN' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
                                   <FiShield size={12} />
                                   Admin
                                 </span>
@@ -862,7 +861,6 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                   </table>
                 </div>
               </div>
-            </div>
             </motion.div>
           ) : (
             <motion.div
@@ -873,30 +871,29 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               className="space-y-6"
             >
               {/* MITM Attack Graph */}
-              <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
-                  <h3 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
-                    <FiShield className="text-red-400" />
-                    Potential MITM Attacks & Security Insights
-                  </h3>
-                  
-                  {loadingMitm ? (
-                    <div className="py-12 text-center">
-                      <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-2" />
-                      <p className="text-gray-400">Loading security data...</p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="rounded-xl p-6">
+                <h3 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
+                  <FiShield className="text-red-400" />
+                  Potential MITM Attacks & Security Insights
+                </h3>
+                
+                {loadingMitm ? (
+                  <div className="py-12 text-center">
+                    <FiRefreshCw className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-2" />
+                    <p className="text-gray-400">Loading security data...</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* MITM Stats */}
                     <div>
                       <div className="grid grid-cols-2 gap-4 mb-6">
-                        <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4">
+                        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
                           <p className="text-sm text-red-300 mb-1">Total Failed Validations</p>
                           <p className="text-3xl font-bold text-red-400">
                             {mitmStats?.total_failed_validations || 0}
                           </p>
                         </div>
-                        <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
+                        <div className="bg-orange-500/10 border border-orange-500/30 rounded-lg p-4">
                           <p className="text-sm text-orange-300 mb-1">Sessions Affected</p>
                           <p className="text-3xl font-bold text-orange-400">
                             {mitmStats?.sessions_with_failures || 0}
@@ -904,11 +901,11 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                         </div>
                       </div>
                       
-                      <div className="bg-gray-800/50 rounded-xl p-4">
+                      <div className="bg-gray-800/50 rounded-lg p-4">
                         <h4 className="text-sm font-medium text-gray-300 mb-3">Recent MITM Detections</h4>
                         <div className="space-y-2 max-h-48 overflow-y-auto">
                           {mitmStats?.recent_failures?.slice(0, 5).map((failure, idx) => (
-                            <div key={idx} className="flex items-center justify-between p-2 bg-red-500/5 border border-red-500/20 rounded-xl">
+                            <div key={idx} className="flex items-center justify-between p-2 bg-red-500/5 border border-red-500/20 rounded">
                               <div>
                                 <p className="text-xs text-red-400 font-medium">{failure.failure_type}</p>
                                 <p className="text-xs text-gray-500">Session #{failure.session_id}</p>
@@ -965,79 +962,75 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                   </div>
                 )}
               </div>
-            </div>
 
               {/* Session Filters */}
-              <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl p-6 overflow-hidden">
-                  <div className="flex flex-col md:flex-row gap-4">
-                    <div className="flex-1">
-                      <label className="block text-sm font-medium text-gray-400 mb-2">
-                        <FiSearch className="inline mr-2" />
-                        Search Sessions
-                      </label>
-                      <input
-                        type="text"
-                        value={sessionSearchQuery}
-                        onChange={(e) => setSessionSearchQuery(e.target.value)}
-                        placeholder="Search by sender, receiver, or ID..."
-                        className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-                    <div className="md:w-64">
-                      <label className="block text-sm font-medium text-gray-400 mb-2">
-                        <FiFilter className="inline mr-2" />
-                        Filter by Status
-                      </label>
-                      <select
-                        value={sessionFilter}
-                        onChange={(e) => setSessionFilter(e.target.value)}
-                        className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        <option value="all">All Sessions</option>
-                        <option value="in_progress">In Progress / Pending</option>
-                        <option value="completed">Successfully Completed</option>
-                        <option value="failed">Failed / Expired (Potential MITM)</option>
-                      </select>
-                    </div>
+              <div className="rounded-xl p-6">
+                <div className="flex flex-col md:flex-row gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiSearch className="inline mr-2" />
+                      Search Sessions
+                    </label>
+                    <input
+                      type="text"
+                      value={sessionSearchQuery}
+                      onChange={(e) => setSessionSearchQuery(e.target.value)}
+                      placeholder="Search by sender, receiver, or ID..."
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                  </div>
+                  <div className="md:w-64">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                      <FiFilter className="inline mr-2" />
+                      Filter by Status
+                    </label>
+                    <select
+                      value={sessionFilter}
+                      onChange={(e) => setSessionFilter(e.target.value)}
+                      className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    >
+                      <option value="all">All Sessions</option>
+                      <option value="in_progress">In Progress / Pending</option>
+                      <option value="completed">Successfully Completed</option>
+                      <option value="failed">Failed / Expired (Potential MITM)</option>
+                    </select>
                   </div>
                 </div>
               </div>
 
               {/* Session Table */}
-              <div className="grid grid-cols-12 gap-6">
-                <div className="col-span-12 bg-gradient-to-br from-gray-900/90 to-purple-900/20 backdrop-blur-sm border border-purple-500/30 rounded-2xl overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead className="bg-gray-800/50 border-b border-gray-700">
-                        <tr>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Session ID
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Sender
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Receiver
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Status
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Files
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Created
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Expires
-                          </th>
-                          <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                            Actions
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-800">
+              <div className="rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-800/50 border-b border-gray-700">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Session ID
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Sender
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Receiver
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Status
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Files
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Created
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Expires
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-800">
                       {loadingSessions ? (
                         <tr>
                           <td colSpan="8" className="px-6 py-12 text-center">
@@ -1097,10 +1090,10 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                   </table>
                 </div>
               </div>
-            </div>
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
       </div>
 
       {/* Custom Purge Confirmation Modal */}
@@ -1214,7 +1207,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-gray-900 border-2 border-purple-500/50 rounded-2xl p-8 max-w-4xl w-full max-h-[80vh] overflow-y-auto shadow-2xl"
+              className="bg-gray-900 border-2 border-cyan-500/50 rounded-2xl p-8 max-w-4xl w-full max-h-[80vh] overflow-y-auto shadow-2xl"
             >
               {/* Header */}
               <div className="flex items-center justify-between mb-6">
