@@ -57,10 +57,11 @@ def create_app():
         key_func=get_remote_address,
         default_limits=["1000 per hour", "100 per minute"],
         storage_uri="memory://",
-        swallow_errors=True,  # Don't crash if rate limit storage fails
-        # Exempt OPTIONS requests (CORS preflight) from rate limiting
-        request_filter=lambda: request.method == "OPTIONS"
+        swallow_errors=True  # Don't crash if rate limit storage fails
     )
+    
+    # Exempt OPTIONS requests (CORS preflight) from rate limiting
+    limiter.exempt(lambda: request.method == "OPTIONS")
     
     # File upload configuration
     app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB per request

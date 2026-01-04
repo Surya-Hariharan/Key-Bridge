@@ -62,24 +62,28 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
   }, [activeTab])
 
   useEffect(() => {
-    // Initial load - fetch only what's needed for current tab
+    // Initial load - fetch all required data
     fetchSummary()
+    fetchSecurityInsights()  // Always fetch for graphs
+    
     if (currentTab === 'users') {
       fetchUsers()
     } else {
       fetchSessions()
-      fetchMitmStats()
+      fetchMitmStats()  // Fetch MITM stats for sessions tab
     }
-    fetchSecurityInsights()
     setLoading(false)
     
     // Set up polling for live updates (every 60 seconds to avoid rate limiting)
     const interval = setInterval(() => {
       fetchSummary()  // Always fetch summary for header stats
+      fetchSecurityInsights()  // Always fetch for graph updates
+      
       if (currentTab === 'users') {
         fetchUsers()
       } else {
         fetchSessions()
+        fetchMitmStats()  // Refresh MITM stats
       }
     }, 60000)
     
@@ -406,6 +410,8 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
 
   const handleRefresh = () => {
     fetchSummary()
+    fetchSecurityInsights()
+    
     if (currentTab === 'users') {
       fetchUsers()
     } else {

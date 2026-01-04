@@ -461,8 +461,8 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
             </button>
           )}
           
-          {/* Complete Session Button - For Receivers with ACTIVE or PENDING status */}
-          {isReceiver && (session.status === 'ACTIVE' || session.status === 'PENDING') && (
+          {/* Complete Session Button - Only for Receivers with ACTIVE status (after joining) */}
+          {isReceiver && session.status === 'ACTIVE' && (
             <button
               onClick={handleComplete}
               disabled={loading}
