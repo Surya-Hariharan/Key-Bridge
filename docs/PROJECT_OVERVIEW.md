@@ -41,73 +41,39 @@
 ## 📊 System Architecture
 
 ```mermaid
-graph TB
-    subgraph "🌐 Client Layer"
-        A[React Frontend]
-        B[Admin Dashboard]
-    end
+flowchart TD
+    A[React Frontend] --> B[JWT Authentication]
+    C[Admin Dashboard] --> B
+    B --> D[Rate Limiter]
+    D --> E[CORS Handler]
+    E --> F[Flask Backend]
     
-    subgraph "🔒 Security Layer"
-        C[JWT Authentication]
-        D[Rate Limiter]
-        E[CORS Handler]
-    end
+    F --> G[Auth Service]
+    F --> H[Session Service]
+    F --> I[Crypto Service]
+    F --> J[File Service]
     
-    subgraph "⚙️ Application Layer"
-        F[Flask Backend]
-        G[Auth Service]
-        H[Session Service]
-        I[Crypto Service]
-        J[File Service]
-    end
+    H --> K[Diffie-Hellman]
+    I --> L[AES-256-GCM]
+    G --> M[Argon2id]
+    I --> N[HMAC-SHA256]
+    H --> O[VRH Validation]
     
-    subgraph "🔐 Cryptography Layer"
-        K[Diffie-Hellman]
-        L[AES-256-GCM]
-        M[Argon2id]
-        N[HMAC-SHA256]
-        O[VRH Validation]
-    end
-    
-    subgraph "💾 Data Layer"
-        P[(PostgreSQL)]
-        Q[File Storage]
-        R[Token Cache]
-    end
-    
-    subgraph "📧 External Services"
-        S[SMTP Server]
-        T[Email Worker]
-    end
-    
-    A --> C
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-    F --> G
-    F --> H
-    F --> I
-    F --> J
-    H --> K
-    I --> L
-    G --> M
-    I --> N
-    H --> O
-    G --> P
+    G --> P[(PostgreSQL)]
     H --> P
     J --> P
-    J --> Q
-    G --> R
-    H --> T
-    T --> S
+    J --> Q[File Storage]
+    G --> R[Token Cache]
     
-    style A fill:#61dafb
-    style F fill:#ff6b6b
-    style K fill:#51cf66
-    style L fill:#51cf66
-    style M fill:#51cf66
-    style P fill:#4dabf7
+    H --> S[Email Worker]
+    S --> T[SMTP Server]
+    
+    style A fill:#61dafb,stroke:#333,stroke-width:2px
+    style F fill:#ff6b6b,stroke:#333,stroke-width:2px
+    style K fill:#51cf66,stroke:#333,stroke-width:2px
+    style L fill:#51cf66,stroke:#333,stroke-width:2px
+    style M fill:#51cf66,stroke:#333,stroke-width:2px
+    style P fill:#4dabf7,stroke:#333,stroke-width:2px
 ```
 
 ---

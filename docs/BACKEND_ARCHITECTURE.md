@@ -25,84 +25,48 @@
 KeyBridge backend is built with **Flask**, following a clean **Service-Oriented Architecture** with separation of concerns, modular design, and cryptographic security at its core.
 
 ```mermaid
-graph TB
-    subgraph "🌐 Client Layer"
-        A[React Frontend]
-        B[Mobile App]
-        C[API Clients]
-    end
+flowchart TD
+    A[React Frontend] --> D[CORS Handler]
+    B[Mobile App] --> D
+    C[API Clients] --> D
     
-    subgraph "🔒 Security Middleware"
-        D[CORS Handler]
-        E[Rate Limiter]
-        F[JWT Authenticator]
-        G[Request Validator]
-    end
+    D --> E[Rate Limiter]
+    E --> F[JWT Authenticator]
+    F --> G[Request Validator]
     
-    subgraph "🎯 API Layer"
-        H[Auth Endpoints]
-        I[Session Endpoints]
-        J[File Endpoints]
-        K[Admin Endpoints]
-    end
+    G --> H[Auth Endpoints]
+    G --> I[Session Endpoints]
+    G --> J[File Endpoints]
+    G --> K[Admin Endpoints]
     
-    subgraph "⚙️ Service Layer"
-        L[Auth Service]
-        M[Session Service]
-        N[File Encryption Service]
-        O[Crypto Service]
-        P[Admin Service]
-    end
+    H --> L[Auth Service]
+    I --> M[Session Service]
+    J --> N[File Encryption Service]
+    K --> P[Admin Service]
     
-    subgraph "💾 Data Layer"
-        Q[Database Manager]
-        R[PostgreSQL]
-        S[File Storage]
-    end
-    
-    subgraph "🔐 Cryptography Layer"
-        T[AES-256-GCM]
-        U[Diffie-Hellman]
-        V[Argon2id]
-        W[HMAC-SHA256]
-    end
-    
-    A --> D
-    B --> D
-    C --> D
-    D --> E
-    E --> F
-    F --> G
-    G --> H
-    G --> I
-    G --> J
-    G --> K
-    H --> L
-    I --> M
-    J --> N
-    K --> P
-    L --> Q
+    L --> Q[Database Manager]
     M --> Q
     N --> Q
     P --> Q
-    Q --> R
-    N --> S
-    M --> O
-    O --> T
-    O --> U
-    L --> V
-    O --> W
+    Q --> R[(PostgreSQL)]
+    N --> S[File Storage]
     
-    style A fill:#e1f5ff
-    style D fill:#ffd43b
-    style E fill:#ffd43b
-    style F fill:#ffd43b
-    style Q fill:#ff6b6b
-    style R fill:#ff6b6b
-    style T fill:#51cf66
-    style U fill:#51cf66
-    style V fill:#51cf66
-    style W fill:#51cf66
+    M --> O[Crypto Service]
+    O --> T[AES-256-GCM]
+    O --> U[Diffie-Hellman]
+    L --> V[Argon2id]
+    O --> W[HMAC-SHA256]
+    
+    style A fill:#e1f5ff,stroke:#333,stroke-width:2px
+    style D fill:#ffd43b,stroke:#333,stroke-width:2px
+    style E fill:#ffd43b,stroke:#333,stroke-width:2px
+    style F fill:#ffd43b,stroke:#333,stroke-width:2px
+    style Q fill:#ff6b6b,stroke:#333,stroke-width:2px
+    style R fill:#ff6b6b,stroke:#333,stroke-width:2px
+    style T fill:#51cf66,stroke:#333,stroke-width:2px
+    style U fill:#51cf66,stroke:#333,stroke-width:2px
+    style V fill:#51cf66,stroke:#333,stroke-width:2px
+    style W fill:#51cf66,stroke:#333,stroke-width:2px
 ```
 
 ---

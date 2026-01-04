@@ -25,62 +25,28 @@
 KeyBridge frontend is a **single-page application (SPA)** built with React, featuring modern UI/UX with smooth animations, responsive design, and real-time updates.
 
 ```mermaid
-graph TB
-    subgraph "🎨 Presentation Layer"
-        A[Components]
-        B[Pages]
-        C[Layouts]
-    end
+flowchart TD
+    B[Pages] --> A[Components]
+    B --> C[Layouts]
     
-    subgraph "🔄 State Management"
-        D[Zustand Store]
-        E[React Query Cache]
-        F[Local Storage]
-    end
+    A --> D[Zustand Store]
+    A --> E[React Query Cache]
+    A --> G[API Service]
+    A --> J[Framer Motion]
+    A --> K[Tailwind CSS]
+    A --> P[Date Formatting]
+    A --> Q[File Validators]
     
-    subgraph "🌐 API Layer"
-        G[API Service]
-        H[Auth Interceptor]
-        I[Error Handler]
-    end
+    G --> H[Auth Interceptor]
+    G --> I[Error Handler]
+    H --> M[JWT Storage]
+    B --> N[Route Guards]
     
-    subgraph "🎭 UI/UX Layer"
-        J[Framer Motion]
-        K[Tailwind CSS]
-        L[Custom Animations]
-    end
-    
-    subgraph "🔐 Security Layer"
-        M[JWT Storage]
-        N[Route Guards]
-        O[CSRF Protection]
-    end
-    
-    subgraph "📱 Utilities"
-        P[Date Formatting]
-        Q[File Validators]
-        R[API Utils]
-    end
-    
-    B --> A
-    B --> C
-    A --> D
-    A --> E
-    G --> H
-    G --> I
-    A --> G
-    A --> J
-    A --> K
-    H --> M
-    B --> N
-    A --> P
-    A --> Q
-    
-    style A fill:#61dafb
-    style D fill:#764abc
-    style G fill:#ff6b6b
-    style J fill:#ffd43b
-    style M fill:#51cf66
+    style A fill:#61dafb,stroke:#333,stroke-width:2px
+    style D fill:#764abc,stroke:#333,stroke-width:2px
+    style G fill:#ff6b6b,stroke:#333,stroke-width:2px
+    style J fill:#ffd43b,stroke:#333,stroke-width:2px
+    style M fill:#51cf66,stroke:#333,stroke-width:2px
 ```
 
 ---

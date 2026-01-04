@@ -25,33 +25,27 @@
 KeyBridge uses **PostgreSQL 16** as its primary database, designed with military-grade security, full ACID compliance, and optimized for high-performance cryptographic operations.
 
 ```mermaid
-graph TB
-    subgraph "🔒 Security Layer"
-        A[Client Application] -->|TLS 1.3| B[Connection Pool]
-    end
+flowchart TD
+    A[Client Application] -->|TLS 1.3| B[Connection Pool]
+    B --> C[(PostgreSQL 16)]
     
-    subgraph "💾 Database Core"
-        B --> C[PostgreSQL 16]
-        C --> D[Users Table]
-        C --> E[Sessions Table]
-        C --> F[Files Table]
-        C --> G[Audit Logs]
-        C --> H[Verification Records]
-    end
+    C --> D[Users Table]
+    C --> E[Sessions Table]
+    C --> F[Files Table]
+    C --> G[Audit Logs]
+    C --> H[Verification Records]
     
-    subgraph "🛡️ Protection Mechanisms"
-        C --> I[Row-Level Security]
-        C --> J[ACID Transactions]
-        C --> K[Encryption at Rest]
-        C --> L[WAL Logging]
-    end
+    C --> I[Row-Level Security]
+    C --> J[ACID Transactions]
+    C --> K[Encryption at Rest]
+    C --> L[WAL Logging]
     
-    style A fill:#e1f5ff
-    style C fill:#ff6b6b
-    style I fill:#51cf66
-    style J fill:#51cf66
-    style K fill:#51cf66
-    style L fill:#51cf66
+    style A fill:#e1f5ff,stroke:#333,stroke-width:2px
+    style C fill:#ff6b6b,stroke:#333,stroke-width:2px
+    style I fill:#51cf66,stroke:#333,stroke-width:2px
+    style J fill:#51cf66,stroke:#333,stroke-width:2px
+    style K fill:#51cf66,stroke:#333,stroke-width:2px
+    style L fill:#51cf66,stroke:#333,stroke-width:2px
 ```
 
 ---
