@@ -2,9 +2,9 @@
 -- SEED DATA
 -- ================================================
 -- Description: Initial data for testing and default admin account
--- Version: 3.0
+-- Version: 3.1 (Fixed encoding)
 -- Author: KeyBridge Team
--- Date: 2025-12-23
+-- Date: 2026-01-27
 -- ================================================
 
 -- ================================================
@@ -87,11 +87,9 @@ DECLARE
     admin_count INTEGER;
     user_count INTEGER;
 BEGIN
-    -- Count users
     SELECT COUNT(*) INTO admin_count FROM users WHERE role = 'ADMIN';
     SELECT COUNT(*) INTO user_count FROM users WHERE role = 'NORMAL_USER';
     
-    -- Display setup information
     RAISE NOTICE '';
     RAISE NOTICE '================================================';
     RAISE NOTICE 'KeyBridge Database - Seed Data Loaded';
@@ -107,8 +105,8 @@ BEGIN
     RAISE NOTICE '';
     RAISE NOTICE '================================================';
     RAISE NOTICE 'SECURITY NOTICE:';
-    RAISE NOTICE '  ⚠️  CHANGE DEFAULT PASSWORDS IMMEDIATELY!';
-    RAISE NOTICE '  ⚠️  Remove test accounts in production!';
+    RAISE NOTICE '  WARNING: CHANGE DEFAULT PASSWORDS IMMEDIATELY!';
+    RAISE NOTICE '  WARNING: Remove test accounts in production!';
     RAISE NOTICE '';
     RAISE NOTICE 'Password Security:';
     RAISE NOTICE '  - Algorithm: Argon2id';
