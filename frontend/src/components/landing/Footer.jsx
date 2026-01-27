@@ -1,6 +1,7 @@
 import Logo from '../Logo'
+import { memo } from 'react'
 
-const Footer = () => {
+const Footer = memo(() => {
   return (
     <footer className="bg-gray-950/60 backdrop-blur-xl text-gray-400 py-12 px-4 sm:px-6 lg:px-8 border-t border-purple-500/20">
       <div className="max-w-7xl mx-auto text-center">
@@ -19,6 +20,8 @@ const Footer = () => {
       </div>
     </footer>
   )
-}
+})
+
+Footer.displayName = 'Footer'
 
 export default Footer

@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { FiArrowRight } from 'react-icons/fi'
+import { memo } from 'react'
 
-const HeroSection = () => {
+const HeroSection = memo(() => {
   return (
     <section className="pt-44 pb-20 px-4 sm:px-6 lg:px-8 mt-20">
       <div className="max-w-7xl mx-auto">
@@ -43,6 +44,8 @@ const HeroSection = () => {
       </div>
     </section>
   )
-}
+})
+
+HeroSection.displayName = 'HeroSection'
 
 export default HeroSection

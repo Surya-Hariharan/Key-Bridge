@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { FiArrowRight } from 'react-icons/fi'
+import { memo } from 'react'
 
-const CTASection = () => {
+const CTASection = memo(() => {
   return (
     <section className="py-20 px-4 sm:px-6 lg:px-8">
       <motion.div
@@ -28,6 +29,8 @@ const CTASection = () => {
       </motion.div>
     </section>
   )
-}
+})
+
+CTASection.displayName = 'CTASection'
 
 export default CTASection
