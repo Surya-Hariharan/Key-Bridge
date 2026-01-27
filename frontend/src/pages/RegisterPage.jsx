@@ -64,7 +64,7 @@ const RegisterPage = () => {
   const getPasswordStrength = () => {
     const password = formData.password
     if (!password) return { score: 0, label: '', color: '' }
-    
+
     let score = 0
     if (password.length >= 8) score++
     if (password.length >= 12) score++
@@ -119,7 +119,7 @@ const RegisterPage = () => {
         password: formData.password,
         role: userType === 'admin' ? 'ADMIN' : 'NORMAL_USER',
       })
-      
+
       if (response.data.requiresVerification) {
         setOtpSent(true)
         setStep(3) // Move to OTP verification step
@@ -165,18 +165,18 @@ const RegisterPage = () => {
         email: formData.email,
         otp: formData.otp,
       })
-      
+
       toast.success('Email verified! Logging you in...')
-      
+
       // Auto-login after verification
       const loginResponse = await authAPI.login({
         email: formData.email,
         password: formData.password,
       })
-      
+
       const { access_token, refresh_token, user } = loginResponse.data
       setAuth(user, access_token, refresh_token)
-      
+
       // Redirect based on role
       if (user.role === 'ADMIN') {
         navigate('/admin/users')
@@ -214,7 +214,7 @@ const RegisterPage = () => {
           speed={0.5}
         />
       </div>
-      
+
       {/* Main Content Container */}
       <div className="flex-grow flex items-center justify-center p-4 py-8 relative z-10">
         <motion.div
@@ -231,427 +231,405 @@ const RegisterPage = () => {
             Back to home
           </Link>
 
-        <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl shadow-purple-500/20 p-8">
-          <div className="text-center mb-8">
-            <div className="flex items-center justify-center mx-auto mb-4">
-              <Logo size="large" />
+          <div className="bg-gray-900/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl shadow-purple-500/20 p-8">
+            <div className="text-center mb-8">
+              <div className="flex items-center justify-center mx-auto mb-4">
+                <Logo size="large" />
+              </div>
+              <h1 className="text-3xl font-bold text-white mb-2">
+                Create Account
+              </h1>
+              <p className="text-gray-300">
+                Join Key-Bridge for secure file transfers
+              </p>
             </div>
-            <h1 className="text-3xl font-bold text-white mb-2">
-              Create Account
-            </h1>
-            <p className="text-gray-300">
-              Join Key-Bridge for secure file transfers
-            </p>
-          </div>
 
-          {/* Progress indicator */}
-          <div className="flex items-center justify-center mb-8">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
-              step >= 1 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
-            }`}>
-              1
+            {/* Progress indicator */}
+            <div className="flex items-center justify-center mb-8">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${step >= 1 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
+                }`}>
+                1
+              </div>
+              <div className={`w-16 h-1 ${step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-800/60'
+                }`} />
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
+                }`}>
+                2
+              </div>
+              <div className={`w-16 h-1 ${step >= 3 ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-800/60'
+                }`} />
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${step >= 3 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
+                }`}>
+                3
+              </div>
             </div>
-            <div className={`w-16 h-1 ${
-              step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-800/60'
-            }`} />
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
-              step >= 2 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
-            }`}>
-              2
-            </div>
-            <div className={`w-16 h-1 ${
-              step >= 3 ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-800/60'
-            }`} />
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold ${
-              step >= 3 ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/50' : 'bg-gray-800/60 border-2 border-purple-500/30 text-gray-400'
-            }`}>
-              3
-            </div>
-          </div>
 
-          <form onSubmit={step === 1 ? (e) => { e.preventDefault(); handleNext(); } : handleSubmit}>
-            {/* Step 1: Name, Email & User Type */}
-            {step === 1 && (
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="space-y-6"
-              >
-                {/* User Type Selection */}
-                <div>
-                  <label className="block text-sm font-medium text-white mb-3">
-                    Register As
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={step === 1 ? (e) => { e.preventDefault(); handleNext(); } : handleSubmit}>
+              {/* Step 1: Name, Email & User Type */}
+              {step === 1 && (
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  className="space-y-6"
+                >
+                  {/* User Type Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-white mb-3">
+                      Register As
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setUserType('user')}
+                        className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${userType === 'user'
+                            ? 'border-purple-500 bg-purple-500/20 text-white shadow-lg shadow-purple-500/30'
+                            : 'border-purple-500/30 bg-gray-800/40 text-gray-300 hover:border-purple-500/50 hover:bg-purple-500/10'
+                          }`}
+                      >
+                        User
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setUserType('admin')}
+                        className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${userType === 'admin'
+                            ? 'border-pink-500 bg-pink-500/20 text-white shadow-lg shadow-pink-500/30'
+                            : 'border-pink-500/30 bg-gray-800/40 text-gray-300 hover:border-pink-500/50 hover:bg-pink-500/10'
+                          }`}
+                      >
+                        Admin
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="name" className="block text-sm font-medium text-white mb-2">
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        className={`w-full px-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${errors.name
+                            ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                            : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                          }`}
+                        placeholder="John Doe"
+                        autoComplete="name"
+                        autoFocus
+                      />
+                    </div>
+                    {errors.name && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-1 text-sm text-red-400"
+                      >
+                        {errors.name}
+                      </motion.p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        className={`w-full pl-12 pr-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${errors.email
+                            ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                            : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                          }`}
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                      />
+                    </div>
+                    {errors.email && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-1 text-sm text-red-400"
+                      >
+                        {errors.email}
+                      </motion.p>
+                    )}
+                  </div>
+
+                  <button type="submit" className="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/50 transition-all">
+                    Continue
+                  </button>
+                </motion.div>
+              )}
+
+              {/* Step 2: Password */}
+              {step === 2 && (
+                <motion.div
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="space-y-6"
+                >
+                  <div>
+                    <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
+                      Password
+                    </label>
+                    <div className="relative">
+                      <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        id="password"
+                        name="password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${errors.password
+                            ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                            : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                          }`}
+                        placeholder="Create a strong password"
+                        autoComplete="new-password"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
+                      >
+                        {showPassword ? <FiEyeOff /> : <FiEye />}
+                      </button>
+                    </div>
+                    {errors.password && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-1 text-sm text-red-400"
+                      >
+                        {errors.password}
+                      </motion.p>
+                    )}
+
+                    {/* Password strength meter */}
+                    {formData.password && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-3"
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm text-white">Password strength:</span>
+                          <span className={`text-sm font-medium ${strength.score >= 4 ? 'text-pink-400' :
+                              strength.score >= 3 ? 'text-purple-400' :
+                                strength.score >= 2 ? 'text-purple-300' : 'text-red-400'
+                            }`}>
+                            {strength.label}
+                          </span>
+                        </div>
+                        <div className="h-2 bg-gray-800/60 rounded-full overflow-hidden">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${(strength.score / 5) * 100}%` }}
+                            className="h-full bg-gradient-to-r from-purple-500 to-pink-500"
+                          />
+                        </div>
+                      </motion.div>
+                    )}
+
+                    {/* Password requirements */}
+                    <div className="mt-4 space-y-2">
+                      {passwordRequirements.map((req, index) => {
+                        const met = req.test(formData.password)
+                        return (
+                          <motion.div
+                            key={index}
+                            initial={{ opacity: 0, x: -10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: index * 0.1 }}
+                            className="flex items-center text-sm"
+                          >
+                            <div className={`w-5 h-5 rounded-full flex items-center justify-center mr-2 ${met ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-700/60'
+                              }`}>
+                              {met ? <FiCheck className="text-white" size={12} /> : <FiX className="text-gray-400" size={12} />}
+                            </div>
+                            <span className={met ? 'text-white font-medium' : 'text-gray-400'}>
+                              {req.label}
+                            </span>
+                          </motion.div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="confirmPassword" className="block text-sm font-medium text-white mb-2">
+                      Confirm Password
+                    </label>
+                    <div className="relative">
+                      <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                      <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${errors.confirmPassword
+                            ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
+                            : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
+                          }`}
+                        placeholder="Confirm your password"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
+                      >
+                        {showConfirmPassword ? <FiEyeOff /> : <FiEye />}
+                      </button>
+                    </div>
+                    {errors.confirmPassword && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-1 text-sm text-red-400"
+                      >
+                        {errors.confirmPassword}
+                      </motion.p>
+                    )}
+                  </div>
+
+                  <div className="flex space-x-3">
                     <button
                       type="button"
-                      onClick={() => setUserType('user')}
-                      className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${
-                        userType === 'user'
-                          ? 'border-purple-500 bg-purple-500/20 text-white shadow-lg shadow-purple-500/30'
-                          : 'border-purple-500/30 bg-gray-800/40 text-gray-300 hover:border-purple-500/50 hover:bg-purple-500/10'
-                      }`}
+                      onClick={() => setStep(1)}
+                      className="flex-1 py-3 px-6 bg-transparent border-2 border-purple-500/50 text-white rounded-lg font-medium hover:bg-purple-500/20 hover:border-purple-400 transition-all shadow-md"
                     >
-                      User
+                      Back
                     </button>
                     <button
-                      type="button"
-                      onClick={() => setUserType('admin')}
-                      className={`py-3 px-4 rounded-lg border-2 transition-all font-medium ${
-                        userType === 'admin'
-                          ? 'border-pink-500 bg-pink-500/20 text-white shadow-lg shadow-pink-500/30'
-                          : 'border-pink-500/30 bg-gray-800/40 text-gray-300 hover:border-pink-500/50 hover:bg-pink-500/10'
-                      }`}
+                      type="submit"
+                      disabled={loading}
+                      className="flex-1 py-3 px-6 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                     >
-                      Admin
+                      {loading ? (
+                        <>
+                          <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                          Creating...
+                        </>
+                      ) : (
+                        `Create Account as ${userType === 'admin' ? 'Admin' : 'User'}`
+                      )}
                     </button>
                   </div>
-                </div>
+                </motion.div>
+              )}
 
-                <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-white mb-2">
-                    Full Name
-                  </label>
-                  <div className="relative">
+              {/* Step 3: OTP Verification */}
+              {step === 3 && (
+                <motion.div
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  className="space-y-6"
+                >
+                  <div className="text-center mb-6">
+                    <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <FiMail className="w-8 h-8 text-white" />
+                    </div>
+                    <h3 className="text-xl font-bold text-white mb-2">Verify Your Email</h3>
+                    <p className="text-gray-400 text-sm">
+                      We've sent a 6-digit code to<br />
+                      <span className="text-purple-400 font-medium">{formData.email}</span>
+                    </p>
+                  </div>
+
+                  <div>
+                    <label htmlFor="otp" className="block text-sm font-medium text-white mb-2">
+                      Enter OTP Code
+                    </label>
                     <input
                       type="text"
-                      id="name"
-                      name="name"
-                      value={formData.name}
+                      id="otp"
+                      name="otp"
+                      value={formData.otp}
                       onChange={handleChange}
-                      className={`w-full px-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
-                        errors.name
+                      maxLength={6}
+                      className={`w-full px-6 py-4 bg-gray-800/60 border-2 rounded-lg text-white text-center text-2xl font-mono tracking-widest placeholder-gray-400 focus:outline-none transition-all ${errors.otp
                           ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
                           : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
-                      }`}
-                      placeholder="John Doe"
-                      autoComplete="name"
+                        }`}
+                      placeholder="000000"
+                      autoComplete="off"
                       autoFocus
                     />
+                    {errors.otp && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mt-2 text-sm text-red-400 text-center"
+                      >
+                        {errors.otp}
+                      </motion.p>
+                    )}
                   </div>
-                  {errors.name && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-400"
-                    >
-                      {errors.name}
-                    </motion.p>
-                  )}
-                </div>
 
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-white mb-2">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <FiMail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="email"
-                      id="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      className={`w-full pl-12 pr-4 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
-                        errors.email
-                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
-                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
-                      }`}
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                    />
-                  </div>
-                  {errors.email && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-400"
-                    >
-                      {errors.email}
-                    </motion.p>
-                  )}
-                </div>
-
-                <button type="submit" className="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/50 transition-all">
-                  Continue
-                </button>
-              </motion.div>
-            )}
-
-            {/* Step 2: Password */}
-            {step === 2 && (
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="space-y-6"
-              >
-                <div>
-                  <label htmlFor="password" className="block text-sm font-medium text-white mb-2">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      id="password"
-                      name="password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
-                        errors.password
-                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
-                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
-                      }`}
-                      placeholder="Create a strong password"
-                      autoComplete="new-password"
-                      autoFocus
-                    />
+                  <div className="text-center">
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
+                      onClick={handleResendOTP}
+                      disabled={loading}
+                      className="text-purple-400 hover:text-purple-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {showPassword ? <FiEyeOff /> : <FiEye />}
+                      Didn't receive the code? Resend OTP
                     </button>
                   </div>
-                  {errors.password && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-400"
-                    >
-                      {errors.password}
-                    </motion.p>
-                  )}
 
-                  {/* Password strength meter */}
-                  {formData.password && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-3"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm text-white">Password strength:</span>
-                        <span className={`text-sm font-medium ${
-                          strength.score >= 4 ? 'text-pink-400' : 
-                          strength.score >= 3 ? 'text-purple-400' :
-                          strength.score >= 2 ? 'text-purple-300' : 'text-red-400'
-                        }`}>
-                          {strength.label}
-                        </span>
-                      </div>
-                      <div className="h-2 bg-gray-800/60 rounded-full overflow-hidden">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${(strength.score / 5) * 100}%` }}
-                          className="h-full bg-gradient-to-r from-purple-500 to-pink-500"
-                        />
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {/* Password requirements */}
-                  <div className="mt-4 space-y-2">
-                    {passwordRequirements.map((req, index) => {
-                      const met = req.test(formData.password)
-                      return (
-                        <motion.div
-                          key={index}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.1 }}
-                          className="flex items-center text-sm"
-                        >
-                          <div className={`w-5 h-5 rounded-full flex items-center justify-center mr-2 ${
-                            met ? 'bg-gradient-to-r from-purple-500 to-pink-500' : 'bg-gray-700/60'
-                          }`}>
-                            {met ? <FiCheck className="text-white" size={12} /> : <FiX className="text-gray-400" size={12} />}
-                          </div>
-                          <span className={met ? 'text-white font-medium' : 'text-gray-400'}>
-                            {req.label}
-                          </span>
-                        </motion.div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-white mb-2">
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <FiLock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      id="confirmPassword"
-                      name="confirmPassword"
-                      value={formData.confirmPassword}
-                      onChange={handleChange}
-                      className={`w-full pl-12 pr-12 py-3 bg-gray-800/60 border-2 rounded-lg text-white placeholder-gray-400 focus:outline-none transition-all ${
-                        errors.confirmPassword
-                          ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
-                          : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
-                      }`}
-                      placeholder="Confirm your password"
-                      autoComplete="new-password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors"
-                    >
-                      {showConfirmPassword ? <FiEyeOff /> : <FiEye />}
-                    </button>
-                  </div>
-                  {errors.confirmPassword && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-1 text-sm text-red-400"
-                    >
-                      {errors.confirmPassword}
-                    </motion.p>
-                  )}
-                </div>
-
-                <div className="flex space-x-3">
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="flex-1 py-3 px-6 bg-transparent border-2 border-purple-500/50 text-white rounded-lg font-medium hover:bg-purple-500/20 hover:border-purple-400 transition-all shadow-md"
-                  >
-                    Back
-                  </button>
                   <button
                     type="submit"
-                    disabled={loading}
-                    className="flex-1 py-3 px-6 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                    disabled={loading || formData.otp.length !== 6}
+                    className="w-full py-3 px-6 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                   >
                     {loading ? (
                       <>
                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
-                        Creating...
+                        Verifying...
                       </>
                     ) : (
-                      `Create Account as ${userType === 'admin' ? 'Admin' : 'User'}`
+                      'Verify & Complete Registration'
                     )}
                   </button>
-                </div>
-              </motion.div>
-            )}
 
-            {/* Step 3: OTP Verification */}
-            {step === 3 && (
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="space-y-6"
-              >
-                <div className="text-center mb-6">
-                  <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <FiMail className="w-8 h-8 text-white" />
-                  </div>
-                  <h3 className="text-xl font-bold text-white mb-2">Verify Your Email</h3>
-                  <p className="text-gray-400 text-sm">
-                    We've sent a 6-digit code to<br />
-                    <span className="text-purple-400 font-medium">{formData.email}</span>
-                  </p>
-                </div>
-
-                <div>
-                  <label htmlFor="otp" className="block text-sm font-medium text-white mb-2">
-                    Enter OTP Code
-                  </label>
-                  <input
-                    type="text"
-                    id="otp"
-                    name="otp"
-                    value={formData.otp}
-                    onChange={handleChange}
-                    maxLength={6}
-                    className={`w-full px-6 py-4 bg-gray-800/60 border-2 rounded-lg text-white text-center text-2xl font-mono tracking-widest placeholder-gray-400 focus:outline-none transition-all ${
-                      errors.otp
-                        ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/50'
-                        : 'border-purple-500/30 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50'
-                    }`}
-                    placeholder="000000"
-                    autoComplete="off"
-                    autoFocus
-                  />
-                  {errors.otp && (
-                    <motion.p
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-2 text-sm text-red-400 text-center"
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => setStep(1)}
+                      className="text-gray-400 hover:text-gray-300 text-sm font-medium transition-colors"
                     >
-                      {errors.otp}
-                    </motion.p>
-                  )}
-                </div>
+                      Start over
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </form>
 
-                <div className="text-center">
-                  <button
-                    type="button"
-                    onClick={handleResendOTP}
-                    disabled={loading}
-                    className="text-purple-400 hover:text-purple-300 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Didn't receive the code? Resend OTP
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading || formData.otp.length !== 6}
-                  className="w-full py-3 px-6 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg font-medium hover:from-purple-600 hover:to-pink-600 transition-all shadow-lg shadow-purple-500/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+            <div className="mt-6 text-center">
+              <p className="text-white">
+                Already have an account?{' '}
+                <Link
+                  to="/login"
+                  className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
                 >
-                  {loading ? (
-                    <>
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
-                      Verifying...
-                    </>
-                  ) : (
-                    'Verify & Complete Registration'
-                  )}
-                </button>
-
-                <div className="text-center">
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="text-gray-400 hover:text-gray-300 text-sm font-medium transition-colors"
-                  >
-                    Start over
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-white">
-              Already have an account?{' '}
-              <Link
-                to="/login"
-                className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
-              >
-                Sign in
-              </Link>
-            </p>
-            <div className="mt-3 pt-3 border-t border-purple-500/20">
-              <Link
-                to="/login"
-                className="inline-flex items-center px-4 py-2 bg-purple-500/10 border border-purple-500/30 rounded-lg text-purple-400 hover:bg-purple-500/20 hover:border-purple-500/50 font-medium transition-all"
-              >
-                Login Here →
-              </Link>
+                  Sign in
+                </Link>
+              </p>
             </div>
           </div>
-        </div>
         </motion.div>
       </div>
 

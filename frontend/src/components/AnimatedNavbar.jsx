@@ -5,7 +5,7 @@ import {
   AnimatePresence,
   useScroll,
   useMotionValueEvent,
-} from "motion/react";
+} from "framer-motion";
 import React, { useRef, useState } from "react";
 import Logo from "./Logo";
 import { Link, useNavigate } from "react-router-dom";
