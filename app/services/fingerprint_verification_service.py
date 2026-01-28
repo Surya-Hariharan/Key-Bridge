@@ -504,7 +504,7 @@ class FingerprintVerificationService:
                 # Compare fingerprints
                 fingerprints_match = (user_fingerprint == stored_fingerprint)
                 
-                # Update verification status
+                # Update verification status and get updated record in one query
                 now = datetime.now(timezone.utc)
                 
                 if is_sender:
@@ -513,6 +513,7 @@ class FingerprintVerificationService:
                         SET sender_verified = TRUE,
                             sender_verified_at = %s
                         WHERE session_id = %s
+                        RETURNING sender_verified, receiver_verified
                     """, (now, session_id))
                 else:
                     cursor.execute("""
@@ -520,14 +521,9 @@ class FingerprintVerificationService:
                         SET receiver_verified = TRUE,
                             receiver_verified_at = %s
                         WHERE session_id = %s
+                        RETURNING sender_verified, receiver_verified
                     """, (now, session_id))
                 
-                # Check if both parties have verified
-                cursor.execute("""
-                    SELECT sender_verified, receiver_verified
-                    FROM fingerprint_verifications
-                    WHERE session_id = %s
-                """, (session_id,))
                 updated_record = cursor.fetchone()
                 
                 both_verified = (

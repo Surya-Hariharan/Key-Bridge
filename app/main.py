@@ -1328,6 +1328,8 @@ def create_app():
     else:
         from app.services.fingerprint_verification_service import FingerprintVerificationService
     
+    import base64 as b64  # Used by fingerprint endpoints for shared secret decoding
+    
     @app.route('/sessions/<session_id>/fingerprint/initiate', methods=['POST'])
     @require_auth
     def initiate_fingerprint_verification(session_id):
@@ -1355,9 +1357,8 @@ def create_app():
                 return jsonify({'error': 'dh_shared_secret_b64 is required'}), 400
             
             # Decode shared secret
-            import base64
             try:
-                dh_shared_secret = base64.b64decode(dh_shared_secret_b64)
+                dh_shared_secret = b64.b64decode(dh_shared_secret_b64)
             except Exception:
                 return jsonify({'error': 'Invalid base64 encoding for shared secret'}), 400
             
@@ -1436,9 +1437,8 @@ def create_app():
                 return jsonify({'error': 'dh_shared_secret_b64 is required'}), 400
             
             # Decode shared secret
-            import base64
             try:
-                dh_shared_secret = base64.b64decode(dh_shared_secret_b64)
+                dh_shared_secret = b64.b64decode(dh_shared_secret_b64)
             except Exception:
                 return jsonify({'error': 'Invalid base64 encoding for shared secret'}), 400
             
