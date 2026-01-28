@@ -210,7 +210,7 @@ def create_app():
     def register():
         """
         Register a new user and send OTP for email verification.
-        User account is created but not verified until OTP is confirmed.
+        User data is stored in pending_registrations table until OTP is verified.
         OTP email is sent IMMEDIATELY and SYNCHRONOUSLY for reliability.
         """
         try:
@@ -245,16 +245,16 @@ def create_app():
             if role not in ['NORMAL_USER', 'ADMIN']:
                 return jsonify({'error': 'Invalid role. Must be NORMAL_USER or ADMIN'}), 400
             
-            # Register user (email_verified will be FALSE by default)
-            user = AuthService.register_user(email, password, role=role, name=name)
+            # Create pending registration (NOT actual user yet)
+            pending_reg = AuthService.create_pending_registration(email, password, role=role, name=name)
             
             # Generate OTP
             otp_code, error = create_otp(email)
             if error:
-                # Registration succeeded but OTP failed - still allow user to try again
-                logger.warning("OTP generation failed after registration", email=email, error=error)
+                # Pending registration created but OTP failed - user can try resend
+                logger.warning("OTP generation failed after pending registration", email=email, error=error)
                 return jsonify({
-                    'error': 'User registered but OTP generation failed. Please contact support.',
+                    'error': 'Registration initiated but OTP generation failed. Please try "Resend OTP".',
                     'email': email,
                     'requiresVerification': True
                 }), 500
@@ -266,17 +266,18 @@ def create_app():
                 logger.info(f"✓ OTP email sent successfully to {email}")
                 
                 return jsonify({
-                    'message': 'Registration successful! OTP sent to your email.',
+                    'message': 'Registration initiated! Please verify your email with the OTP code sent.',
                     'email': email,
                     'requiresVerification': True,
-                    'otpSent': True
+                    'otpSent': True,
+                    'expiresAt': pending_reg.get('expires_at')
                 }), 201
                 
             except ValueError as email_error:
                 # Configuration error - this is critical
                 logger.error(f"SMTP configuration error: {email_error}", email=email)
                 return jsonify({
-                    'error': f'Registration successful but email configuration error: {str(email_error)}',
+                    'error': f'Registration initiated but email configuration error: {str(email_error)}',
                     'email': email,
                     'requiresVerification': True,
                     'otpSent': False
@@ -285,7 +286,7 @@ def create_app():
                 # Email sending failed - log details but don't fail registration
                 logger.error(f"Failed to send OTP email: {email_error}", email=email, exc_info=True)
                 return jsonify({
-                    'error': 'Registration successful but email sending failed. Please click "Resend OTP".',
+                    'error': 'Registration initiated but email sending failed. Please click "Resend OTP".',
                     'email': email,
                     'requiresVerification': True,
                     'otpSent': False,
@@ -302,7 +303,8 @@ def create_app():
     @limiter.limit("10 per 15 minutes")
     def verify_otp_endpoint():
         """
-        Verify OTP code and activate user account.
+        Verify OTP code and complete user registration.
+        Moves user data from pending_registrations to users table.
         """
         try:
             if RUNNING_AS_MODULE:
@@ -327,21 +329,27 @@ def create_app():
             if not is_valid:
                 return jsonify({'error': error or 'Invalid OTP code'}), 400
             
-            # Mark user as email verified
+            # Complete registration (move from pending_registrations to users)
             try:
-                db_manager.execute_update(
-                    "UPDATE users SET email_verified = TRUE WHERE email = %s",
-                    (email.lower().strip(),)
-                )
-                logger.info("Email verified successfully", email=email)
-            except Exception as db_error:
-                logger.error("Failed to update email verification status", error=str(db_error))
-                return jsonify({'error': 'Verification succeeded but account activation failed'}), 500
-            
-            return jsonify({
-                'message': 'Email verified successfully. You can now log in.',
-                'verified': True
-            }), 200
+                user = AuthService.complete_registration(email)
+                logger.info("Registration completed successfully", email=email, user_id=user['user_id'])
+                
+                return jsonify({
+                    'message': 'Email verified successfully! Your account has been created. You can now log in.',
+                    'verified': True,
+                    'user': {
+                        'email': user['email'],
+                        'name': user.get('name'),
+                        'role': user['role']
+                    }
+                }), 200
+                
+            except ValueError as reg_error:
+                logger.error("Failed to complete registration", error=str(reg_error), email=email)
+                return jsonify({'error': str(reg_error)}), 400
+            except Exception as reg_error:
+                logger.error("Failed to complete registration", error=str(reg_error), email=email)
+                return jsonify({'error': 'Verification succeeded but account creation failed. Please contact support.'}), 500
             
         except Exception as e:
             logger.error("OTP verification endpoint error", error=str(e))
@@ -352,6 +360,7 @@ def create_app():
     def resend_otp_endpoint():
         """
         Resend OTP code to user's email.
+        Works with pending registrations (before account creation).
         Uses synchronous sending for immediate delivery.
         """
         try:
@@ -376,17 +385,20 @@ def create_app():
             if not validate_gmail_address(email):
                 return jsonify({'error': 'Invalid Gmail address'}), 400
             
-            # Check if user exists and is not verified
-            user_check = db_manager.execute_query(
-                "SELECT email_verified FROM users WHERE email = %s",
-                (email.lower().strip(),)
-            )
+            # Check if pending registration exists
+            pending_reg = AuthService.get_pending_registration(email)
             
-            if not user_check:
-                return jsonify({'error': 'User not found'}), 404
-            
-            if user_check[0][0]:  # Already verified
-                return jsonify({'error': 'Email already verified. Please log in.'}), 400
+            if not pending_reg:
+                # Check if user already exists (already verified)
+                user_check = db_manager.execute_query(
+                    "SELECT email_verified FROM users WHERE email = %s",
+                    (email.lower().strip(),)
+                )
+                
+                if user_check and user_check[0][0]:
+                    return jsonify({'error': 'Email already verified. Please log in.'}), 400
+                
+                return jsonify({'error': 'No pending registration found. Please register first.'}), 404
             
             # Generate new OTP
             otp_code, error = create_otp(email)
@@ -420,7 +432,7 @@ def create_app():
     @app.route('/auth/login', methods=['POST'])
     @limiter.limit("50 per 15 minutes")
     def login():
-        """Login and receive access/refresh tokens. Requires email verification."""
+        """Login and receive access/refresh tokens. Requires completed registration and email verification."""
         try:
             data = request.get_json()
             
@@ -432,6 +444,15 @@ def create_app():
             
             if not email or not password:
                 return jsonify({'error': 'Email and password are required'}), 400
+            
+            # Check if email has pending registration (not yet verified)
+            pending_reg = AuthService.get_pending_registration(email)
+            if pending_reg:
+                return jsonify({
+                    'error': 'Please verify your email first. Check your inbox for the OTP code.',
+                    'requiresVerification': True,
+                    'email': email
+                }), 403
             
             # Check if email is verified
             user_check = db_manager.execute_query(

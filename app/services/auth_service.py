@@ -20,6 +20,229 @@ class AuthService:
     """Authentication service using raw SQL queries"""
     
     @staticmethod
+    def create_pending_registration(email: str, password: str, role: str = 'NORMAL_USER', name: str = None) -> Dict[str, Any]:
+        """
+        Create a pending registration (before OTP verification).
+        User data is stored temporarily until email is verified.
+        
+        Args:
+            email: User email (must be unique)
+            password: Plain text password
+            role: User role (NORMAL_USER or ADMIN)
+            name: User's full name (optional)
+            
+        Returns:
+            Dictionary with pending registration information
+            
+        Raises:
+            ValueError: If validation fails or user/pending registration already exists
+        """
+        # Validate inputs
+        if not email or not password:
+            raise ValueError("Email and password are required")
+        
+        if len(password) < 8:
+            raise ValueError("Password must be at least 8 characters long")
+        
+        email = email.lower().strip()
+        
+        # Hash password
+        try:
+            password_hash = hash_password(password)
+        except Exception as e:
+            logger.error("Password hashing failed", error=str(e))
+            raise ValueError("Failed to hash password")
+        
+        # Insert pending registration into database
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Check if user already exists
+                cursor.execute(
+                    "SELECT id FROM users WHERE email = %s",
+                    (email,)
+                )
+                if cursor.fetchone():
+                    raise ValueError(f"User with email {email} already exists")
+                
+                # Check if pending registration already exists
+                cursor.execute(
+                    "SELECT id FROM pending_registrations WHERE email = %s",
+                    (email,)
+                )
+                existing_pending = cursor.fetchone()
+                
+                if existing_pending:
+                    # Delete old pending registration and create new one
+                    cursor.execute(
+                        "DELETE FROM pending_registrations WHERE email = %s",
+                        (email,)
+                    )
+                    logger.info("Deleted existing pending registration", email=email)
+                
+                # Insert new pending registration (expires in 24 hours)
+                from datetime import timedelta
+                pending_id = str(uuid.uuid4())
+                expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+                
+                cursor.execute(
+                    """
+                    INSERT INTO pending_registrations (id, email, password_hash, name, role, created_at, expires_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id, email, name, role, created_at, expires_at
+                    """,
+                    (pending_id, email, password_hash, name, role, datetime.now(timezone.utc), expires_at)
+                )
+                
+                pending_reg = cursor.fetchone()
+                
+                if not pending_reg:
+                    raise Exception("Failed to create pending registration")
+                
+                logger.info("Pending registration created", pending_id=pending_reg['id'], email=pending_reg['email'])
+                
+                return {
+                    'pending_id': pending_reg['id'],
+                    'email': pending_reg['email'],
+                    'name': pending_reg.get('name'),
+                    'role': pending_reg['role'],
+                    'created_at': pending_reg['created_at'].isoformat(),
+                    'expires_at': pending_reg['expires_at'].isoformat()
+                }
+                
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error("Pending registration failed", error=str(e), email=email)
+            raise Exception(f"Registration failed: {str(e)}")
+    
+    @staticmethod
+    def get_pending_registration(email: str) -> Optional[Dict[str, Any]]:
+        """
+        Get pending registration by email.
+        
+        Args:
+            email: Email address
+            
+        Returns:
+            Pending registration dictionary or None if not found/expired
+        """
+        email = email.lower().strip()
+        
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, email, password_hash, name, role, created_at, expires_at
+                    FROM pending_registrations
+                    WHERE email = %s AND expires_at > %s
+                    """,
+                    (email, datetime.now(timezone.utc))
+                )
+                
+                pending_reg = cursor.fetchone()
+                
+                if pending_reg:
+                    return {
+                        'pending_id': pending_reg['id'],
+                        'email': pending_reg['email'],
+                        'password_hash': pending_reg['password_hash'],
+                        'name': pending_reg.get('name'),
+                        'role': pending_reg['role'],
+                        'created_at': pending_reg['created_at'].isoformat(),
+                        'expires_at': pending_reg['expires_at'].isoformat()
+                    }
+                
+                return None
+                
+        except Exception as e:
+            logger.error("Failed to get pending registration", error=str(e), email=email)
+            return None
+    
+    @staticmethod
+    def complete_registration(email: str) -> Dict[str, Any]:
+        """
+        Complete registration by moving data from pending_registrations to users table.
+        Called after successful OTP verification.
+        
+        Args:
+            email: Email address
+            
+        Returns:
+            Dictionary with user information
+            
+        Raises:
+            ValueError: If pending registration not found or expired
+        """
+        email = email.lower().strip()
+        
+        try:
+            with db_manager.get_cursor() as cursor:
+                # Get pending registration
+                cursor.execute(
+                    """
+                    SELECT id, email, password_hash, name, role, expires_at
+                    FROM pending_registrations
+                    WHERE email = %s
+                    """,
+                    (email,)
+                )
+                
+                pending_reg = cursor.fetchone()
+                
+                if not pending_reg:
+                    raise ValueError("Pending registration not found")
+                
+                # Check if expired
+                if pending_reg['expires_at'] < datetime.now(timezone.utc):
+                    # Delete expired pending registration
+                    cursor.execute(
+                        "DELETE FROM pending_registrations WHERE email = %s",
+                        (email,)
+                    )
+                    raise ValueError("Registration expired. Please register again.")
+                
+                # Create user account
+                user_id = str(uuid.uuid4())
+                cursor.execute(
+                    """
+                    INSERT INTO users (id, email, password_hash, name, role, is_active, email_verified, created_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id, email, name, role, is_active, email_verified, created_at
+                    """,
+                    (user_id, pending_reg['email'], pending_reg['password_hash'], 
+                     pending_reg.get('name'), pending_reg['role'], True, True, datetime.now(timezone.utc))
+                )
+                
+                user = cursor.fetchone()
+                
+                if not user:
+                    raise Exception("Failed to create user account")
+                
+                # Delete pending registration
+                cursor.execute(
+                    "DELETE FROM pending_registrations WHERE email = %s",
+                    (email,)
+                )
+                
+                logger.info("Registration completed", user_id=user['id'], email=user['email'])
+                
+                return {
+                    'user_id': user['id'],
+                    'email': user['email'],
+                    'name': user.get('name'),
+                    'role': user['role'],
+                    'is_active': user['is_active'],
+                    'email_verified': user['email_verified'],
+                    'created_at': user['created_at'].isoformat()
+                }
+                
+        except ValueError:
+            raise
+        except Exception as e:
+            logger.error("Failed to complete registration", error=str(e), email=email)
+            raise Exception(f"Failed to complete registration: {str(e)}")
+    
+    @staticmethod
     def register_user(email: str, password: str, role: str = 'NORMAL_USER', name: str = None) -> Dict[str, Any]:
         """
         Register a new user.

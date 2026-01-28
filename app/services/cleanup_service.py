@@ -237,6 +237,32 @@ class CleanupService:
             return 0
     
     @staticmethod
+    def cleanup_expired_pending_registrations() -> int:
+        """
+        Delete expired pending registrations using database function.
+        
+        Returns:
+            int: Number of pending registrations deleted
+        """
+        try:
+            with db_manager.get_cursor() as cursor:
+                cursor.execute("SELECT cleanup_expired_pending_registrations()")
+                result = cursor.fetchone()
+                
+                deleted_count = result['cleanup_expired_pending_registrations'] if result else 0
+                
+                logger.info(
+                    "Expired pending registrations cleaned up",
+                    count=deleted_count
+                )
+                
+                return deleted_count
+                
+        except Exception as e:
+            logger.error("Pending registration cleanup failed", error=str(e))
+            return 0
+    
+    @staticmethod
     def full_cleanup() -> Dict[str, int]:
         """
         Run complete cleanup routine.
@@ -250,6 +276,7 @@ class CleanupService:
             'started_at': datetime.now(timezone.utc).isoformat(),
             'sessions_expired': 0,
             'key_fragments_expired': 0,
+            'pending_registrations_deleted': 0,
             'files_deleted': 0,
             'bytes_freed': 0,
             'directories_removed': 0,
@@ -263,13 +290,16 @@ class CleanupService:
             # Step 2: Expire key fragments
             summary['key_fragments_expired'] = CleanupService.cleanup_expired_key_fragments()
             
-            # Step 3: Delete expired files
+            # Step 3: Cleanup expired pending registrations
+            summary['pending_registrations_deleted'] = CleanupService.cleanup_expired_pending_registrations()
+            
+            # Step 4: Delete expired files
             file_stats = CleanupService.cleanup_expired_files()
             summary['files_deleted'] = file_stats['files_deleted']
             summary['bytes_freed'] = file_stats['bytes_freed']
             summary['errors'] += file_stats['errors']
             
-            # Step 4: Remove empty directories
+            # Step 5: Remove empty directories
             summary['directories_removed'] = CleanupService.cleanup_empty_session_directories()
             
             summary['completed_at'] = datetime.now(timezone.utc).isoformat()
