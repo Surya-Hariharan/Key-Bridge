@@ -155,6 +155,25 @@ $$ LANGUAGE plpgsql;
 
 COMMENT ON FUNCTION cleanup_expired_key_fragments IS 'Delete expired key fragments';
 
+-- Cleanup expired pending registrations
+CREATE OR REPLACE FUNCTION cleanup_expired_pending_registrations()
+RETURNS INTEGER AS $$
+DECLARE
+    deleted_count INTEGER;
+BEGIN
+    WITH deleted AS (
+        DELETE FROM pending_registrations
+        WHERE expires_at < CURRENT_TIMESTAMP
+        RETURNING id
+    )
+    SELECT COUNT(*) INTO deleted_count FROM deleted;
+    
+    RETURN deleted_count;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION cleanup_expired_pending_registrations IS 'Delete expired pending registrations (older than 24 hours)';
+
 -- Cleanup old archived sessions
 CREATE OR REPLACE FUNCTION cleanup_old_archived_sessions(p_retention_days INTEGER DEFAULT 90)
 RETURNS INTEGER AS $$
@@ -362,5 +381,5 @@ COMMENT ON FUNCTION bulk_delete_sessions IS 'Delete multiple sessions with per-s
 -- ================================================
 DO $$
 BEGIN
-    RAISE NOTICE 'Functions created: 12 functions including session management, cleanup, security, and deletion procedures';
+    RAISE NOTICE 'Functions created: 13 functions including session management, cleanup (with pending registrations), security, and deletion procedures';
 END $$;

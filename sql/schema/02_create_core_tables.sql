@@ -2,9 +2,9 @@
 -- CORE TABLES: USERS & AUTHENTICATION
 -- ================================================
 -- Description: User accounts, authentication, and profile management
--- Version: 4.0
+-- Version: 5.0
 -- Author: KeyBridge Team
--- Date: 2025-12-23
+-- Date: 2026-01-28
 -- ================================================
 
 -- ================================================
@@ -57,6 +57,39 @@ COMMENT ON COLUMN users.status IS 'Current online presence: ONLINE, OFFLINE, or 
 COMMENT ON COLUMN users.profile_picture_url IS 'URL/path to profile picture (uploaded or Gmail avatar)';
 COMMENT ON COLUMN users.first_name IS 'First name for personalization and avatar initials';
 COMMENT ON COLUMN users.last_name IS 'Last name for avatar initials';
+
+-- ================================================
+-- PENDING REGISTRATIONS TABLE
+-- ================================================
+DROP TABLE IF EXISTS pending_registrations CASCADE;
+
+CREATE TABLE pending_registrations (
+    -- Primary Key
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    
+    -- User Data (to be moved to users table after verification)
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name VARCHAR(255),
+    role user_role DEFAULT 'NORMAL_USER' NOT NULL,
+    
+    -- Timing
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    
+    -- Constraints
+    CONSTRAINT pending_registrations_email_lowercase CHECK (email = LOWER(email)),
+    CONSTRAINT pending_registrations_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}$'),
+    CONSTRAINT pending_registrations_expires_after_created CHECK (expires_at > created_at)
+);
+
+COMMENT ON TABLE pending_registrations IS 'Temporary storage for user registrations pending OTP email verification (expires after 24 hours)';
+COMMENT ON COLUMN pending_registrations.id IS 'Unique pending registration identifier (UUID)';
+COMMENT ON COLUMN pending_registrations.email IS 'Email address for pending registration (lowercase, Gmail-only enforced at application layer)';
+COMMENT ON COLUMN pending_registrations.password_hash IS 'Argon2id hashed password (will be moved to users table after verification)';
+COMMENT ON COLUMN pending_registrations.name IS 'User full name (optional)';
+COMMENT ON COLUMN pending_registrations.role IS 'User role: ADMIN or NORMAL_USER';
+COMMENT ON COLUMN pending_registrations.expires_at IS 'Expiration time for pending registration (typically 24 hours from creation)';
 
 -- ================================================
 -- OTP CODES TABLE
@@ -166,5 +199,5 @@ COMMENT ON COLUMN profile_pictures.is_current IS 'Whether this is the active pro
 -- ================================================
 DO $$
 BEGIN
-    RAISE NOTICE 'Core tables created: users, otp_codes, refresh_tokens, profile_pictures';
+    RAISE NOTICE 'Core tables created: users, pending_registrations, otp_codes, refresh_tokens, profile_pictures';
 END $$;

@@ -26,6 +26,18 @@ COMMENT ON INDEX idx_users_is_active IS 'Partial index for active users only';
 COMMENT ON INDEX idx_users_last_login_at IS 'Sort users by last login time';
 
 -- ================================================
+-- PENDING REGISTRATIONS TABLE INDEXES
+-- ================================================
+
+CREATE INDEX idx_pending_registrations_email ON pending_registrations(email);
+CREATE INDEX idx_pending_registrations_expires_at ON pending_registrations(expires_at);
+CREATE INDEX idx_pending_registrations_created_at ON pending_registrations(created_at DESC);
+
+COMMENT ON INDEX idx_pending_registrations_email IS 'Fast email lookup for pending registrations';
+COMMENT ON INDEX idx_pending_registrations_expires_at IS 'Cleanup expired pending registrations efficiently';
+COMMENT ON INDEX idx_pending_registrations_created_at IS 'Sort pending registrations by creation time';
+
+-- ================================================
 -- OTP CODES TABLE INDEXES
 -- ================================================
 
@@ -206,6 +218,6 @@ COMMENT ON INDEX idx_deleted_sessions_archive_deleted_at IS 'Sort archived sessi
 DO $$
 BEGIN
     RAISE NOTICE 'All indexes created successfully';
-    RAISE NOTICE 'Total indexes: 75+';
+    RAISE NOTICE 'Total indexes: 78+';
     RAISE NOTICE 'Includes: Regular, Partial, GIN (JSONB), and Unique indexes';
 END $$;
