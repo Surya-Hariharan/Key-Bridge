@@ -96,7 +96,7 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
     e.preventDefault()
     e.stopPropagation()
     setDragActive(false)
-    
+
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       handleFiles(e.dataTransfer.files)
     }
@@ -110,22 +110,22 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
 
   const handleFiles = (fileList) => {
     const newFiles = Array.from(fileList)
-    
+
     if (files.length + newFiles.length > 5) {
       toast.error('Maximum 5 files allowed per session')
       return
     }
-    
+
     const currentSize = files.reduce((sum, f) => sum + f.size, 0)
     const newSize = newFiles.reduce((sum, f) => sum + f.size, 0)
     const totalSize = currentSize + newSize
     const maxSize = 50 * 1024 * 1024
-    
+
     if (totalSize > maxSize) {
       toast.error(`Total file size exceeds 50MB limit. Current: ${(totalSize / 1024 / 1024).toFixed(2)}MB`)
       return
     }
-    
+
     setFiles(prev => [...prev, ...newFiles])
   }
 
@@ -147,33 +147,33 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
 
   const validate = () => {
     const newErrors = {}
-    
+
     if (!formData.sender_email) {
       newErrors.sender_email = 'Your email is required'
     } else if (!/\S+@\S+\.\S+/.test(formData.sender_email)) {
       newErrors.sender_email = 'Email is invalid'
     }
-    
+
     if (!formData.receiver_email) {
       newErrors.receiver_email = 'Receiver email is required'
     } else if (!/\S+@\S+\.\S+/.test(formData.receiver_email)) {
       newErrors.receiver_email = 'Email is invalid'
     }
-    
+
     if (formData.sender_email === formData.receiver_email) {
       newErrors.receiver_email = 'Cannot send files to yourself'
     }
-    
+
     if (files.length === 0) {
       newErrors.files = 'At least one file is required'
     }
-    
+
     return newErrors
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     const validationErrors = validate()
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
@@ -198,11 +198,12 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
 
   const handleApproachSelected = (approach) => {
     setSelectedApproach(approach)
-    
+
     if (approach === 'server') {
       setCurrentStep(3)
     } else {
-      createSessionWithApproach('oob')
+      // Both 'oob' and 'fingerprint' are secure approaches - proceed directly
+      createSessionWithApproach(approach)
     }
   }
 
@@ -219,18 +220,18 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
       formDataToSend.append('message', formData.message)
       formDataToSend.append('expires_hours', formData.expires_hours)
       formDataToSend.append('approach', approach)
-      
+
       files.forEach((file) => {
         formDataToSend.append('files', file)
       })
-      
+
       const response = await sessionAPI.create(formDataToSend)
       const session = response.data.session
       const emailSent = response.data.email_sent || false
-      
+
       if (approach === 'oob') {
         if (emailSent) {
-          toast.success(`✅ Session created with SECURE approach! Encryption key sent to ${formData.receiver_email} via email.`, {
+          toast.success(`✅ Session created with SECURE OOB approach! Encryption key sent to ${formData.receiver_email} via email.`, {
             duration: 5000,
           })
         } else {
@@ -238,13 +239,18 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
             duration: 5000,
           })
         }
+      } else if (approach === 'fingerprint') {
+        toast.success('🛡️ Session created with FINGERPRINT verification! Compare the fingerprint via phone call or in-person to detect any MITM attack.', {
+          duration: 6000,
+          icon: '🔐',
+        })
       } else {
         toast.success('🔓 Session created with SERVER approach. Warning: This is intentionally insecure for MITM demonstration!', {
           duration: 5000,
           icon: '⚠️',
         })
       }
-      
+
       onSuccess({
         ...session,
         approach: approach,
@@ -320,13 +326,12 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
           Files * (Max 5 files, 50MB total)
         </label>
         <div
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition-all ${
-            dragActive 
-              ? 'border-purple-500 bg-purple-500/10' 
-              : errors.files 
-              ? 'border-red-500' 
+          className={`border-2 border-dashed rounded-xl p-6 text-center transition-all ${dragActive
+            ? 'border-purple-500 bg-purple-500/10'
+            : errors.files
+              ? 'border-red-500'
               : 'border-purple-500/30 hover:border-purple-500/50'
-          }`}
+            }`}
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
           onDragOver={handleDrag}
@@ -525,6 +530,44 @@ const CreateSessionModal = ({ onClose, onSuccess }) => {
                   <span className="text-green-400 text-xs mt-0.5">✓</span>
                   <span className="text-xs text-gray-300">
                     <strong>Recommended:</strong> Use this for real secure transfers
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </button>
+
+        {/* Fingerprint Verification Option (NOVELTY) */}
+        <button
+          type="button"
+          onClick={() => handleApproachSelected('fingerprint')}
+          className="p-4 bg-gradient-to-br from-cyan-500/10 to-teal-600/10 border-2 border-cyan-500/30 rounded-xl text-left hover:border-cyan-500/50 hover:shadow-lg hover:shadow-cyan-500/20 transition-all group"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex-shrink-0 p-2 bg-cyan-500/20 rounded-lg">
+              <FiShield className="text-cyan-400 text-xl" />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-2">
+                <h3 className="text-lg font-bold text-white">Fingerprint Verification</h3>
+                <span className="px-2 py-0.5 bg-cyan-500/20 border border-cyan-500/30 rounded text-[10px] font-bold text-cyan-400">
+                  NOVELTY
+                </span>
+              </div>
+              <p className="text-sm text-gray-300 mb-3">
+                Human-verified via short code comparison
+              </p>
+              <div className="space-y-1.5">
+                <div className="flex items-start gap-1.5">
+                  <span className="text-cyan-400 text-xs mt-0.5">✓</span>
+                  <span className="text-xs text-gray-300">
+                    <strong>MITM-Detectable:</strong> Compare 6-digit code via phone/in-person
+                  </span>
+                </div>
+                <div className="flex items-start gap-1.5">
+                  <span className="text-cyan-400 text-xs mt-0.5">✓</span>
+                  <span className="text-xs text-gray-300">
+                    <strong>Lightweight:</strong> No certificates or PKI required
                   </span>
                 </div>
               </div>

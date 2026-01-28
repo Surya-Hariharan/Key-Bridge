@@ -783,8 +783,8 @@ def create_app():
             if not sender_email:
                 return jsonify({'error': 'sender_email is required'}), 400
             
-            if approach not in ['oob', 'server']:
-                return jsonify({'error': 'approach must be either "oob" or "server"'}), 400
+            if approach not in ['oob', 'server', 'fingerprint']:
+                return jsonify({'error': 'approach must be "oob", "server", or "fingerprint"'}), 400
             
             # Create session with enhanced features
             session = SessionService.create_session(
@@ -1308,6 +1308,280 @@ def create_app():
     
     # ========================================================================
     # End OOB Session Endpoints
+    # ========================================================================
+    
+    # ========================================================================
+    # FINGERPRINT VERIFICATION ENDPOINTS (Novelty MITM Detection)
+    # ========================================================================
+    # 
+    # These endpoints implement a lightweight MITM detection layer:
+    # - Both parties derive a short fingerprint from the DH shared secret
+    # - Fingerprints are compared via out-of-band channel (phone, in-person)
+    # - Matching fingerprints = no MITM detected
+    # - Mismatching fingerprints = MITM attack in progress!
+    #
+    # Formula: FP = Truncate(HMAC-SHA256(K, Nonces || Session_ID || Algorithm_ID))
+    # ========================================================================
+    
+    if RUNNING_AS_MODULE:
+        from .services.fingerprint_verification_service import FingerprintVerificationService
+    else:
+        from app.services.fingerprint_verification_service import FingerprintVerificationService
+    
+    @app.route('/sessions/<session_id>/fingerprint/initiate', methods=['POST'])
+    @require_auth
+    def initiate_fingerprint_verification(session_id):
+        """
+        Initiate fingerprint verification for a session (sender).
+        
+        This starts the novelty MITM detection protocol by:
+        1. Generating sender nonce (Nonce_A)
+        2. Storing it for later fingerprint computation
+        
+        Request Body:
+        {
+            "dh_shared_secret_b64": "base64-encoded-shared-secret"
+        }
+        """
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            dh_shared_secret_b64 = data.get('dh_shared_secret_b64')
+            
+            if not dh_shared_secret_b64:
+                return jsonify({'error': 'dh_shared_secret_b64 is required'}), 400
+            
+            # Decode shared secret
+            import base64
+            try:
+                dh_shared_secret = base64.b64decode(dh_shared_secret_b64)
+            except Exception:
+                return jsonify({'error': 'Invalid base64 encoding for shared secret'}), 400
+            
+            # Verify session ownership
+            session = SessionService.get_session_by_id(session_id)
+            if not session:
+                return jsonify({'error': 'Session not found'}), 404
+            
+            if session['sender_id'] != g.user_id:
+                return jsonify({'error': 'Only sender can initiate fingerprint verification'}), 403
+            
+            # Initiate fingerprint session
+            result = FingerprintVerificationService.initiate_fingerprint_session(
+                session_id=session_id,
+                dh_shared_secret=dh_shared_secret,
+                sender_id=g.user_id
+            )
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log the event
+            AuditLogger.log_security_event(
+                event_type='FINGERPRINT_INITIATED',
+                user_id=g.user_id,
+                session_id=session_id,
+                metadata={
+                    'algorithm_id': result['algorithm_id']
+                },
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify({
+                'message': 'Fingerprint verification initiated',
+                'nonce_sender': result['nonce_sender'],
+                'algorithm_id': result['algorithm_id'],
+                'expires_at': result['expires_at'],
+                'instructions': [
+                    'Wait for receiver to join and generate their fingerprint',
+                    'Once both fingerprints are ready, compare via out-of-band channel',
+                    'Both parties must confirm fingerprint match to proceed'
+                ]
+            }), 200
+            
+        except Exception as e:
+            logger.error("Initiate fingerprint endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to initiate fingerprint verification'}), 500
+    
+    @app.route('/sessions/<session_id>/fingerprint/generate', methods=['POST'])
+    @require_auth
+    def generate_fingerprint(session_id):
+        """
+        Generate fingerprint for verification.
+        
+        For sender: Returns fingerprint if receiver has joined, otherwise waiting status.
+        For receiver: Generates receiver nonce, computes and returns fingerprint.
+        
+        The fingerprint is a 6-character alphanumeric string derived from:
+        FP = Truncate(HMAC-SHA256(K, Nonce_A || Nonce_B || Session_ID || Algorithm_ID))
+        
+        Request Body:
+        {
+            "dh_shared_secret_b64": "base64-encoded-shared-secret"
+        }
+        """
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            dh_shared_secret_b64 = data.get('dh_shared_secret_b64')
+            
+            if not dh_shared_secret_b64:
+                return jsonify({'error': 'dh_shared_secret_b64 is required'}), 400
+            
+            # Decode shared secret
+            import base64
+            try:
+                dh_shared_secret = base64.b64decode(dh_shared_secret_b64)
+            except Exception:
+                return jsonify({'error': 'Invalid base64 encoding for shared secret'}), 400
+            
+            # Get session and determine user role
+            session = SessionService.get_session_by_id(session_id)
+            if not session:
+                return jsonify({'error': 'Session not found'}), 404
+            
+            is_sender = (session['sender_id'] == g.user_id)
+            is_receiver = (session.get('receiver_id') == g.user_id or 
+                          session.get('receiver_email') == g.current_user.get('email'))
+            
+            if not is_sender and not is_receiver:
+                return jsonify({'error': 'Not authorized for this session'}), 403
+            
+            # Generate fingerprint
+            result = FingerprintVerificationService.generate_fingerprint_for_verification(
+                session_id=session_id,
+                dh_shared_secret=dh_shared_secret,
+                user_id=g.user_id,
+                is_sender=is_sender
+            )
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            return jsonify(result), 200
+            
+        except Exception as e:
+            logger.error("Generate fingerprint endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to generate fingerprint'}), 500
+    
+    @app.route('/sessions/<session_id>/fingerprint/verify', methods=['POST'])
+    @require_auth
+    def verify_fingerprint(session_id):
+        """
+        Verify fingerprint received from other party via OOB channel.
+        
+        The user enters the fingerprint they received from the other party
+        through an out-of-band channel (phone call, in-person, etc.).
+        
+        If fingerprints match = No MITM detected, secure to proceed
+        If fingerprints mismatch = MITM ATTACK DETECTED! Session suspended.
+        
+        Request Body:
+        {
+            "fingerprint": "A7X9K2"  // 6-char fingerprint from other party
+        }
+        """
+        try:
+            data = request.get_json()
+            
+            if not data:
+                return jsonify({'error': 'Request body is required'}), 400
+            
+            fingerprint = data.get('fingerprint')
+            
+            if not fingerprint:
+                return jsonify({'error': 'fingerprint is required'}), 400
+            
+            # Get session and determine user role
+            session = SessionService.get_session_by_id(session_id)
+            if not session:
+                return jsonify({'error': 'Session not found'}), 404
+            
+            is_sender = (session['sender_id'] == g.user_id)
+            is_receiver = (session.get('receiver_id') == g.user_id or 
+                          session.get('receiver_email') == g.current_user.get('email'))
+            
+            if not is_sender and not is_receiver:
+                return jsonify({'error': 'Not authorized for this session'}), 403
+            
+            # Verify fingerprint
+            result = FingerprintVerificationService.verify_fingerprint(
+                session_id=session_id,
+                user_fingerprint=fingerprint,
+                user_id=g.user_id,
+                is_sender=is_sender
+            )
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            # Log the verification event
+            event_type = 'FINGERPRINT_MISMATCH' if result.get('mitm_detected') else 'FINGERPRINT_VERIFIED'
+            AuditLogger.log_security_event(
+                event_type=event_type,
+                user_id=g.user_id,
+                session_id=session_id,
+                metadata={
+                    'is_sender': is_sender,
+                    'mitm_detected': result.get('mitm_detected', False),
+                    'verification_result': result.get('verification_result')
+                },
+                ip_address=request.remote_addr,
+                user_agent=request.headers.get('User-Agent')
+            )
+            
+            return jsonify(result), 200
+            
+        except Exception as e:
+            logger.error("Verify fingerprint endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to verify fingerprint'}), 500
+    
+    @app.route('/sessions/<session_id>/fingerprint/status', methods=['GET'])
+    @require_auth
+    def get_fingerprint_status(session_id):
+        """
+        Get current fingerprint verification status.
+        
+        Returns:
+        - Current status (WAITING_FOR_RECEIVER, READY_FOR_VERIFICATION, etc.)
+        - Whether sender/receiver have verified
+        - Whether MITM was detected
+        - Expiration time
+        """
+        try:
+            # Verify session access
+            session = SessionService.get_session_by_id(session_id)
+            if not session:
+                return jsonify({'error': 'Session not found'}), 404
+            
+            is_sender = (session['sender_id'] == g.user_id)
+            is_receiver = (session.get('receiver_id') == g.user_id or 
+                          session.get('receiver_email') == g.current_user.get('email'))
+            
+            if not is_sender and not is_receiver:
+                return jsonify({'error': 'Not authorized for this session'}), 403
+            
+            # Get status
+            result = FingerprintVerificationService.get_verification_status(session_id)
+            
+            if not result['success']:
+                return jsonify({'error': result['error']}), result.get('status_code', 500)
+            
+            return jsonify(result), 200
+            
+        except Exception as e:
+            logger.error("Get fingerprint status endpoint error", error=str(e), exc_info=True)
+            return jsonify({'error': 'Failed to get fingerprint status'}), 500
+    
+    # ========================================================================
+    # End Fingerprint Verification Endpoints
     # ========================================================================
     
     @app.route('/sessions/<session_id>/complete', methods=['POST'])

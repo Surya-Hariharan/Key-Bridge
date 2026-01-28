@@ -66,28 +66,28 @@ export const authAPI = {
    * @returns {Promise} User data with OTP verification requirement
    */
   register: (data) => api.post('/auth/register', data),
-  
+
   /**
    * Verify OTP code
    * @param {Object} data - { email, otp }
    * @returns {Promise} Verification confirmation
    */
   verifyOTP: (data) => api.post('/auth/verify-otp', data),
-  
+
   /**
    * Resend OTP code
    * @param {Object} data - { email }
    * @returns {Promise} Resend confirmation
    */
   resendOTP: (data) => api.post('/auth/resend-otp', data),
-  
+
   /**
    * Login user
    * @param {Object} data - { email, password }
    * @returns {Promise} { access_token, refresh_token, token_type, user }
    */
   login: (data) => api.post('/auth/login', data),
-  
+
   /**
    * Logout current user
    * @returns {Promise} Resolved promise
@@ -96,27 +96,27 @@ export const authAPI = {
     useAuthStore.getState().logout()
     return Promise.resolve()
   },
-  
+
   /**
    * Get current user profile
    * @returns {Promise} User profile data
    */
   getProfile: () => api.get('/auth/me'),
-  
+
   /**
    * Change user password
    * @param {Object} data - { current_password, new_password }
    * @returns {Promise} Success message
    */
   changePassword: (data) => api.post('/auth/change-password', data),
-  
+
   /**
    * Update user profile
    * @param {Object} data - { name, first_name, last_name }
    * @returns {Promise} Success message
    */
   updateProfile: (data) => api.patch('/auth/profile', data),
-  
+
   /**
    * Upload profile picture
    * @param {File} file - Profile picture file
@@ -129,20 +129,20 @@ export const authAPI = {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
-  
+
   /**
    * Delete profile picture
    * @returns {Promise} Success message
    */
   deleteProfilePicture: () => api.delete('/auth/profile/picture'),
-  
+
   /**
    * Refresh access token
    * @param {string} refreshToken - Refresh token
    * @returns {Promise} { access_token, token_type }
    */
   refresh: (refreshToken) => api.post('/auth/refresh', { refresh_token: refreshToken }),
-  
+
   /**
    * Check if an email belongs to an admin user
    * @param {string} email - Email address to check
@@ -162,12 +162,12 @@ export const sessionAPI = {
    */
   create: (data) => {
     // If FormData, set multipart/form-data header
-    const config = data instanceof FormData 
+    const config = data instanceof FormData
       ? { headers: { 'Content-Type': 'multipart/form-data' } }
       : {}
     return api.post('/sessions/create', data, config)
   },
-  
+
   /**
    * Get all sessions for current user
    * @param {string} role - Filter by role: 'sender', 'receiver', or 'all'
@@ -181,14 +181,14 @@ export const sessionAPI = {
     const queryString = params.toString()
     return api.get(`/sessions/my-sessions${queryString ? `?${queryString}` : ''}`)
   },
-  
+
   /**
    * Get session status
    * @param {string} sessionId - Session UUID
    * @returns {Promise} Session details
    */
   getStatus: (sessionId) => api.get(`/sessions/${sessionId}/status`),
-  
+
   /**
    * Suspend a session (sender or receiver)
    * @param {string} sessionId - Session UUID
@@ -196,46 +196,46 @@ export const sessionAPI = {
    * @returns {Promise} Success message
    */
   suspend: (sessionId, reason) => api.post(`/sessions/${sessionId}/suspend`, { reason }),
-  
+
   /**
    * Delete a session (sender only)
    * @param {string} sessionId - Session UUID
    * @param {string} reason - Optional deletion reason
    * @returns {Promise} Success message
    */
-  deleteSession: (sessionId, reason = null) => 
+  deleteSession: (sessionId, reason = null) =>
     api.delete(`/sessions/${sessionId}/delete`, { data: { reason } }),
-  
+
   /**
    * Bulk delete multiple sessions
    * @param {Array<string>} sessionIds - Array of session UUIDs
    * @param {string} reason - Optional deletion reason
    * @returns {Promise} { summary, results }
    */
-  bulkDeleteSessions: (sessionIds, reason = null) => 
+  bulkDeleteSessions: (sessionIds, reason = null) =>
     api.post('/sessions/bulk-delete', { session_ids: sessionIds, reason }),
-  
+
   /**
    * Activate a pending session (receiver only)
    * @param {string} sessionId - Session UUID
    * @returns {Promise} Success message
    */
   activate: (sessionId) => api.post(`/sessions/${sessionId}/activate`),
-  
+
   /**
    * Mark session as completed
    * @param {string} sessionId - Session UUID
    * @returns {Promise} Success message
    */
   complete: (sessionId) => api.post(`/sessions/${sessionId}/complete`),
-  
+
   /**
    * Join a session as receiver
    * @param {Object} data - { session_id, client_half_key }
    * @returns {Promise} Session details
    */
   joinSession: (data) => api.post('/sessions/join', data),
-  
+
   /**
    * Upload encrypted file to session
    * @param {string} sessionId - Session UUID
@@ -245,7 +245,7 @@ export const sessionAPI = {
   upload: (sessionId, formData) => api.post(`/sessions/${sessionId}/upload`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),
-  
+
   /**
    * Access encrypted file (provide client key half)
    * @param {string} sessionId - Session UUID
@@ -253,7 +253,7 @@ export const sessionAPI = {
    * @returns {Promise} Access granted message with file details
    */
   access: (sessionId, clientKeyHalf) => api.post(`/sessions/${sessionId}/access`, { client_key_half: clientKeyHalf }),
-  
+
   /**
    * Download encrypted file (after access granted)
    * @param {string} sessionId - Session UUID
@@ -262,7 +262,7 @@ export const sessionAPI = {
   download: (sessionId) => api.get(`/sessions/${sessionId}/download`, {
     responseType: 'blob',
   }),
-  
+
   /**
    * Revoke key fragment (sender only)
    * @param {string} sessionId - Session UUID
@@ -270,35 +270,35 @@ export const sessionAPI = {
    * @returns {Promise} Success message
    */
   revokeKey: (sessionId, reason) => api.post(`/sessions/${sessionId}/revoke-key`, { reason }),
-  
+
   /**
    * Get session audit logs (admin only)
    * @param {string} sessionId - Session UUID
    * @returns {Promise} Audit trail
    */
   getAudit: (sessionId) => api.get(`/sessions/${sessionId}/audit`),
-  
+
   /**
    * Get key share for server approach sessions (INSECURE - for MITM demo)
    * @param {string} sessionId - Session UUID
    * @returns {Promise} { key_share, approach, warning }
    */
   getKeyShare: (sessionId) => api.get(`/sessions/${sessionId}/key-share`),
-  
+
   /**
    * Get session cryptographic status
    * @param {string} sessionId - Session UUID
    * @returns {Promise} Crypto readiness status
    */
   getCryptoStatus: (sessionId) => api.get(`/internal/sessions/${sessionId}/crypto-status`),
-  
+
   /**
    * Get all files in a session
    * @param {string} sessionId - Session UUID
    * @returns {Promise} { session_id, files: [], total_files: number }
    */
   getFiles: (sessionId) => api.get(`/sessions/${sessionId}/files`),
-  
+
   /**
    * Access specific encrypted file (provide client key half)
    * @param {string} sessionId - Session UUID
@@ -306,11 +306,11 @@ export const sessionAPI = {
    * @param {string} clientKeyHalf - Client key half (from OOB email)
    * @returns {Promise} Access granted message with file details
    */
-  accessFile: (sessionId, fileId, clientKeyHalf) => api.post(`/sessions/${sessionId}/access`, { 
+  accessFile: (sessionId, fileId, clientKeyHalf) => api.post(`/sessions/${sessionId}/access`, {
     file_id: fileId,
-    client_key_half: clientKeyHalf 
+    client_key_half: clientKeyHalf
   }),
-  
+
   /**
    * Download specific encrypted file (after access granted)
    * @param {string} sessionId - Session UUID
@@ -320,7 +320,7 @@ export const sessionAPI = {
   downloadFile: (sessionId, fileId) => api.get(`/sessions/${sessionId}/download/${fileId}`, {
     responseType: 'blob',
   }),
-  
+
   /**
    * Validate session cryptographic integrity
    * @param {string} sessionId - Session UUID
@@ -340,25 +340,78 @@ export const dhKeyExchangeAPI = {
    * @param {boolean} sendViaEmail - True = secure (email), False = insecure (direct)
    * @returns {Promise} { public_key, private_key, exchange_method, email_sent?, mitm_risk }
    */
-  initiate: (sessionId, sendViaEmail = false) => 
+  initiate: (sessionId, sendViaEmail = false) =>
     api.post(`/sessions/${sessionId}/dh/initiate`, { send_via_email: sendViaEmail }),
-  
+
   /**
    * Complete DH key exchange (receiver only)
    * @param {string} sessionId - Session UUID
    * @param {string} publicKey - Receiver's public key (base64)
    * @returns {Promise} { sender_public_key, exchange_method, success }
    */
-  complete: (sessionId, publicKey) => 
+  complete: (sessionId, publicKey) =>
     api.post(`/sessions/${sessionId}/dh/complete`, { public_key: publicKey }),
-  
+
   /**
    * Get DH key exchange security status
    * @param {string} sessionId - Session UUID
    * @returns {Promise} { exchange_method, risk_level, keys_complete, explanation }
    */
-  getSecurityStatus: (sessionId) => 
+  getSecurityStatus: (sessionId) =>
     api.get(`/sessions/${sessionId}/dh/security-status`),
+}
+
+// ============================================
+// FINGERPRINT VERIFICATION API (NOVELTY MITM DETECTION)
+// ============================================
+/**
+ * Fingerprint-based MITM detection through session-bound fingerprints.
+ * 
+ * Core Principle:
+ *   Verify correctness of DH shared key using a short, session-bound
+ *   fingerprint that humans compare via out-of-band channel.
+ * 
+ * Formula: FP = Truncate(HMAC-SHA256(K, Nonces || Session_ID || Algorithm_ID))
+ */
+export const fingerprintAPI = {
+  /**
+   * Initiate fingerprint verification (sender only)
+   * @param {string} sessionId - Session UUID
+   * @param {string} dhSharedSecretB64 - Base64-encoded DH shared secret
+   * @returns {Promise} { nonce_sender, algorithm_id, expires_at }
+   */
+  initiate: (sessionId, dhSharedSecretB64) =>
+    api.post(`/sessions/${sessionId}/fingerprint/initiate`, {
+      dh_shared_secret_b64: dhSharedSecretB64
+    }),
+
+  /**
+   * Generate fingerprint for verification
+   * @param {string} sessionId - Session UUID
+   * @param {string} dhSharedSecretB64 - Base64-encoded DH shared secret
+   * @returns {Promise} { fingerprint, status, instructions }
+   */
+  generate: (sessionId, dhSharedSecretB64) =>
+    api.post(`/sessions/${sessionId}/fingerprint/generate`, {
+      dh_shared_secret_b64: dhSharedSecretB64
+    }),
+
+  /**
+   * Verify fingerprint received from other party via OOB channel
+   * @param {string} sessionId - Session UUID
+   * @param {string} fingerprint - 6-character fingerprint from other party
+   * @returns {Promise} { fingerprint_match, mitm_detected, verification_result }
+   */
+  verify: (sessionId, fingerprint) =>
+    api.post(`/sessions/${sessionId}/fingerprint/verify`, { fingerprint }),
+
+  /**
+   * Get fingerprint verification status
+   * @param {string} sessionId - Session UUID
+   * @returns {Promise} { status, sender_verified, receiver_verified, mitm_detected }
+   */
+  getStatus: (sessionId) =>
+    api.get(`/sessions/${sessionId}/fingerprint/status`),
 }
 
 // ============================================
@@ -379,7 +432,7 @@ export const adminAPI = {
    * @returns {Promise} Dashboard summary
    */
   getDashboardSummary: () => api.get('/admin/dashboard/summary'),
-  
+
   /**
    * Get all users with statistics (admin only)
    * @param {string} sortBy - Sort criteria: 'files_sent', 'created_at', 'last_login'
@@ -393,7 +446,7 @@ export const adminAPI = {
     const queryString = params.toString()
     return api.get(`/admin/users${queryString ? `?${queryString}` : ''}`)
   },
-  
+
   /**
    * Get all sessions with filtering (admin only)
    * @param {string} status - Filter by status: 'IN_PROGRESS', 'COMPLETED', 'FAILED'
@@ -407,19 +460,19 @@ export const adminAPI = {
     const queryString = params.toString()
     return api.get(`/admin/sessions${queryString ? `?${queryString}` : ''}`)
   },
-  
+
   /**
    * Get security insights including MITM detection (admin only)
    * @returns {Promise} Security insights with trends
    */
   getSecurityInsights: () => api.get('/admin/security/insights'),
-  
+
   /**
    * Purge all users and sessions (admin only - DANGEROUS)
    * @returns {Promise} Success message
    */
   purgeAllData: () => api.delete('/admin/purge?confirm=DELETE_ALL_DATA'),
-  
+
   /**
    * Update user (admin only)
    * @param {string} userId - User UUID
@@ -427,63 +480,63 @@ export const adminAPI = {
    * @returns {Promise} Updated user data
    */
   updateUser: (userId, data) => api.put(`/admin/users/${userId}`, data),
-  
+
   /**
    * Delete user and all their data (admin only)
    * @param {string} userId - User ID
    * @returns {Promise} Success message
    */
   deleteUser: (userId) => api.delete(`/admin/users/${userId}`),
-  
+
   /**
    * Delete a session (admin only - can delete any session)
    * @param {string} sessionId - Session UUID
    * @param {string} reason - Optional deletion reason
    * @returns {Promise} Success message
    */
-  deleteSession: (sessionId, reason = null) => 
+  deleteSession: (sessionId, reason = null) =>
     api.delete(`/sessions/${sessionId}/delete`, { data: { reason } }),
-  
+
   /**
    * Get MITM detection statistics (admin only)
    * @returns {Promise} MITM statistics
    */
   getMitmStatistics: () => api.get('/admin/mitm/statistics'),
-  
+
   /**
    * Ingest MITM detection report (admin only)
    * @param {Object} data - { session_id, failure_reason, metadata }
    * @returns {Promise} Success message
    */
   ingestMitm: (data) => api.post('/admin/mitm/ingest', data),
-  
+
   /**
    * Trigger cleanup tasks manually (admin only)
    * @param {string} cleanupType - Type of cleanup: 'expired_sessions', 'orphaned_files', 'old_audit_logs'
    * @returns {Promise} Cleanup summary
    */
   triggerCleanup: (cleanupType) => api.post('/admin/cleanup/trigger', { cleanup_type: cleanupType }),
-  
+
   /**
    * Suspend user account (admin only)
    * @param {string} userId - User UUID
    * @param {string} reason - Suspension reason
    * @returns {Promise} Updated user data
    */
-  suspendUser: (userId, reason = null) => api.put(`/admin/users/${userId}`, { 
-    is_active: false, 
-    reason 
+  suspendUser: (userId, reason = null) => api.put(`/admin/users/${userId}`, {
+    is_active: false,
+    reason
   }),
-  
+
   /**
    * Activate user account (admin only)
    * @param {string} userId - User UUID
    * @returns {Promise} Updated user data
    */
-  activateUser: (userId) => api.put(`/admin/users/${userId}`, { 
-    is_active: true 
+  activateUser: (userId) => api.put(`/admin/users/${userId}`, {
+    is_active: true
   }),
-  
+
   /**
    * Get user activity logs (admin only)
    * @param {string} userId - User UUID
@@ -495,7 +548,7 @@ export const adminAPI = {
     params.append('limit', limit)
     return api.get(`/admin/users/${userId}/activity?${params.toString()}`)
   },
-  
+
   /**
    * Export session report (admin only)
    * @param {string} format - 'json' or 'csv'
@@ -506,7 +559,7 @@ export const adminAPI = {
     const params = new URLSearchParams()
     params.append('format', format)
     params.append('days', days)
-    
+
     if (format === 'csv') {
       return api.get(`/admin/reports/sessions?${params.toString()}`, {
         responseType: 'blob'
@@ -514,7 +567,7 @@ export const adminAPI = {
     }
     return api.get(`/admin/reports/sessions?${params.toString()}`)
   },
-  
+
   /**
    * Export user report (admin only)
    * @param {string} format - 'json' or 'csv'
@@ -523,7 +576,7 @@ export const adminAPI = {
   exportUserReport: (format = 'json') => {
     const params = new URLSearchParams()
     params.append('format', format)
-    
+
     if (format === 'csv') {
       return api.get(`/admin/reports/users?${params.toString()}`, {
         responseType: 'blob'
@@ -542,7 +595,7 @@ export const healthAPI = {
    * @returns {Promise} { status, database, service, timestamp }
    */
   check: () => api.get('/health'),
-  
+
   /**
    * API information
    * @returns {Promise} { name, version, description, framework, database }
