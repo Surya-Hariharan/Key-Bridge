@@ -73,7 +73,8 @@ $SqlFiles = @(
     @{File="08_create_views.sql"; Database="keybridge"; Description="Create views"},
     @{File="09_insert_seed_data.sql"; Database="keybridge"; Description="Insert seed data (admin user)"},
     @{File="10_create_oob_tables.sql"; Database="keybridge"; Description="Create OOB key fragment tables"},
-    @{File="11_acid_compliance.sql"; Database="keybridge"; Description="Apply ACID compliance enhancements"}
+    @{File="11_acid_compliance.sql"; Database="keybridge"; Description="Apply ACID compliance enhancements"},
+    @{File="12_create_fingerprint_tables.sql"; Database="keybridge"; Description="Create fingerprint verification tables (MITM detection)"}
 )
 
 $TotalFiles = $SqlFiles.Count
