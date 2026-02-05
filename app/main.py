@@ -2845,7 +2845,7 @@ def create_app():
     @admin_only
     def purge_all_data():
         """
-        Dangerous endpoint: Delete all non-admin users and all sessions.
+        DANGEROUS: TRUNCATE users table CASCADE - deletes ALL users (including admins) and all related data.
         Requires admin authentication.
         """
         try:
@@ -2863,11 +2863,11 @@ def create_app():
             if not success:
                 return jsonify({'error': error}), 500
             
-            logger.warning("Admin purged all data", admin_id=g.user_id)
+            logger.warning("Admin purged all data including ALL users", admin_id=g.user_id)
             
             return jsonify({
-                'message': 'All users and sessions have been deleted',
-                'warning': 'This action cannot be undone'
+                'message': 'TRUNCATE users CASCADE completed - ALL users and related data deleted',
+                'warning': 'Database has been completely wiped. You will need to re-register.'
             }), 200
             
         except Exception as e:

@@ -290,6 +290,13 @@ class AdminService:
             Tuple of (success boolean, error message)
         """
         try:
+            # Validate UUID format
+            import uuid
+            try:
+                uuid.UUID(user_id)
+            except (ValueError, AttributeError, TypeError):
+                return False, f"Invalid user ID format: {user_id}"
+            
             # Check if user exists and is not an admin
             user_check = db_manager.execute_query(
                 "SELECT role, email FROM users WHERE id = %s",
@@ -365,37 +372,18 @@ class AdminService:
     @staticmethod
     def purge_all_data() -> Tuple[bool, Optional[str]]:
         """
-        Delete all users (except admins) and all sessions using TRUNCATE CASCADE
+        TRUNCATE all users and all related data using CASCADE.
+        This deletes EVERYTHING including admin users!
         
         Returns:
             Tuple of (success boolean, error message)
         """
         try:
-            # Truncate all crypto-related and session tables with CASCADE
-            # CASCADE automatically handles foreign key dependencies
+            # TRUNCATE users table CASCADE - this will automatically
+            # cascade to all tables that have foreign keys to users
+            # (sessions, encrypted_files, vrh_records, key_fragments, etc.)
             db_manager.execute_update(
-                "TRUNCATE TABLE vrh_records CASCADE"
-            )
-            
-            db_manager.execute_update(
-                "TRUNCATE TABLE key_fragments CASCADE"
-            )
-            
-            db_manager.execute_update(
-                "TRUNCATE TABLE encrypted_files CASCADE"
-            )
-            
-            db_manager.execute_update(
-                "TRUNCATE TABLE dh_keys CASCADE"
-            )
-            
-            db_manager.execute_update(
-                "TRUNCATE TABLE sessions CASCADE"
-            )
-            
-            # Delete non-admin users (can't use TRUNCATE with WHERE clause)
-            db_manager.execute_update(
-                "DELETE FROM users WHERE role != 'ADMIN'"
+                "TRUNCATE TABLE users CASCADE"
             )
             
             return True, None
@@ -423,6 +411,13 @@ class AdminService:
             Tuple of (updated user dict, error message)
         """
         try:
+            # Validate UUID format
+            import uuid
+            try:
+                uuid.UUID(user_id)
+            except (ValueError, AttributeError, TypeError):
+                return None, f"Invalid user ID format: {user_id}"
+            
             # Check if user exists
             user_check = db_manager.execute_query(
                 "SELECT id, email, role, is_active FROM users WHERE id = %s",
@@ -490,6 +485,13 @@ class AdminService:
             Tuple of (activity log list, error message)
         """
         try:
+            # Validate UUID format
+            import uuid
+            try:
+                uuid.UUID(user_id)
+            except (ValueError, AttributeError, TypeError):
+                return [], f"Invalid user ID format: {user_id}"
+            
             query = """
                 SELECT 
                     al.id,

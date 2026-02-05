@@ -394,10 +394,14 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
     
     try {
       await adminAPI.purgeAllData()
-      toast.success('All data purged successfully')
+      toast.success('Database completely wiped! You will be logged out.')
       setShowPurgeModal(false)
       setPurgeConfirmText('')
-      fetchAllData()
+      
+      // Wait a moment then redirect to login since user no longer exists
+      setTimeout(() => {
+        window.location.href = '/login'
+      }, 2000)
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to purge data')
     }
@@ -771,7 +775,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                       ) : (
                         filteredUsers.map((user, index) => (
                           <motion.tr
-                            key={user.user_id}
+                            key={user.id}
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.05 }}
@@ -827,7 +831,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                               {user.role !== 'ADMIN' && (
                                 <div className="flex items-center gap-2 justify-end">
                                   <button
-                                    onClick={() => handleViewActivity(user.user_id)}
+                                    onClick={() => handleViewActivity(user.id)}
                                     className="p-2 bg-blue-500/20 border border-blue-500/30 rounded-lg text-blue-400 hover:bg-blue-500/30 hover:border-blue-500 transition-all"
                                     title="View activity logs"
                                   >
@@ -835,7 +839,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                                   </button>
                                   {user.is_active ? (
                                     <button
-                                      onClick={() => handleSuspendUser(user.user_id)}
+                                      onClick={() => handleSuspendUser(user.id)}
                                       className="p-2 bg-orange-500/20 border border-orange-500/30 rounded-lg text-orange-400 hover:bg-orange-500/30 hover:border-orange-500 transition-all"
                                       title="Suspend user"
                                     >
@@ -843,7 +847,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                                     </button>
                                   ) : (
                                     <button
-                                      onClick={() => handleActivateUser(user.user_id)}
+                                      onClick={() => handleActivateUser(user.id)}
                                       className="p-2 bg-green-500/20 border border-green-500/30 rounded-lg text-green-400 hover:bg-green-500/30 hover:border-green-500 transition-all"
                                       title="Activate user"
                                     >
@@ -851,7 +855,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                                     </button>
                                   )}
                                   <button
-                                    onClick={() => handleDeleteUser(user.user_id)}
+                                    onClick={() => handleDeleteUser(user.id)}
                                     className="p-2 bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 hover:bg-red-500/30 hover:border-red-500 transition-all"
                                     title="Delete user"
                                   >
@@ -1136,7 +1140,7 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                 <ul className="space-y-2 text-gray-300">
                   <li className="flex items-center gap-2">
                     <FiXCircle className="text-red-400 flex-shrink-0" />
-                    <span><strong>ALL user accounts</strong> (except admin users)</span>
+                    <span><strong>ALL user accounts</strong> (INCLUDING YOU - the admin!)</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <FiXCircle className="text-red-400 flex-shrink-0" />
@@ -1155,6 +1159,14 @@ const AdminDashboard = ({ activeTab = 'users' }) => {
                     <span><strong>ALL audit logs and security records</strong></span>
                   </li>
                 </ul>
+                <div className="mt-4 p-3 bg-red-600/20 border border-red-600/40 rounded-lg">
+                  <p className="text-red-300 text-sm font-semibold">
+                    ⚠️ This performs: <code className="text-red-200 font-mono">TRUNCATE TABLE users CASCADE</code>
+                  </p>
+                  <p className="text-red-300 text-xs mt-1">
+                    You will be logged out and need to re-register to use the system again.
+                  </p>
+                </div>
               </div>
 
               {/* Confirmation Input */}
