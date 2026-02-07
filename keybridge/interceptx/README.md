@@ -191,6 +191,90 @@ decision.set_weights(fingerprint_weight=0.8, timing_weight=0.2)
 
 ---
 
+## ⚠️ KeyBridge Integration Reality
+
+This section describes what KeyBridge **actually provides** based on analysis of the real codebase.
+
+### Session Identifiers ✅
+
+**Format**: UUID v4 strings  
+**Example**: `"f47ac10b-58cc-4372-a567-0e02b2c3d479"`  
+**Generation**: `str(uuid.uuid4())` in `session_service.py`  
+**Status**: **Compatible** - InterceptX expects string session IDs
+
+### Fingerprints ✅
+
+**Format**: 6-character uppercase alphanumeric strings  
+**Example**: `"ABC123"`, `"XYZ789"`  
+**Algorithm**: `HMAC-SHA256(K, nonce_sender || nonce_receiver || session_id || "KeyBridge-v1")` truncated to base36  
+**Purpose**: Human-readable out-of-band verification  
+**Status**: **Compatible** - InterceptX validates 4-64 character strings
+
+### RTT Measurement ❌
+
+**Status**: **NOT IMPLEMENTED** in KeyBridge  
+**Impact**: Timing-based MITM detection is **unavailable by default**
+
+KeyBridge does NOT measure application-level round-trip times. The codebase contains no RTT tracking in:
+- `session_service.py`
+- `dh_key_exchange_service.py`
+- `oob_session_service.py`
+- Message exchange handlers
+
+**What this means**:
+- InterceptX timing analysis returns `score=0.0` (no evidence)
+- Fingerprint detection still works normally
+- Verdict can still detect MITM via fingerprint mismatch alone
+- If you want timing detection, **YOU MUST add RTT measurement** to your code
+
+**How to add RTT tracking** (optional):
+```python
+# In message exchange code:
+import time
+from keybridge.interfaces import interceptx_api
+
+def send_message(session_id, request):
+    start = time.time()
+    response = your_transport_layer.send(request)
+    rtt_ms = (time.time() - start) * 1000
+    
+    # Report to InterceptX
+    interceptx_api.observe_rtt(session_id, rtt_ms)
+    
+    return response
+```
+
+### Migration Path
+
+**Immediate usage** (fingerprint-only detection):
+```python
+# Works today with zero KeyBridge changes
+from keybridge.interfaces import interceptx_api
+
+# When session starts (in session_service.py)
+session_id = str(uuid.uuid4())
+fingerprint = compute_fingerprint(...)  # Returns 6-char string
+interceptx_api.attach_session(session_id, fingerprint)
+
+# When session completes
+verdict = interceptx_api.evaluate(session_id)
+if verdict == "compromised":
+    # Abort session
+    pass
+```
+
+**Future enhancement** (fingerprint + timing detection):
+1. Add `time.time()` measurements around message exchanges
+2. Call `interceptx_api.observe_rtt(session_id, rtt_ms)` after each exchange
+3. No other changes needed - timing detection auto-enables when RTT data exists
+
+**Do NOT**:
+- Refactor KeyBridge to match InterceptX assumptions
+- Add RTT measurement unless you specifically need timing-based detection
+- Assume InterceptX requires both signals (fingerprint alone is sufficient)
+
+---
+
 ## Why InterceptX is Lightweight
 
 1. **No External Dependencies**: Pure Python 3.9+ standard library
