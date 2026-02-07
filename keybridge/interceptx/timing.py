@@ -5,10 +5,18 @@ Monitors round-trip times (RTT) for sessions and detects timing anomalies
 that may indicate relay attacks or MITM proxies. Uses variance-based detection
 rather than fixed thresholds, as baseline RTT varies by network conditions.
 
+IMPORTANT - KeyBridge Reality:
+    KeyBridge does NOT measure RTT at the application level.
+    If you want timing-based detection, YOU MUST:
+    1. Add RTT measurement to your message exchange code
+    2. Call observe_rtt() after each round-trip
+    3. Timing detection gracefully degrades if no RTT data provided
+
 Does NOT:
-- Measure RTT itself (KeyBridge provides this)
+- Measure RTT itself (application must provide this)
 - Access network stack or packets
 - Perform cryptographic timing attacks
+- Fail or raise errors if RTT is never observed (returns score=0.0)
 """
 
 from typing import Optional
@@ -54,6 +62,11 @@ def get_timing_score(session_id: str) -> float:
     - Computes coefficient of variation (CV = std_dev / mean)
     - High CV indicates unstable/suspicious timing
     - Returns 0.0 if insufficient data
+    
+    Graceful Degradation:
+    - If NO RTT samples exist, returns 0.0 (no evidence)
+    - This allows fingerprint-only detection when RTT unavailable
+    - Detection works best with both fingerprint + timing signals
     
     Args:
         session_id: Session identifier

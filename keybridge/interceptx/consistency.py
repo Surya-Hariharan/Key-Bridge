@@ -140,6 +140,11 @@ def validate_fingerprint_format(fingerprint: str) -> bool:
     This does NOT validate cryptographic correctness, only basic structure.
     Helps catch programming errors in KeyBridge integration.
     
+    KeyBridge Reality:
+        - Fingerprints are 6-character uppercase alphanumeric strings
+        - Format: HMAC-SHA256(...) truncated to base36
+        - Example: "ABC123", "XYZ789"
+    
     Args:
         fingerprint: Fingerprint string to validate
     
@@ -149,12 +154,9 @@ def validate_fingerprint_format(fingerprint: str) -> bool:
     if not fingerprint:
         return False
     
-    # Basic checks: non-empty, reasonable length
-    # Typical fingerprints are hex strings like SHA-256 hashes (64 chars)
-    # or base64-encoded values
-    
-    # Allow 16-128 characters (covers common hash sizes)
-    if len(fingerprint) < 16 or len(fingerprint) > 128:
+    # KeyBridge fingerprints are exactly 6 characters (uppercase alphanumeric)
+    # Allow some flexibility for other implementations (4-64 chars)
+    if len(fingerprint) < 4 or len(fingerprint) > 64:
         return False
     
     # Should not contain whitespace

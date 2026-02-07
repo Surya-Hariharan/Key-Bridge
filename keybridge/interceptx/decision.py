@@ -31,13 +31,18 @@ def evaluate_session(session_id: str) -> Verdict:
     Evaluate session and return final verdict.
     
     Combines signals from:
-    - Fingerprint consistency (primary signal)
-    - Timing variance (secondary signal)
+    - Fingerprint consistency (primary signal - always available)
+    - Timing variance (secondary signal - optional)
     
     Decision logic:
     - Fingerprint mismatch alone → COMPROMISED
     - High timing anomaly + moderate fingerprint → SUSPICIOUS
     - Low scores on both → OK
+    
+    Graceful Degradation:
+    - Works with fingerprint alone if no RTT data provided
+    - Timing score defaults to 0.0 when insufficient samples
+    - Verdict can still detect MITM via fingerprint mismatch
     
     Args:
         session_id: Session identifier

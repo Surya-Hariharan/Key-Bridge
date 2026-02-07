@@ -75,6 +75,15 @@ def observe_rtt(session_id: str, rtt_ms: float) -> None:
     Call this after each request-response exchange. RTT should be
     measured in milliseconds at the application layer (not network layer).
     
+    IMPORTANT - KeyBridge Reality:
+        KeyBridge does NOT measure RTT. You must add timing measurement
+        to your code if you want timing-based MITM detection.
+        
+        Without RTT data:
+        - Timing detection is disabled (score = 0.0)
+        - Fingerprint detection still works normally
+        - Verdict can still detect MITM via fingerprint mismatch
+    
     Args:
         session_id: Session identifier
         rtt_ms: Measured round-trip time in milliseconds
@@ -83,7 +92,7 @@ def observe_rtt(session_id: str, rtt_ms: float) -> None:
         ValueError: Negative RTT
         RuntimeError: Session not attached
     
-    Example:
+    Example (if you add RTT measurement to KeyBridge):
         start = time.time()
         response = send_message(request)
         rtt = (time.time() - start) * 1000
