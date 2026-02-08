@@ -1,25 +1,45 @@
-# 🔐 KeyBridge - Military-Grade Secure File Transfer Platform
+# 🔐 Key-Bridge  
+**Military-Grade Secure File Transfer Platform with End-to-End Encryption**  
+*Enterprise-Grade Full-Stack Platform with MITM Detection & ACID-Compliant Database*
 
-[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg?style=for-the-badge&logo=python)](https://www.python.org/downloads/)
-[![Flask](https://img.shields.io/badge/Flask-3.0-black.svg?style=for-the-badge&logo=flask)](https://flask.palletsprojects.com/)
-[![React](https://img.shields.io/badge/React-18.2-cyan.svg?style=for-the-badge&logo=react)](https://react.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg?style=for-the-badge&logo=postgresql)](https://postgresql.org/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
-[![Security](https://img.shields.io/badge/Security-Military--Grade-red.svg?style=for-the-badge&logo=security)](https://www.nist.gov/)
-
-A production-ready secure file transfer platform featuring **military-grade end-to-end encryption**, **Diffie-Hellman key exchange**, **MITM detection**, and **ACID-compliant database architecture**. KeyBridge enables users to send encrypted files with cryptographic verification, uncertainty quantification, and real-time security monitoring.
-
-<div align="center">
-
-![Status](https://img.shields.io/badge/Status-Production%20Ready-success?style=for-the-badge)
-![E2E Encrypted](https://img.shields.io/badge/E2E-Encrypted-blue?style=for-the-badge)
-![MITM Detection](https://img.shields.io/badge/MITM-Detection-purple?style=for-the-badge)
-
-</div>
+![Python](https://img.shields.io/badge/Python-3.11+-blue)
+![Flask](https://img.shields.io/badge/Flask-3.0-black)
+![React](https://img.shields.io/badge/React-18.2-61DAFB)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Security](https://img.shields.io/badge/Security-Military--Grade-red)
+![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-orange)
+![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-orange)
+![Status](https://img.shields.io/badge/Status-Production%20Ready-success)
 
 ---
 
-## 🌟 Key Features
+## 📜 Mission Statement
+
+**Key-Bridge** is a production-ready, enterprise-grade secure file transfer platform that transforms how organizations share sensitive data. Featuring military-grade end-to-end encryption, real-time MITM (Man-in-the-Middle) detection, and ACID-compliant database architecture, Key-Bridge ensures your files remain confidential and verifiable throughout the entire transfer lifecycle. Built on proven cryptographic standards (AES-256-GCM, Diffie-Hellman, SHA-256), our platform provides the security backbone for confidential communications in government, healthcare, finance, and enterprise environments.
+
+---
+
+## 💡 Platform Overview
+
+Key-Bridge addresses critical challenges in secure file transfer through:
+
+- **🔐 End-to-End Encryption**: Military-grade AES-256-GCM with authenticated encryption
+- **🤝 Diffie-Hellman Key Exchange**: 2048-bit secure key derivation (RFC 3526 MODP Group 14)
+- **🛡️ MITM Detection**: Virtual Rendezvous Hash (VRH) cryptographic fingerprinting
+- **📧 Out-of-Band Verification**: Split-key architecture with encrypted email distribution
+- **🗄️ ACID Compliance**: Enterprise PostgreSQL with atomicity, consistency, isolation, durability
+
+**Key Differentiators:**  
+- Production-ready architecture with comprehensive security layers
+- Real-time man-in-the-middle attack detection and alerts
+- Split-key cryptography preventing single-point compromise
+- ACID-compliant database ensuring data integrity
+- Comprehensive audit trail and security monitoring
+
+---
+
+## ⚙️ Core Features
 
 ### 🔒 **Military-Grade Cryptography**
 - **Diffie-Hellman Key Exchange**: 2048-bit MODP Group (RFC 3526) for secure key derivation
@@ -60,45 +80,94 @@ A production-ready secure file transfer platform featuring **military-grade end-
 
 ---
 
-## 📊 System Architecture
+## 🏗 System Architecture
 
-KeyBridge employs a **7-layer security architecture** combining cryptographic protocols, application security, and database integrity:
+**Key-Bridge employs a 7-layer defense-in-depth security architecture:**
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 1: Transport Security (HTTPS/TLS 1.3)                │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 2: Authentication (JWT + Argon2id + OTP)             │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 3: Authorization (RBAC + Session Permissions)        │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 4: Cryptography (DH + AES-256-GCM + HMAC)            │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 5: MITM Detection (VRH + Key Fingerprinting)         │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 6: Application Security (Rate Limiting + Validation) │
-└─────────────────────────────────────────────────────────────┘
-                            ↓
-┌─────────────────────────────────────────────────────────────┐
-│  Layer 7: Data Security (ACID + Encryption + Audit)         │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                  React Frontend (Port 5173)                     │
+│  • Encrypted File Upload • Session Management                  │
+│  • Real-time Status Updates • Security Dashboards              │
+└──────────────────────┬──────────────────────────────────────────┘
+                       │ HTTPS/TLS 1.3 + JWT Bearer Tokens
+                       ↓
+┌─────────────────────────────────────────────────────────────────┐
+│                Flask REST API Backend (Port 5000)               │
+│  • Rate Limiting (1000/hour) • Input Validation                │
+│  • CORS Security • SQL Injection Prevention                    │
+└──────────────────────┬──────────────────────────────────────────┘
+                       │
+        ┌──────────────┴──────────────┬──────────────────┐
+        │                             │                  │
+        ↓                             ↓                  ↓
+┌──────────────┐              ┌──────────────┐  ┌──────────────┐
+│ Cryptography │              │   Database   │  │  Email OOB   │
+│   Engine     │              │   Manager    │  │   Service    │
+└──────┬───────┘              └──────┬───────┘  └──────┬───────┘
+       │                             │                  │
+       ↓                             ↓                  ↓
+┌──────────────────┐          ┌──────────────────┐   ┌─────────┐
+│  Diffie-Hellman  │          │   PostgreSQL     │   │  SMTP   │
+│  Key Exchange    │          │   Database       │   │  Email  │
+│  (2048-bit)      │          │  • ACID Trans.   │   │ Delivery│
+└──────┬───────────┘          │  • Row Locking   │   └─────────┘
+       │                      │  • WAL Logging   │
+       ↓                      └──────────────────┘
+┌──────────────────┐   
+│  AES-256-GCM     │          ┌──────────────────┐
+│  Encryption      │◄─────────│  MITM Detection  │
+│  • 256-bit Keys  │          │  • VRH Hashing   │
+│  • 96-bit IV     │          │  • Key Verify    │
+│  • 128-bit Tags  │          │  • Admin Alerts  │
+└──────────────────┘          └──────────────────┘
+         │
+         ↓
+┌─────────────────────────────────────────────────────────────────┐
+│            Encrypted File Storage (data/encrypted_messages/)    │
+│  • AES-256-GCM Encrypted Files • SHA-256 Integrity Checks      │
+│  • Automatic Cleanup • Expiration Controls                     │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-For detailed architecture diagrams and technical documentation, see:
+**Security Layers:**
+1. **Transport Security**: HTTPS/TLS 1.3 encryption in transit
+2. **Authentication**: JWT tokens + Argon2id password hashing + OTP verification
+3. **Authorization**: Role-based access control (RBAC) with session permissions
+4. **Cryptography**: Diffie-Hellman + AES-256-GCM + HMAC-SHA256
+5. **MITM Detection**: Virtual Rendezvous Hash (VRH) fingerprinting
+6. **Application Security**: Rate limiting, input validation, SQL injection prevention
+7. **Data Security**: ACID transactions, encrypted storage, comprehensive audit logs
+
+For detailed architecture documentation, see:
 - 📖 [**PROJECT_OVERVIEW.md**](./docs/PROJECT_OVERVIEW.md) - Complete system architecture
 - 🗄️ [**DATABASE_ARCHITECTURE.md**](./docs/DATABASE_ARCHITECTURE.md) - Database schema & ACID compliance
 - 🔧 [**BACKEND_ARCHITECTURE.md**](./docs/BACKEND_ARCHITECTURE.md) - Flask backend & API endpoints
 - ⚛️ [**FRONTEND_ARCHITECTURE.md**](./docs/FRONTEND_ARCHITECTURE.md) - React components & UI/UX
+
+---
+
+## 🖥 Technology Stack
+
+| Component | Technology | Purpose |
+|-----------|-----------|---------|
+| **Frontend Framework** | React 18.2 + Vite | Modern reactive UI with hot module replacement |
+| **UI Styling** | Tailwind CSS 3.4 | Utility-first responsive design system |
+| **Animation Library** | Framer Motion | Smooth 60fps animations and transitions |
+| **State Management** | Zustand | Lightweight centralized state management |
+| **HTTP Client** | Axios | Promise-based API communication |
+| **Backend Framework** | Flask 3.0 | Lightweight Python web framework |
+| **Database** | PostgreSQL 16+ | ACID-compliant relational database |
+| **Connection Pooling** | psycopg2 | PostgreSQL connection management (1-10 pool) |
+| **Password Hashing** | Argon2id | Memory-hard secure password hashing |
+| **Encryption** | AES-256-GCM (Cryptography.io) | Authenticated encryption with NIST compliance |
+| **Key Exchange** | Diffie-Hellman 2048-bit | RFC 3526 MODP Group 14 |
+| **Integrity Verification** | HMAC-SHA256 | Message authentication codes |
+| **Authentication** | JWT (HS256) | JSON Web Tokens for stateless auth |
+| **Email Delivery** | SMTP + TLS | Encrypted out-of-band key distribution |
+| **Background Jobs** | APScheduler | Scheduled session cleanup and maintenance |
+| **Logging** | Python Logging + RotatingFileHandler | Structured application logs |
+| **Containerization** | Docker + Docker Compose | Portable deployment environment |
 
 ---
 
