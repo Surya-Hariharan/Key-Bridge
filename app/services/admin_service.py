@@ -130,7 +130,14 @@ class AdminService:
             
             params = []
             if status_filter:
-                if status_filter == 'IN_PROGRESS':
+                # Handle comma-separated status values (e.g., "PENDING,IN_PROGRESS")
+                if ',' in status_filter:
+                    statuses = [s.strip() for s in status_filter.split(',')]
+                    placeholders = ','.join(['%s'] * len(statuses))
+                    query += f" WHERE s.status IN ({placeholders})"
+                    params.extend(statuses)
+                    print(f"[DEBUG] Multi-status filter: {statuses}")  # Debug logging
+                elif status_filter == 'IN_PROGRESS':
                     query += " WHERE s.status IN ('PENDING', 'ACTIVE')"
                 elif status_filter == 'COMPLETED':
                     query += " WHERE s.status = 'COMPLETED'"
@@ -146,9 +153,17 @@ class AdminService:
             if limit:
                 query += f" LIMIT {int(limit)}"
             
+            # Debug logging
+            print(f"[DEBUG] Final query: {query}")
+            print(f"[DEBUG] Query params: {params}")
+            
             # Pass tuple of params or None if empty
             query_params = tuple(params) if params else None
             sessions = db_manager.execute_query(query, query_params)
+            
+            # Return empty list if no sessions found (not an error)
+            if not sessions:
+                return [], None
             
             session_list = []
             for session in sessions:
