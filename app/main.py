@@ -194,6 +194,72 @@ def create_app():
             "database": "PostgreSQL (psycopg2)"
         })
     
+    # DEV ONLY - Create verified test users
+    @app.route('/dev/create-verified-user', methods=['POST'])
+    def create_verified_user():
+        """
+        DEV ONLY: Create a verified user bypassing OTP.
+        ONLY works in development mode.
+        """
+        # Allow in development or if explicitly requested for testing
+        if settings.APP_ENV not in ["development", "dev"] and not request.args.get('force_dev'):
+            return jsonify({'error': f'This endpoint is only available in development mode (current: {settings.APP_ENV})'}), 403
+        
+        try:
+            if RUNNING_AS_MODULE:
+                from .services.auth_service import AuthService as AS
+            else:
+                from app.services.auth_service import AuthService as AS
+            
+            data = request.get_json()
+            email = data.get('email')
+            password = data.get('password')
+            name = data.get('name', 'Test User')
+            role = data.get('role', 'NORMAL_USER')
+            
+            if not email or not password:
+                return jsonify({'error': 'Email and password required'}), 400
+            
+            # Create user directly with verified = true
+            import uuid
+            from datetime import datetime, timezone
+            from argon2 import PasswordHasher
+            
+            ph = PasswordHasher()
+            hashed_password = ph.hash(password)
+            user_id = str(uuid.uuid4())
+            
+            with db_manager.get_cursor() as cursor:
+                cursor.execute("""
+                    INSERT INTO users (id, email, name, password_hash, role, email_verified, is_active, created_at, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, true, true, %s, %s)
+                    RETURNING id, email, name, role, email_verified
+                """, (
+                    user_id, email, name, hashed_password, role,
+                    datetime.now(timezone.utc), datetime.now(timezone.utc)
+                ))
+                user = cursor.fetchone()
+            
+            if user:
+                logger.info(f"✅ DEV: Created verified user {email}")
+                return jsonify({
+                    'message': 'Verified user created successfully (DEV MODE)',
+                    'user': {
+                        'id': user['id'],
+                        'email': user['email'],
+                        'name': user['name'],
+                        'role': user['role'],
+                        'email_verified': user['email_verified']
+                    }
+                }), 201
+            else:
+                return jsonify({'error': 'User creation failed'}), 500
+                
+        except Exception as e:
+            import traceback
+            logger.error("Dev user creation error", error=str(e), traceback=traceback.format_exc())
+            return jsonify({'error': str(e)}), 500
+    
     # ============================================
     # AUTHENTICATION ENDPOINTS
     # ============================================

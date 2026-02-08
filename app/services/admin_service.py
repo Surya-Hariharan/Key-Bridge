@@ -132,12 +132,30 @@ class AdminService:
             if status_filter:
                 # Handle comma-separated status values (e.g., "PENDING,IN_PROGRESS")
                 if ',' in status_filter:
-                    statuses = [s.strip() for s in status_filter.split(',')]
-                    placeholders = ','.join(['%s'] * len(statuses))
-                    query += f" WHERE s.status IN ({placeholders})"
-                    params.extend(statuses)
-                    print(f"[DEBUG] Multi-status filter: {statuses}")  # Debug logging
+                    raw_statuses = [s.strip() for s in status_filter.split(',')]
+                    statuses = []
+                    
+                    # Translate UI-friendly status names to actual DB enum values
+                    for status in raw_statuses:
+                        if status == 'IN_PROGRESS':
+                            # IN_PROGRESS is not a session_status enum - map to PENDING and ACTIVE
+                            statuses.extend(['PENDING', 'ACTIVE'])
+                        elif status in ['PENDING', 'ACTIVE', 'COMPLETED', 'SUSPENDED', 'EXPIRED', 'FAILED']:
+                            # Valid session_status enum values
+                            statuses.append(status)
+                        else:
+                            # Unknown status - skip it
+                            print(f"[WARNING] Unknown status '{status}' - ignoring")
+                    
+                    if statuses:
+                        # Remove duplicates while preserving order
+                        statuses = list(dict.fromkeys(statuses))
+                        placeholders = ','.join(['%s'] * len(statuses))
+                        query += f" WHERE s.status IN ({placeholders})"
+                        params.extend(statuses)
+                        print(f"[DEBUG] Multi-status filter: {statuses}")  # Debug logging
                 elif status_filter == 'IN_PROGRESS':
+                    # Translate IN_PROGRESS to actual session statuses
                     query += " WHERE s.status IN ('PENDING', 'ACTIVE')"
                 elif status_filter == 'COMPLETED':
                     query += " WHERE s.status = 'COMPLETED'"
