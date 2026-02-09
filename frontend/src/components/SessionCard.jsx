@@ -211,6 +211,30 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   }
 
   const handleJoinSession = async () => {
+    // Handle FINGERPRINT approach differently - no key share needed
+    if (isFingerprintApproach) {
+      setLoading(true)
+      try {
+        // For fingerprint approach, initiate the DH key exchange and verification
+        toast.info('Initiating digital fingerprint verification...', { duration: 2000 })
+        
+        const response = await sessionAPI.joinSession({
+          session_id: session.session_id,
+          approach: 'fingerprint'
+        })
+        
+        toast.success('✅ Digital fingerprint verified! Session joined securely.')
+        onUpdate()
+      } catch (error) {
+        const errorMessage = error.response?.data?.error || 'Failed to verify digital fingerprint'
+        toast.error(`❌ ${errorMessage}`)
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
+    // Handle SERVER and OOB approaches - require key share
     if (!keyShare?.key_share && isServerApproach) {
       toast.error('Please show and copy the key first')
       return
@@ -248,6 +272,8 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
   const isReceiver = session.receiver_id === user?.id || session.receiver_email === user?.email
   const isSender = session.sender_id === user?.id || session.sender_email === user?.email
   const isServerApproach = session.approach === 'server'
+  const isFingerprintApproach = session.approach === 'fingerprint'
+  const isOOBApproach = session.approach === 'oob'
 
   // Fetch files when expanded
   useEffect(() => {
@@ -295,10 +321,12 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
             {session.approach && (
               <span className={`px-3 py-1 rounded-lg text-xs font-semibold ${
                 session.approach === 'oob' 
-                  ? 'bg-green-500/20 text-green-300 border border-green-500/30' 
+                  ? 'bg-green-500/20 text-green-300 border border-green-500/30'
+                  : session.approach === 'fingerprint'
+                  ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
                   : 'bg-red-500/20 text-red-300 border border-red-500/30'
               }`}>
-                {session.approach === 'oob' ? '🔒 OOB' : '⚠️ Server'}
+                {session.approach === 'oob' ? '🔒 OOB' : session.approach === 'fingerprint' ? '🔷 Fingerprint' : '⚠️ Server'}
               </span>
             )}
             <CountdownTimer expiresAt={session.expires_at} sessionStatus={session.status} />
@@ -411,6 +439,26 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                     Server approach - key transmitted via server (less secure)
                   </p>
                 </div>
+              ) : isFingerprintApproach ? (
+                /* FINGERPRINT APPROACH - Digital fingerprint verification */
+                <div className="bg-blue-500/10 border-2 border-blue-500/30 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FiKey className="text-blue-400" />
+                    <span className="font-semibold text-blue-300">Digital Fingerprint Verification</span>
+                  </div>
+                  <p className="text-sm text-blue-200 mb-2">
+                    🔷 This session uses the <strong>Digital Fingerprint</strong> approach - the most secure method.
+                  </p>
+                  <p className="text-xs text-blue-300 mb-2">
+                    🛡️ Your session is protected by cryptographic fingerprinting with Diffie-Hellman key exchange.
+                    The encryption key is derived from a shared secret that never leaves your devices.
+                  </p>
+                  <div className="mt-3 p-2 bg-gray-900/50 border border-blue-500/20 rounded">
+                    <p className="text-xs text-gray-400">
+                      💡 <strong>Security:</strong> MITM-resistant with real-time verification
+                    </p>
+                  </div>
+                </div>
               ) : (
                 /* OOB APPROACH - Key NOT shown, must check email */
                 <div className="bg-green-500/10 border-2 border-green-500/30 rounded-lg p-4">
@@ -439,6 +487,8 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
                 <p className="text-xs text-gray-300">
                   {isServerApproach 
                     ? '1. Click "Show Key" above to reveal the shared secret\n2. Click the "Join Session" button to join immediately'
+                    : isFingerprintApproach
+                    ? '1. Click "Join Session" to initiate cryptographic handshake\n2. Digital fingerprint will be verified automatically\n3. No manual key entry required'
                     : '1. Check your email for the shared secret key\n2. Click "Join Session" and enter the key when prompted'
                   }
                 </p>
