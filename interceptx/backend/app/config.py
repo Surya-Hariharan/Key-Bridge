@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     
     # CORS
-    CORS_ORIGINS: Union[str, list] = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: Union[str, list] = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost:5000"
     
     @field_validator('CORS_ORIGINS', mode='before')
     @classmethod
@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "dev-secret-key-change-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    
+    # KeyBridge Integration
+    KEYBRIDGE_URL: str = "http://localhost:5000"
+    KEYBRIDGE_ENABLED: bool = True
+    KEYBRIDGE_TIMEOUT: int = 5
+    KEYBRIDGE_AUTO_SYNC: bool = True
+    KEYBRIDGE_SYNC_INTERVAL: int = 15
+    KEYBRIDGE_AUTO_SUSPEND: bool = False
     
     class Config:
         env_file = str(ENV_FILE)

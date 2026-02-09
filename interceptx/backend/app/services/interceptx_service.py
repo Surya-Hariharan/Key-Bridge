@@ -9,6 +9,11 @@ from typing import Optional, Dict, List
 from app.core import session_manager, timing_analyzer, fingerprint_verifier, verdict_engine
 from app.core.models import Verdict
 
+try:
+    from app.services import keybridge_bridge
+except ImportError:
+    keybridge_bridge = None
+
 
 class InterceptXService:
     """Main service class for InterceptX session monitoring."""
@@ -87,10 +92,22 @@ class InterceptXService:
         if not session_state:
             raise ValueError(f"Session {session_id} not found")
         
-        return fingerprint_verifier.verify_fingerprint(
+        result = fingerprint_verifier.verify_fingerprint(
             session_state,
             observed_fingerprint
         )
+    
+        # === KeyBridge Integration: Notify on fingerprint mismatch ===
+        try:
+            if keybridge_bridge and not result:
+                keybridge_bridge.on_fingerprint_mismatch(
+                    session_id=session_id,
+                    mismatches=session_state.fingerprint_mismatches
+                )
+        except Exception:
+            pass  # Non-fatal
+        
+        return result
     
     def check_session(self, session_id: str) -> Verdict:
         """
@@ -109,7 +126,22 @@ class InterceptXService:
         if not session_state:
             raise ValueError(f"Session {session_id} not found")
         
-        return verdict_engine.compute_verdict(session_state)
+        old_verdict = session_state.verdict
+        new_verdict = verdict_engine.compute_verdict(session_state)
+        
+        # === KeyBridge Integration: Notify on verdict change ===
+        try:
+            if keybridge_bridge and old_verdict != new_verdict:
+                keybridge_bridge.on_verdict_changed(
+                    session_id=session_id,
+                    old_verdict=old_verdict.value,
+                    new_verdict=new_verdict.value,
+                    anomaly_score=session_state.anomaly_score
+                )
+        except Exception:
+            pass  # Non-fatal
+        
+        return new_verdict
     
     def get_session_status(self, session_id: str) -> Dict:
         """
