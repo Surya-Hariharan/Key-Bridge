@@ -906,7 +906,8 @@ class SessionService:
     def join_session(
         session_id: str,
         receiver_id: str,
-        key_share: str  # Updated from client_half_key
+        key_share: Optional[str] = None,  # Optional for fingerprint approach
+        approach: Optional[str] = None  # May specify approach type
     ) -> Optional[Dict[str, Any]]:
         """
         Join a session as receiver using session ID and access key share.
@@ -915,20 +916,21 @@ class SessionService:
         Args:
             session_id: Session UUID
             receiver_id: Receiver's user ID
-            key_share: Access key (second half of encryption key from email)
+            key_share: Access key (second half of encryption key from email) - optional for fingerprint
+            approach: Session approach ('fingerprint', 'oob', 'server')
             
         Returns:
             Session details with file info if successful, None otherwise
         """
         try:
             with db_manager.get_cursor() as cursor:
-                # Get session with metadata
+                # Get session with metadata and approach
                 cursor.execute(
                     """
                     SELECT 
                         session_id, sender_id, receiver_id, sender_email,
                         status, message, metadata, file_name, file_size,
-                        created_at, expires_at
+                        created_at, expires_at, approach
                     FROM sessions
                     WHERE session_id = %s
                     """,
@@ -940,6 +942,9 @@ class SessionService:
                 if not session:
                     logger.warning("Session not found", session_id=session_id)
                     return None
+                
+                # Get the session approach from DB or parameter
+                session_approach = session.get('approach') or approach
                 
                 # Verify receiver
                 if session['receiver_id'] != receiver_id:
@@ -973,18 +978,27 @@ class SessionService:
                     )
                     return None
                 
-                # Verify key_share against stored value in metadata
-                # Note: psycopg2 with RealDictCursor automatically deserializes JSONB columns
-                metadata = session['metadata'] if session['metadata'] else {}
-                stored_key_share = metadata.get('key_share', '')
-                
-                if not stored_key_share or key_share != stored_key_share:
-                    logger.warning(
-                        "Invalid key share provided",
+                # For fingerprint approach, skip key_share validation
+                # Key is derived through DH exchange and verified via fingerprint
+                if session_approach != 'fingerprint':
+                    # Verify key_share against stored value in metadata
+                    # Note: psycopg2 with RealDictCursor automatically deserializes JSONB columns
+                    metadata = session['metadata'] if session['metadata'] else {}
+                    stored_key_share = metadata.get('key_share', '')
+                    
+                    if not stored_key_share or key_share != stored_key_share:
+                        logger.warning(
+                            "Invalid key share provided",
+                            session_id=session_id,
+                            receiver_id=receiver_id
+                        )
+                        return None
+                else:
+                    logger.info(
+                        "Fingerprint approach - skipping key_share validation",
                         session_id=session_id,
-                        receiver_id=receiver_id
+                        approach=session_approach
                     )
-                    return None
                 
                 # Activate session if pending
                 if session['status'] == 'PENDING':

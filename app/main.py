@@ -1687,18 +1687,25 @@ def create_app():
                 return jsonify({'error': 'Request body is required'}), 400
             
             session_id = data.get('session_id')
-            key_share = data.get('key_share')  # Updated from client_half_key
+            key_share = data.get('key_share')  # Optional for fingerprint approach
+            approach = data.get('approach')  # May specify 'fingerprint' approach
             
-            if not session_id or not key_share:
+            if not session_id:
+                return jsonify({'error': 'session_id is required'}), 400
+            
+            # For fingerprint approach, key_share is not required
+            # Key is derived through DH key exchange and verified via fingerprint
+            if approach != 'fingerprint' and not key_share:
                 return jsonify({
-                    'error': 'session_id and key_share are required'
+                    'error': 'key_share is required for non-fingerprint sessions'
                 }), 400
             
             # Join session with expiry validation
             session = SessionService.join_session(
                 session_id=session_id,
                 receiver_id=g.user_id,
-                key_share=key_share
+                key_share=key_share,
+                approach=approach
             )
             
             if not session:

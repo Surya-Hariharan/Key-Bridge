@@ -216,17 +216,31 @@ const SessionCard = ({ session, onUpdate, selectionMode = false }) => {
       setLoading(true)
       try {
         // For fingerprint approach, initiate the DH key exchange and verification
-        toast.info('Initiating digital fingerprint verification...', { duration: 2000 })
+        toast.loading('Initiating digital fingerprint verification...', { duration: 2000 })
+        
+        console.log('🔷 Fingerprint join request:', {
+          session_id: session.session_id,
+          approach: 'fingerprint',
+          endpoint: '/sessions/join'
+        })
         
         const response = await sessionAPI.joinSession({
           session_id: session.session_id,
           approach: 'fingerprint'
         })
         
+        console.log('✅ Fingerprint join response:', response)
         toast.success('✅ Digital fingerprint verified! Session joined securely.')
         onUpdate()
       } catch (error) {
-        const errorMessage = error.response?.data?.error || 'Failed to verify digital fingerprint'
+        console.error('❌ Fingerprint join error:', error)
+        console.error('Error details:', {
+          message: error.message,
+          response: error.response?.data,
+          status: error.response?.status,
+          config: error.config
+        })
+        const errorMessage = error.response?.data?.error || error.message || 'Failed to verify digital fingerprint'
         toast.error(`❌ ${errorMessage}`)
       } finally {
         setLoading(false)
