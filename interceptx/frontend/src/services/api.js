@@ -84,4 +84,31 @@ export const statsAPI = {
   health: () => api.get('/health'),
 };
 
+// KeyBridge Integration API — proxied through InterceptX backend
+export const keybridgeAPI = {
+  // Health check
+  health: () => api.get('/keybridge/health'),
+
+  // Get all KeyBridge sessions registered in InterceptX
+  getSessions: () => api.get('/keybridge/sessions'),
+
+  // Get combined InterceptX + KeyBridge view for a session
+  getSession: (sessionId) => api.get(`/keybridge/sessions/${sessionId}`),
+
+  // Get aggregated stats from KeyBridge
+  getStats: () => api.get('/keybridge/stats'),
+
+  // Get RTT feeder status
+  getFeederStatus: () => api.get('/keybridge/feeder/status'),
+
+  // Trigger manual sync from KeyBridge
+  triggerSync: () => api.post('/keybridge/sync'),
+
+  // Get sync worker status
+  getSyncStatus: () => api.get('/keybridge/sync/status'),
+
+  // Suspend a session in KeyBridge
+  suspendSession: (sessionId) => api.post(`/keybridge/sessions/${sessionId}/suspend`),
+};
+
 export default api;
