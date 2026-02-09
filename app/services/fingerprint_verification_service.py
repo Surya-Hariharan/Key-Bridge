@@ -38,9 +38,11 @@ import structlog
 try:
     from ..database import db_manager
     from ..config.settings import settings
+    from .interceptx_bridge import verify_fingerprint as ix_verify_fingerprint
 except ImportError:
     from app.database import db_manager
     from app.config.settings import settings
+    from app.services.interceptx_bridge import verify_fingerprint as ix_verify_fingerprint
 
 logger = structlog.get_logger(__name__)
 
@@ -559,6 +561,12 @@ class FingerprintVerificationService:
                         stored=stored_fingerprint
                     )
                     
+                    # === InterceptX: Feed MITM mismatch to monitoring ===
+                    try:
+                        ix_verify_fingerprint(session_id, user_fingerprint)
+                    except Exception:
+                        pass  # Non-fatal
+                    
                     return {
                         'success': True,
                         'fingerprint_match': False,
@@ -583,6 +591,12 @@ class FingerprintVerificationService:
                         session_id=session_id,
                         both_verified=True
                     )
+                    
+                    # === InterceptX: Feed successful verification ===
+                    try:
+                        ix_verify_fingerprint(session_id, stored_fingerprint)
+                    except Exception:
+                        pass  # Non-fatal
                     
                     return {
                         'success': True,

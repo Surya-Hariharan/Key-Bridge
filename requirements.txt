@@ -24,3 +24,6 @@ structlog==25.5.0
 
 # Scheduling
 APScheduler==3.10.4
+
+# HTTP Client (InterceptX bridge)
+requests>=2.31.0

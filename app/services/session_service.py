@@ -13,6 +13,7 @@ import structlog
 from ..database import db_manager
 from ..utils.audit import AuditLogger
 from .crypto_enforcement_service import CryptoEnforcementService
+from . import interceptx_bridge
 
 logger = structlog.get_logger(__name__)
 
@@ -351,6 +352,18 @@ class SessionService:
                                 file_count=len(files_uploaded)
                             )
                     
+                    # === InterceptX Integration: Register session for monitoring ===
+                    try:
+                        interceptx_bridge.on_session_created(
+                            session_id=session_id,
+                            sender_id=sender_id,
+                            receiver_email=receiver_email,
+                            public_key_hex=crypto_result['public_key'].hex(),
+                            approach=approach
+                        )
+                    except Exception as ix_err:
+                        logger.debug("InterceptX registration skipped", error=str(ix_err))
+                    
                     # Return session details with public key and key_share
                     return {
                         'session_id': session['session_id'],
@@ -534,6 +547,12 @@ class SessionService:
                     reason=reason
                 )
                 
+                # === InterceptX Integration: Stop RTT feed on suspend ===
+                try:
+                    interceptx_bridge.on_session_suspended(session_id)
+                except Exception as ix_err:
+                    logger.debug("InterceptX suspend hook skipped", error=str(ix_err))
+                
                 return True
                 
         except Exception as e:
@@ -601,6 +620,12 @@ class SessionService:
                     session_id=session_id,
                     vrh_hash=crypto_result['vrh_hash'][:16] + '...'
                 )
+                
+                # === InterceptX Integration: Notify session activated ===
+                try:
+                    interceptx_bridge.on_session_activated(session_id, receiver_id)
+                except Exception as ix_err:
+                    logger.debug("InterceptX activation hook skipped", error=str(ix_err))
                 
                 return {
                     'session_id': session_id,
@@ -680,6 +705,13 @@ class SessionService:
                     user_id=user_id,
                     previous_status=session['status']
                 )
+                
+                # === InterceptX Integration: Detach session from monitoring ===
+                try:
+                    interceptx_bridge.on_session_completed(session_id)
+                except Exception as ix_err:
+                    logger.debug("InterceptX detach on complete skipped", error=str(ix_err))
+                
                 return True
                 
         except Exception as e:
@@ -1017,6 +1049,21 @@ class SessionService:
                     receiver_id=receiver_id
                 )
                 
+                # === InterceptX Integration: Notify receiver joined ===
+                try:
+                    fingerprint = interceptx_bridge.compute_session_fingerprint(
+                        session_id=session_id,
+                        sender_id=session['sender_id'],
+                        receiver_email=session.get('sender_email', '')
+                    )
+                    interceptx_bridge.on_session_joined(
+                        session_id=session_id,
+                        receiver_id=receiver_id,
+                        fingerprint=fingerprint
+                    )
+                except Exception as ix_err:
+                    logger.debug("InterceptX join hook skipped", error=str(ix_err))
+                
                 return {
                     'session_id': session['session_id'],
                     'sender_id': session['sender_id'],
@@ -1184,6 +1231,12 @@ class SessionService:
                     reason=reason,
                     ip_address=ip_address
                 )
+                
+                # === InterceptX Integration: Detach session on delete ===
+                try:
+                    interceptx_bridge.on_session_deleted(session_id)
+                except Exception as ix_err:
+                    logger.debug("InterceptX delete hook skipped", error=str(ix_err))
                 
                 return {
                     'success': True,

@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiHome, FiLayers, FiShield, FiX } from 'react-icons/fi'
+import { FiHome, FiLayers, FiShield, FiX, FiActivity } from 'react-icons/fi'
 import { useAuthStore } from '../store/authStore'
 
 const Sidebar = ({ isOpen, onClose }) => {
@@ -9,6 +9,7 @@ const Sidebar = ({ isOpen, onClose }) => {
   const navItems = [
     { to: '/dashboard', icon: FiHome, label: 'Dashboard' },
     { to: '/sessions', icon: FiLayers, label: 'Sessions' },
+    { to: '/interceptx', icon: FiActivity, label: 'InterceptX' },
   ]
 
   if (user?.role === 'ADMIN') {

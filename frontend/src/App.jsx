@@ -10,6 +10,7 @@ import Dashboard from './pages/Dashboard'
 import SessionsPage from './pages/SessionsPage'
 import Profile from './pages/Profile'
 import AdminDashboard from './pages/AdminDashboard'
+import InterceptXPage from './pages/InterceptXPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 // Components
@@ -53,6 +54,7 @@ function App() {
           {/* Normal user routes */}
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/sessions" element={<SessionsPage />} />
+          <Route path="/interceptx" element={<InterceptXPage />} />
           <Route path="/profile" element={<Profile />} />
           
           {/* Admin routes */}

@@ -3141,6 +3141,118 @@ def create_app():
             logger.error("Failed to generate user report", error=str(e))
             return jsonify({'error': 'Failed to generate report'}), 500
     
+    # ========================================================================
+    # INTERCEPTX INTEGRATION ENDPOINTS
+    # ========================================================================
+    
+    if RUNNING_AS_MODULE:
+        from .services import interceptx_bridge
+    else:
+        from app.services import interceptx_bridge
+    
+    @app.route('/interceptx/health', methods=['GET'])
+    def interceptx_health():
+        """Check InterceptX service health status."""
+        return jsonify(interceptx_bridge.health_check()), 200
+    
+    @app.route('/interceptx/sessions', methods=['GET'])
+    @require_auth
+    def interceptx_sessions():
+        """
+        Get all sessions monitored by InterceptX.
+        Proxies the InterceptX sessions list for the Keybridge frontend.
+        """
+        try:
+            sessions = interceptx_bridge.get_all_sessions()
+            if sessions is not None:
+                return jsonify(sessions), 200
+            else:
+                return jsonify([]), 200
+        except Exception as e:
+            logger.error("InterceptX sessions proxy error", error=str(e))
+            return jsonify([]), 200
+    
+    @app.route('/interceptx/sessions/<session_id>', methods=['GET'])
+    @require_auth
+    def interceptx_session_detail(session_id):
+        """Get InterceptX monitoring details for a specific session."""
+        try:
+            result = interceptx_bridge.check_session(session_id)
+            if result:
+                return jsonify(result), 200
+            else:
+                return jsonify({'error': 'Session not found in InterceptX'}), 404
+        except Exception as e:
+            logger.error("InterceptX session detail error", error=str(e))
+            return jsonify({'error': 'InterceptX unavailable'}), 503
+    
+    @app.route('/interceptx/sessions/<session_id>/rtt', methods=['POST'])
+    @require_auth
+    def interceptx_record_rtt(session_id):
+        """Manually feed an RTT measurement to InterceptX."""
+        try:
+            data = request.get_json()
+            rtt_ms = data.get('rtt_ms') or data.get('rtt')
+            
+            if rtt_ms is None:
+                return jsonify({'error': 'rtt_ms is required'}), 400
+            
+            success = interceptx_bridge.record_rtt(session_id, float(rtt_ms))
+            return jsonify({'recorded': success}), 200
+        except Exception as e:
+            logger.error("InterceptX RTT recording error", error=str(e))
+            return jsonify({'error': 'Failed to record RTT'}), 500
+    
+    @app.route('/interceptx/sessions/<session_id>/verify', methods=['POST'])
+    @require_auth
+    def interceptx_verify_fingerprint(session_id):
+        """Forward a fingerprint verification to InterceptX."""
+        try:
+            data = request.get_json()
+            fingerprint = data.get('fingerprint')
+            
+            if not fingerprint:
+                return jsonify({'error': 'fingerprint is required'}), 400
+            
+            result = interceptx_bridge.verify_fingerprint(session_id, fingerprint)
+            if result:
+                return jsonify(result), 200
+            else:
+                return jsonify({'error': 'Verification failed or InterceptX unavailable'}), 503
+        except Exception as e:
+            logger.error("InterceptX fingerprint verify error", error=str(e))
+            return jsonify({'error': 'Failed to verify fingerprint'}), 500
+    
+    @app.route('/interceptx/stats', methods=['GET'])
+    @require_auth
+    def interceptx_stats():
+        """Get aggregated InterceptX monitoring statistics."""
+        try:
+            stats = interceptx_bridge.get_stats()
+            if stats:
+                return jsonify(stats), 200
+            else:
+                return jsonify({
+                    'total': 0,
+                    'ok': 0,
+                    'suspicious': 0,
+                    'compromised': 0
+                }), 200
+        except Exception as e:
+            logger.error("InterceptX stats error", error=str(e))
+            return jsonify({'total': 0, 'ok': 0, 'suspicious': 0, 'compromised': 0}), 200
+    
+    @app.route('/interceptx/feeder/status', methods=['GET'])
+    @require_auth
+    def interceptx_feeder_status():
+        """Get RTT feeder background service status."""
+        try:
+            feeder = interceptx_bridge.RTTFeeder.get_instance()
+            return jsonify(feeder.get_status()), 200
+        except Exception as e:
+            logger.error("InterceptX feeder status error", error=str(e))
+            return jsonify({'running': False, 'active_sessions': 0}), 200
+    
     logger.info("Flask application initialized successfully")
     return app
 

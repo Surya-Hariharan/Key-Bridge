@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     DEFAULT_KEY_EXPIRY_HOURS: int = Field(default=24)
     DEFAULT_MAX_DOWNLOADS: int = Field(default=-1)
 
+    # InterceptX Integration
+    INTERCEPTX_URL: str = Field(default="http://localhost:8001")
+    INTERCEPTX_ENABLED: bool = Field(default=True)
+    INTERCEPTX_TIMEOUT: int = Field(default=5)
+    INTERCEPTX_RTT_AUTO_FEED: bool = Field(default=True)
+    INTERCEPTX_RTT_INTERVAL: int = Field(default=10)
+
     class Config:
         extra = "ignore"
         populate_by_name = True  # Allow alias names
