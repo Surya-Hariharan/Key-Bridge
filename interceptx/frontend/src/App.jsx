@@ -7,6 +7,7 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import Intercept from './pages/Intercept';
 import Dashboard from './pages/Dashboard';
+import KeyBridge from './pages/KeyBridge';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
@@ -66,6 +67,11 @@ function App() {
         <Route path="/dashboard" element={
           <ProtectedRoute>
             <Dashboard />
+          </ProtectedRoute>
+        } />
+        <Route path="/keybridge" element={
+          <ProtectedRoute>
+            <KeyBridge />
           </ProtectedRoute>
         } />
         

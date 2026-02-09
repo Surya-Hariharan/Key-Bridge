@@ -35,6 +35,7 @@ const GlassNavbar = () => {
     { path: '/home', label: 'HOME', icon: '◉' },
     { path: '/intercept', label: 'INTERCEPT', icon: '⊗' },
     { path: '/dashboard', label: 'DASHBOARD', icon: '◈' },
+    { path: '/keybridge', label: 'KEYBRIDGE', icon: '⦿' },
   ];
 
   return (

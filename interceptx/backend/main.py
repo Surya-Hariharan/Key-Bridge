@@ -30,7 +30,7 @@ os.environ['PYTHONWARNINGS'] = 'ignore'
 warnings.filterwarnings("ignore")
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 import uvicorn
@@ -208,7 +208,6 @@ async def keybridge_session_detail(session_id: str):
         result = keybridge_bridge.get_combined_session_view(session_id)
         if result:
             return result
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Session not found")
     except Exception as e:
         logger.error(f"KeyBridge session detail error: {e}")
