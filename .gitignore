@@ -59,12 +59,13 @@ docker-data/
 .DS_Store
 
 # === Data & Storage ===
-data/encrypted_messages/*
+data/encrypted_messages/
 !data/encrypted_messages/.gitkeep
 data/raw/
 data/processed/
 data/samples/*
 !data/samples/.gitkeep
+data/encrypted
 
 # === Frontend ===
 frontend/node_modules/
