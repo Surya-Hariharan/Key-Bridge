@@ -1,6 +1,7 @@
 """Apply Key-Bridge schema changes to the explicitly configured PostgreSQL database."""
 import argparse
 import os
+import re
 import sys
 from itertools import chain
 from pathlib import Path
@@ -12,6 +13,22 @@ from psycopg2 import sql
 
 SCHEMA = Path(__file__).resolve().parents[1] / "database" / "migrations"
 FIRST_UPGRADE = 13
+MIGRATION_FILENAME = re.compile(r"([0-9]{4})_[a-z0-9]+(?:_[a-z0-9]+)*\.sql")
+
+
+def migration_files():
+    migrations = {}
+    for path in sorted(SCHEMA.glob("*.sql")):
+        match = MIGRATION_FILENAME.fullmatch(path.name)
+        if not match:
+            raise ValueError(f"Invalid migration filename: {path.name}")
+        version = int(match[1])
+        if version in migrations:
+            raise ValueError(f"Duplicate migration version {version:04d}: {migrations[version].name}, {path.name}")
+        migrations[version] = path
+    if not migrations:
+        raise ValueError(f"No SQL migrations found in {SCHEMA}")
+    return migrations.items()
 
 
 def migrate_transfer_notes(cursor):
@@ -38,7 +55,7 @@ def migrate_transfer_notes(cursor):
 
 
 def migrate(dsn, bootstrap):
-    files = sorted(SCHEMA.glob("[0-9][0-9]_*.sql"))
+    files = migration_files()
     with psycopg2.connect(dsn) as connection, connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(749220515)")
         cursor.execute("SELECT to_regclass('public.users') IS NOT NULL")
@@ -51,14 +68,13 @@ def migrate(dsn, bootstrap):
                    version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                )"""
         )
-        for file in files:
-            version = int(file.name[:2])
+        for version, path in files:
             if not bootstrap and version < FIRST_UPGRADE:
                 continue
             cursor.execute("SELECT 1 FROM keybridge_schema_versions WHERE version = %s", (version,))
             if cursor.fetchone():
                 continue
-            cursor.execute(file.read_text(encoding="utf-8-sig"))
+            cursor.execute(path.read_text(encoding="utf-8-sig"))
             if version == 19:
                 migrate_transfer_notes(cursor)
             cursor.execute("INSERT INTO keybridge_schema_versions (version) VALUES (%s)", (version,))

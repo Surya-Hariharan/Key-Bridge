@@ -2,7 +2,7 @@
 
 Create the database outside the application. Run `python scripts/migrate_database.py --bootstrap` only against an empty database. For a previously provisioned Key-Bridge schema, run `python scripts/migrate_database.py` to apply upgrades. The migration command uses a database transaction and records applied versions. The application process performs no schema changes at startup. Use a privileged migration account and a separate restricted API account in deployed environments.
 
-Migration files live in [database/migrations](../../database/migrations). Their numeric versions identify migration order and are recorded in the database.
+Migration files live in [database/migrations](../../database/migrations) and use `NNNN_description.sql` filenames. PostgreSQL records the numeric version, so keep that version when renaming a migration. Versions 0009, 0010, and 0012 are retired and reserved. Fresh installs skip them. Existing databases retain their version records and any legacy tables those migrations created.
 
 Keep personal data and credentials out of SQL migrations. Provision administrators with the operator CLI. Run `python scripts/check_sql_privacy.py` to check SQL files for common credential literals and inline account records before committing.
 
