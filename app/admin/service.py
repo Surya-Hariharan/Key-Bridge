@@ -5,7 +5,7 @@ Handles administrative operations like user management, session monitoring, and 
 
 from typing import Dict, List, Optional, Tuple, Any
 from datetime import datetime, timedelta
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.audit.events import AuditLogger
 
 

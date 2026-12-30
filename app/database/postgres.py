@@ -281,6 +281,10 @@ class DatabaseManager:
                                                   WHERE table_schema = 'public'
                                                     AND table_name = 'encrypted_files'
                                                     AND column_name = 'bind_content_to_file')
+                                      AND EXISTS (SELECT 1 FROM information_schema.columns
+                                                  WHERE table_schema = 'public'
+                                                    AND table_name = 'sessions'
+                                                    AND column_name = 'note_ciphertext')
                                       THEN 1 ELSE 0 END AS health_check""")
                 result = cursor.fetchone()
                 

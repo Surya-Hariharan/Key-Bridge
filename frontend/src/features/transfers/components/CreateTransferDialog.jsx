@@ -303,7 +303,7 @@ const CreateTransferDialog = ({ onClose, onSuccess }) => {
       {/* Message */}
       <div>
         <label htmlFor="message" className="block text-sm font-medium text-gray-300 mb-2">
-          Message (Optional)
+          Sender note (optional)
         </label>
         <div className="relative">
           <FiMessageSquare className="absolute left-4 top-4 text-gray-400" />
@@ -314,7 +314,7 @@ const CreateTransferDialog = ({ onClose, onSuccess }) => {
             onChange={handleChange}
             rows={3}
             className="w-full pl-12 pr-4 py-3 bg-gray-800/50 border border-purple-500/30 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all resize-none"
-            placeholder="Add a message for the receiver..."
+            placeholder="Add a note for the recipient to read in Key Bridge"
           />
         </div>
       </div>

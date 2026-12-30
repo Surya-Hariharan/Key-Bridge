@@ -10,7 +10,7 @@ from flask_limiter.util import get_remote_address
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.api import accounts, admin, files, health, monitoring, transfers
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.maintenance.scheduler import start_scheduler, stop_scheduler
 from app.settings import settings
 

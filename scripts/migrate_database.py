@@ -2,14 +2,39 @@
 import argparse
 import os
 import sys
+from itertools import chain
 from pathlib import Path
 
 from dotenv import dotenv_values
 import psycopg2
+from psycopg2 import sql
 
 
 SCHEMA = Path(__file__).resolve().parents[1] / "database" / "migrations"
 FIRST_UPGRADE = 13
+
+
+def migrate_transfer_notes(cursor):
+    for table, primary_key in (("sessions", "session_id"), ("deleted_sessions_archive", "archive_id")):
+        identifiers = (sql.Identifier(table), sql.Identifier(primary_key))
+        with cursor.connection.cursor(name=f"legacy_notes_{table}") as notes:
+            notes.execute(sql.SQL(
+                "SELECT {1}, session_id, message FROM {0} WHERE message <> ''"
+            ).format(*identifiers))
+            first_note = notes.fetchone()
+            if first_note is not None:
+                # Bootstrap has no legacy notes and therefore needs no master key.
+                from app.settings import settings
+                from app.transfers.notes import encrypt_note
+
+                key_id = settings.MASTER_KEY_ID
+                update = sql.SQL(
+                    "UPDATE {0} SET note_ciphertext = %s, note_key_id = %s WHERE {1} = %s"
+                ).format(*identifiers)
+                for row_id, session_id, message in chain((first_note,), notes):
+                    encrypted = encrypt_note(session_id, message, key_id)
+                    cursor.execute(update, (encrypted, key_id, row_id))
+        cursor.execute(sql.SQL("ALTER TABLE {} DROP COLUMN message").format(identifiers[0]))
 
 
 def migrate(dsn, bootstrap):
@@ -34,6 +59,8 @@ def migrate(dsn, bootstrap):
             if cursor.fetchone():
                 continue
             cursor.execute(file.read_text(encoding="utf-8-sig"))
+            if version == 19:
+                migrate_transfer_notes(cursor)
             cursor.execute("INSERT INTO keybridge_schema_versions (version) VALUES (%s)", (version,))
 
 
@@ -54,4 +81,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if not __package__:
+        sys.path.insert(0, str(SCHEMA.parents[1]))
     sys.exit(main())

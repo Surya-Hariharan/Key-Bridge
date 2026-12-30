@@ -9,9 +9,10 @@ from uuid import UUID, uuid4
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from werkzeug.utils import secure_filename
 
+from app.crypto.master_keys import get_master_key
 from app.crypto.token_digests import token_digest
 from app.settings import settings
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.transfers.file_types import FileTypeValidator
 
 
@@ -47,13 +48,10 @@ class FileEncryptionService:
 
     @staticmethod
     def wrapping_cipher(key_id=None):
-        if key_id is None or key_id == settings.MASTER_KEY_ID:
-            value = settings.MASTER_KEY
-        else:
-            value = settings.PREVIOUS_MASTER_KEYS.get(key_id)
-        if not value:
+        key = get_master_key(key_id)
+        if key is None:
             raise TransferError("File wrapping key is unavailable")
-        return AESGCM(bytes.fromhex(value))
+        return AESGCM(key)
 
     @classmethod
     def store_files(cls, cursor, session_id, sender_id, files, paths, max_downloads=-1):

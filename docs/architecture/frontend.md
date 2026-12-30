@@ -1,6 +1,6 @@
 # Frontend
 
-The [browser entry point](../../frontend/src/app/bootstrap.jsx) loads the [router](../../frontend/src/app/AppRouter.jsx). Pages and UI specific to a workflow live in [features](../../frontend/src/features). Shared components live in [shared](../../frontend/src/shared), and HTTP clients live in [api](../../frontend/src/api).
+The [browser entry point](../../frontend/src/app/main.jsx) loads the [router](../../frontend/src/app/AppRouter.jsx). Pages and UI specific to a workflow live in [features](../../frontend/src/features). Shared components live in [shared](../../frontend/src/shared), and HTTP clients live in [api](../../frontend/src/api).
 
 The React application uses React Router and Vite. It calls Flask at VITE_API_URL, defaulting to http://localhost:5000. Add the frontend's origin to CORS_ORIGINS when it differs from the development origins.
 

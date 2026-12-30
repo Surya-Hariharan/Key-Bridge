@@ -54,7 +54,6 @@ def generate_session_invite_html(
     sender_email: str,
     session_id: str,
     key_share: str,
-    message: str,
     expires_at: str,
     file_count: int
 ):
@@ -66,7 +65,6 @@ def generate_session_invite_html(
         sender_email: Sender's email address
         session_id: Unique session ID
         key_share: One-time delivery of the transfer invitation code
-        message: Message from sender
         expires_at: ISO format expiry timestamp
         file_count: Number of files shared
 
@@ -175,22 +173,6 @@ def generate_session_invite_html(
             font-family: 'Courier New', monospace;
             letter-spacing: 2px;
         }}
-        .message-box {{
-            background: #fff4e6;
-            border: 2px solid #ffa726;
-            padding: 20px;
-            border-radius: 12px;
-            margin: 20px 0;
-        }}
-        .message-box h3 {{
-            margin: 0 0 10px 0;
-            color: #f57c00;
-        }}
-        .message-box p {{
-            margin: 0;
-            color: #333;
-            line-height: 1.6;
-        }}
         .cta-button {{
             display: inline-block;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -240,13 +222,6 @@ def generate_session_invite_html(
                 <p><strong>To:</strong> {escape(receiver_email)}</p>
                 <p><strong>Files:</strong> {file_count} file(s)</p>
             </div>
-
-            {f'''
-            <div class="message-box">
-                <h3>💬 Message from Sender</h3>
-                <p>{escape(message)}</p>
-            </div>
-            ''' if message else ''}
 
             <div class="key-box">
                 <h3>🔑 Session ID</h3>
@@ -319,7 +294,6 @@ def send_session_invite_email(
     sender_email: str,
     session_id: str,
     key_share: str,
-    message: str,
     expires_at: str,
     file_count: int
 ):
@@ -331,7 +305,6 @@ def send_session_invite_email(
         sender_email: Sender's email address
         session_id: Unique session ID
         key_share: One-time delivery of the transfer invitation code
-        message: Message from sender
         expires_at: ISO format expiry timestamp
         file_count: Number of files
     """
@@ -350,7 +323,6 @@ def send_session_invite_email(
             sender_email=sender_email,
             session_id=session_id,
             key_share=key_share,
-            message=message,
             expires_at=expires_at,
             file_count=file_count
         )
@@ -363,8 +335,6 @@ You've received {file_count} file(s) from {sender_email}.
 
 Session ID: {session_id}
 Invitation code: {key_share}
-
-{f'Message: {message}' if message else ''}
 
 This session expires at: {expires_at}
 

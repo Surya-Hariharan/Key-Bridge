@@ -7,7 +7,7 @@ from flask import g, jsonify, request
 from app.accounts.access import admin_only, require_auth
 from app.admin.service import AdminService
 from app.audit.events import AuditLogger
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.maintenance.cleanup import CleanupService
 
 logger = structlog.get_logger(__name__)

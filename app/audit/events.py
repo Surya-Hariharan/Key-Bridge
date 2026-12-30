@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, Any
 import structlog
 
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 
 logger = structlog.get_logger(__name__)
 

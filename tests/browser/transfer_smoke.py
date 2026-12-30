@@ -49,13 +49,17 @@ class Mailbox:
         self.messages.put(BytesParser(policy=policy.default).parsebytes(envelope.content))
         return "250 Accepted"
 
-    def code(self, recipient, pattern):
+    def code(self, recipient, pattern, *, private_note=None):
         message = self.messages.get(timeout=15)
         assert str(message["To"]) == recipient, "Unexpected fixture mail recipient"
         body = message.get_body(preferencelist=("plain",))
         code = re.search(pattern, body.get_content())
         assert code, "Expected fixture email content was missing"
         assert code[1] not in str(message["Subject"]), "Code appeared in SMTP subject"
+        if private_note:
+            assert private_note not in str(message["Subject"]), "Transfer note appeared in SMTP subject"
+            for part in message.iter_parts():
+                assert private_note not in part.get_content(), "Transfer note appeared in SMTP body"
         return code[1]
 
 
@@ -160,7 +164,8 @@ def run(dsn):
     scan_terms = [password, key, jwt_secret, session_secret]
     sender, receiver = (f"kbtest{secrets.token_hex(6)}@gmail.com" for _ in range(2))
     payload = f"Browser transfer fixture {secrets.token_hex(20)}\n".encode()
-    scan_terms.append(payload.decode().strip())
+    private_note = f"Private transfer note {secrets.token_hex(16)}"
+    scan_terms.extend((payload.decode().strip(), private_note))
 
     migrate(dsn, bootstrap=True)
     migrate(dsn, bootstrap=False)
@@ -211,6 +216,7 @@ def run(dsn):
                         author.get_by_role("link", name="Sessions", exact=True).first.click()
                         author.get_by_role("button", name="New Session").click()
                         author.locator("#receiver_email").fill(receiver)
+                        author.locator("#message").fill(private_note)
                         author.locator("#file-upload").set_input_files({
                             "name": FILE_NAME, "mimeType": "text/plain", "buffer": payload,
                         })
@@ -222,7 +228,9 @@ def run(dsn):
                         assert response["email_sent"] is True
                         session_id = response["session"]["session_id"]
                         file_id = response["session"]["files"][0]["file_id"]
-                        invitation = mailbox.code(receiver, r"Invitation code:\s*([A-Za-z0-9_-]+)")
+                        invitation = mailbox.code(
+                            receiver, r"Invitation code:\s*([A-Za-z0-9_-]+)", private_note=private_note,
+                        )
                         scan_terms.append(invitation)
                         assert invitation not in created.text()
                         assert "temp_encryption_key" not in created.text()
@@ -237,6 +245,7 @@ def run(dsn):
                                                      data={"file_id": file_id, "client_key_half": invitation})
                         assert denied.status == 403, "Sender was able to obtain receiver access"
                         recipient.get_by_role("button", name="Show transfer details").click()
+                        recipient.get_by_text(private_note, exact=True).wait_for()
                         with recipient.expect_download() as download:
                             recipient.get_by_role("button", name="Download", exact=True).click()
                         assert download.value.suggested_filename == FILE_NAME

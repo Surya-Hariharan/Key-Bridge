@@ -9,7 +9,7 @@ from flask_limiter.util import get_remote_address
 from app.accounts.access import require_auth
 from app.accounts.challenges import validate_gmail_address
 from app.accounts.service import AuthService
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.notifications import smtp
 from app.settings import settings
 

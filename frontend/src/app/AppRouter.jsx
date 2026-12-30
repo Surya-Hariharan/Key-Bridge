@@ -7,8 +7,8 @@ import LandingPage from '../features/landing/LandingPage.jsx'
 import SignInPage from '../features/auth/SignInPage.jsx'
 import PasswordResetPage from '../features/auth/PasswordResetPage.jsx'
 import RegistrationPage from '../features/auth/RegistrationPage.jsx'
-import TransferDashboard from '../features/transfers/TransferDashboard.jsx'
-import TransfersPage from '../features/transfers/TransfersPage.jsx'
+import TransferDashboardPage from '../features/transfers/pages/TransferDashboardPage.jsx'
+import TransfersPage from '../features/transfers/pages/TransfersPage.jsx'
 import ProfilePage from '../features/profile/ProfilePage.jsx'
 import AdminDashboard from '../features/admin/AdminDashboard.jsx'
 import InterceptXPage from '../features/monitoring/InterceptXPage.jsx'
@@ -54,7 +54,7 @@ function AppRouter() {
         {/* Protected routes */}
         <Route element={<RequireSignIn><AuthenticatedLayout /></RequireSignIn>}>
           {/* Normal user routes */}
-          <Route path="/dashboard" element={<TransferDashboard />} />
+          <Route path="/dashboard" element={<TransferDashboardPage />} />
           <Route path="/sessions" element={<TransfersPage />} />
           <Route path="/interceptx" element={<RequireAdmin><InterceptXPage /></RequireAdmin>} />
           <Route path="/profile" element={<ProfilePage />} />

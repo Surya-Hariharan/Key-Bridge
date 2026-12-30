@@ -27,7 +27,7 @@ class TransfersTest(unittest.TestCase):
         environment.start()
         cls.addClassCleanup(environment.stop)
         from app.main import app
-        from app.infrastructure.postgres import db_manager
+        from app.database.postgres import db_manager
         cls.client = app.test_client()
         cls.addClassCleanup(db_manager.close_pool)
         cls.db = db_manager
@@ -122,30 +122,46 @@ class TransfersTest(unittest.TestCase):
         self.assertEqual(
             self.client.get("/interceptx/stats", headers=self.auth(stranger)).status_code, 403
         )
-        with patch("app.transfers.outbox.send_session_invite_email", return_value=True) as send:
+        note = "Confidential fixture note — 私用"
+        with patch("app.transfers.invitation_outbox.send_session_invite_email", return_value=True) as send:
             result = self.client.post("/sessions/create", headers=self.auth(sender), data={
                 "receiver_email": receiver_email, "sender_email": "forged@example.invalid",
+                "message": note,
                 "files": (io.BytesIO(b"offline transfer fixture"), "fixture.txt"),
             })
             self.assertEqual(result.status_code, 201, result.get_json())
             invitation = send.call_args.kwargs["key_share"]
             self.assertNotEqual(send.call_args.kwargs["sender_email"], "forged@example.invalid")
+            self.assertNotIn("message", send.call_args.kwargs)
         info = result.get_json()["session"]
         session_id, file_id = info["session_id"], info["files"][0]["file_id"]
         for path in ("/sessions/my-sessions", f"/sessions/{session_id}/status"):
             listing = self.client.get(path, headers=self.auth(receiver))
             self.assertEqual(listing.status_code, 200, listing.get_json())
+            data = listing.get_json()
+            if "sessions" in data:
+                received = next(item for item in data["sessions"] if item["session_id"] == session_id)
+            else:
+                received = data["session"]
+            self.assertEqual(received["message"], note)
             self.assertNotIn(invitation, listing.get_data(as_text=True))
             self.assertNotIn("temp_encryption_key", listing.get_data(as_text=True))
         with self.db.get_cursor() as cursor:
-            cursor.execute("SELECT metadata FROM sessions WHERE session_id = %s", (session_id,))
-            self.assertEqual(set(cursor.fetchone()["metadata"]), {"invite_token_hash"})
+            cursor.execute("SELECT metadata, note_ciphertext FROM sessions WHERE session_id = %s", (session_id,))
+            stored = cursor.fetchone()
+            self.assertEqual(set(stored["metadata"]), {"invite_token_hash"})
+            self.assertNotIn(note.encode("utf-8"), bytes(stored["note_ciphertext"]))
             cursor.execute("SELECT wrapped_key FROM encrypted_files WHERE id = %s", (file_id,))
             self.assertEqual(len(cursor.fetchone()["wrapped_key"]), 60)
 
         join = {"session_id": session_id, "key_share": invitation}
+        self.assertEqual(self.client.get(
+            f"/sessions/{session_id}/status", headers=self.auth(stranger),
+        ).status_code, 404)
         self.assertEqual(self.client.post("/sessions/join", json=join, headers=self.auth(stranger)).status_code, 403)
-        self.assertEqual(self.client.post("/sessions/join", json=join, headers=self.auth(receiver)).status_code, 200)
+        joined = self.client.post("/sessions/join", json=join, headers=self.auth(receiver))
+        self.assertEqual(joined.status_code, 200)
+        self.assertEqual(joined.get_json()["session"]["message"], note)
 
         def access(identity):
             return self.client.post(f"/sessions/{session_id}/access", headers=self.auth(identity),
@@ -171,7 +187,7 @@ class TransfersTest(unittest.TestCase):
         from pathlib import Path
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         from app.settings import settings
-        from app.transfers.storage import FileEncryptionService
+        from app.transfers.encrypted_files import FileEncryptionService
         from scripts.rotate_file_keys import rewrap_batch, scrub_legacy_metadata
 
         _, sender = self.register()
@@ -229,11 +245,11 @@ class TransfersTest(unittest.TestCase):
         from pathlib import Path
         from app.main import app
         from app.maintenance.cleanup import CleanupService
-        from app.transfers.outbox import retry_invitations
+        from app.transfers.invitation_outbox import retry_invitations
 
         _, sender = self.register()
         receiver_email, receiver = self.register()
-        with patch("app.transfers.outbox.send_session_invite_email", side_effect=OSError):
+        with patch("app.transfers.invitation_outbox.send_session_invite_email", side_effect=OSError):
             result = self.client.post("/sessions/create", headers=self.auth(sender), data={
                 "receiver_email": receiver_email,
                 "files": (io.BytesIO(b"concurrency fixture"), "fixture.txt"),
@@ -250,7 +266,7 @@ class TransfersTest(unittest.TestCase):
             cursor.execute("SELECT file_path FROM encrypted_files WHERE id = %s", (file_id,))
             path = Path(self.storage.name, cursor.fetchone()["file_path"])
         self.assertTrue(path.is_file())
-        with patch("app.transfers.outbox.send_session_invite_email", return_value=True) as send:
+        with patch("app.transfers.invitation_outbox.send_session_invite_email", return_value=True) as send:
             self.assertGreaterEqual(retry_invitations(), 1)
             invitation = next(call.kwargs["key_share"] for call in send.call_args_list
                               if call.kwargs["session_id"] == session_id)

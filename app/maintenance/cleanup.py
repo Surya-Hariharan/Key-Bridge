@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Dict, List
 import structlog
 
-from app.infrastructure.postgres import db_manager
-from app.transfers.storage import FileEncryptionService
-from app.transfers.outbox import retry_invitations
+from app.database.postgres import db_manager
+from app.transfers.encrypted_files import FileEncryptionService
+from app.transfers.invitation_outbox import retry_invitations
 
 logger = structlog.get_logger(__name__)
 

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from typing import Optional, Dict, Any, Tuple
 import structlog
 
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.accounts.passwords import hash_password, verify_password, needs_rehash
 from app.accounts.tokens import create_access_token, create_refresh_token, verify_token, get_token_expiry
 from app.accounts.avatars import AvatarGenerator

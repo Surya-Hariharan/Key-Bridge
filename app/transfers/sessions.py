@@ -11,13 +11,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 import structlog
 
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.audit.events import AuditLogger
 from app.settings import settings
 from app.crypto.token_digests import token_digest
-from app.transfers.storage import FileEncryptionService, TransferError, matches_invitation
-
-from app.transfers.outbox import queue_invitation
+from app.transfers.encrypted_files import FileEncryptionService, TransferError, matches_invitation
+from app.transfers.invitation_outbox import queue_invitation
+from app.transfers.notes import decrypt_note, encrypt_note
 
 logger = structlog.get_logger(__name__)
 
@@ -31,6 +31,8 @@ class SessionService:
         now = datetime.now(timezone.utc)
         expiry = now + timedelta(hours=expires_hours)
         invitation = secrets.token_urlsafe(32)
+        note_key_id = settings.MASTER_KEY_ID if message else None
+        note_ciphertext = encrypt_note(session_id, message, note_key_id) if message else None
         paths = []
         try:
             with db_manager.get_cursor() as cursor:
@@ -44,9 +46,9 @@ class SessionService:
                 cursor.execute(
                     """INSERT INTO sessions
                        (session_id, sender_id, receiver_id, receiver_email, sender_email,
-                        status, message, approach, created_at, expires_at, metadata)
-                       VALUES (%s, %s, %s, %s, %s, 'PENDING', %s, 'oob', %s, %s, %s)""",
-                    (session_id, sender_id, receiver["id"], receiver_email, sender_email, message,
+                        status, note_ciphertext, note_key_id, approach, created_at, expires_at, metadata)
+                       VALUES (%s, %s, %s, %s, %s, 'PENDING', %s, %s, 'oob', %s, %s, %s)""",
+                    (session_id, sender_id, receiver["id"], receiver_email, sender_email, note_ciphertext, note_key_id,
                      now, expiry, json.dumps({"invite_token_hash": token_digest(invitation)})),
                 )
                 files = FileEncryptionService.store_files(
@@ -86,7 +88,7 @@ class SessionService:
                     SELECT
                         s.session_id, s.sender_id, s.receiver_id,
                         s.receiver_email, s.status, s.file_name,
-                        s.file_size, s.message, s.created_at, s.expires_at,
+                        s.file_size, s.note_ciphertext, s.note_key_id, s.created_at, s.expires_at,
                         s.activated_at, s.suspended_at, s.completed_at,
                         s.suspension_reason,
                         su.email as sender_email,
@@ -121,7 +123,7 @@ class SessionService:
                     'receiver_id': session['receiver_id'],
                     'receiver_email': session['receiver_email_actual'],
                     'status': session['status'],
-                    'message': session['message'],  # Include sender's message
+                    'message': decrypt_note(session_id, session['note_ciphertext'], session['note_key_id']),
                     'file_name': session['file_name'],
                     'file_size': session['file_size'],
                     'created_at': session['created_at'].isoformat(),
@@ -331,6 +333,8 @@ class SessionService:
                         s.session_id, s.sender_id, s.receiver_id, s.receiver_email, s.sender_email,
                         s.status, s.file_name, s.file_size, s.created_at, s.expires_at,
                         s.approach, s.transfer_revoked_at,
+                        CASE WHEN s.receiver_id = %s THEN s.note_ciphertext END AS note_ciphertext,
+                        CASE WHEN s.receiver_id = %s THEN s.note_key_id END AS note_key_id,
                         (SELECT COUNT(*) FROM encrypted_files f
                          WHERE f.session_id = s.session_id AND NOT f.is_deleted) AS file_count,
                         o.delivered_at, o.attempt_count
@@ -338,7 +342,7 @@ class SessionService:
                     LEFT JOIN transfer_email_outbox o ON s.session_id = o.session_id
                     WHERE 1=1
                 """
-                params = []
+                params = [user_id, user_id]
 
                 if role == 'sender':
                     query += " AND s.sender_id = %s"
@@ -375,6 +379,8 @@ class SessionService:
                         'approach': s.get('approach', 'oob'),
                     }
 
+                    if s['note_ciphertext'] is not None:
+                        session_data['message'] = decrypt_note(s['session_id'], s['note_ciphertext'], s['note_key_id'])
                     session_data['file_count'] = s['file_count']
                     session_data['revoked'] = s['transfer_revoked_at'] is not None
                     if s['approach'] == 'oob' and s['attempt_count'] is not None:
@@ -394,7 +400,7 @@ class SessionService:
     def join_session(session_id, receiver_id, key_share):
         with db_manager.get_cursor() as cursor:
             cursor.execute(
-                """SELECT session_id, message, status, metadata FROM sessions
+                """SELECT session_id, note_ciphertext, note_key_id, status, metadata FROM sessions
                    WHERE session_id = %s AND receiver_id = %s
                      AND status IN ('PENDING', 'ACTIVE') AND expires_at > NOW()
                      AND (approach = 'oob' OR (%s AND approach = 'server'))
@@ -404,12 +410,13 @@ class SessionService:
             session = cursor.fetchone()
             if not session or not matches_invitation(session["metadata"] or {}, key_share):
                 return None
+            note = decrypt_note(session_id, session["note_ciphertext"], session["note_key_id"])
             if session["status"] == "PENDING":
                 cursor.execute(
                     "UPDATE sessions SET status = 'ACTIVE', activated_at = NOW() WHERE session_id = %s",
                     (session_id,),
                 )
-        return {"session_id": session_id, "status": "ACTIVE", "message": session["message"]}
+        return {"session_id": session_id, "status": "ACTIVE", "message": note}
 
     @staticmethod
     def get_session_key_share(session_id: str, user_id: str) -> Optional[Dict[str, Any]]:

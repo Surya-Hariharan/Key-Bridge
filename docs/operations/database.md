@@ -1,8 +1,10 @@
 # Database, storage, and recovery
 
-Create the database outside the application. Run python scripts/migrate_database.py --bootstrap only against an empty database. For a previously provisioned Key-Bridge schema, run python scripts/migrate_database.py to apply additive upgrades. The migration command uses a database transaction and records applied versions. The application process performs no schema changes at startup. Use a privileged migration account and a separate restricted API account in deployed environments.
+Create the database outside the application. Run `python scripts/migrate_database.py --bootstrap` only against an empty database. For a previously provisioned Key-Bridge schema, run `python scripts/migrate_database.py` to apply upgrades. The migration command uses a database transaction and records applied versions. The application process performs no schema changes at startup. Use a privileged migration account and a separate restricted API account in deployed environments.
 
 Migration files live in [database/migrations](../../database/migrations). Their numeric versions identify migration order and are recorded in the database.
+
+For migration 19, stop the API and maintenance workers and take a backup. Run the migration with the deployment's current `MASTER_KEY` and `MASTER_KEY_ID`. It encrypts existing notes in both transfer tables, then drops the two plaintext columns in the same transaction. Start the upgraded service after the migration succeeds. Previously delivered email, pre-upgrade backups, PostgreSQL WAL, and unreclaimed database pages can retain older plaintext.
 
 PostgreSQL contains user and credential records, transfer state, file metadata, wrapped file keys, email outbox entries, and audit records. The ciphertext directory holds the encrypted bytes. A database trigger records file deletion work before the row is lost. Maintenance drains that queue and retries eligible invitations. Email uses at-least-once delivery. An interrupted SMTP response can cause an invitation to be resent.
 
@@ -12,6 +14,6 @@ Back up PostgreSQL and the configured encrypted-file directory from the same rec
 
 ## Rewrap and rotate
 
-With the service stopped, set a new MASTER_KEY and a distinct MASTER_KEY_ID. Supply the previous versions through PREVIOUS_MASTER_KEYS as a JSON object from ID to key hex. Run python -m scripts.rotate_file_keys with an explicitly selected DB_URL. This wraps supported legacy multipart file keys, updates old file envelopes, and removes old plaintext metadata once no unread file depends on it. The script leaves file ciphertext intact. Retain old keys until verification is complete and backups that need them have expired. Pending email envelopes can still depend on the old key until delivery or expiry.
+With the service stopped, set a new `MASTER_KEY` and a distinct `MASTER_KEY_ID`. Supply the previous versions through `PREVIOUS_MASTER_KEYS` as a JSON object from ID to key hex. Run `python -m scripts.rotate_file_keys` with an explicitly selected `DB_URL`. This wraps supported legacy multipart file keys, updates old file envelopes, re-encrypts active and archived transfer notes, and removes old plaintext key metadata once no unread file depends on it. The command updates file key envelopes without rewriting file ciphertext. Retain old keys until verification is complete and backups that need them have expired. Pending email envelopes can still depend on the old key until delivery or expiry.
 
 Review older experimental transfers separately. Rows created against an unreleased or locally customized split-key schema may need export or a project-specific data migration. Use snapshots and fixture restore tests before any cleanup or key retirement.

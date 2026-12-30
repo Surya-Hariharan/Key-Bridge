@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import structlog
 from flask import jsonify
 
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 
 logger = structlog.get_logger(__name__)
 

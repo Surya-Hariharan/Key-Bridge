@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiPlus, FiSearch, FiFilter, FiTrash2, FiX } from 'react-icons/fi'
-import { transferAPI } from '../../api/transfers.js'
+import { transferAPI } from '../../../api/transfers.js'
 import toast from 'react-hot-toast'
-import CreateTransferDialog from './components/CreateTransferDialog.jsx'
-import TransferCard from './components/TransferCard.jsx'
-import { useAuthStore } from '../auth/auth-store.js'
+import CreateTransferDialog from '../components/CreateTransferDialog.jsx'
+import TransferCard from '../components/TransferCard.jsx'
+import { useAuthStore } from '../../auth/auth-store.js'
 
 const TransfersPage = () => {
   const [sessions, setSessions] = useState([])

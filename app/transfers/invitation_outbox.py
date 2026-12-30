@@ -3,9 +3,9 @@ import os
 from uuid import UUID
 
 from app.settings import settings
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.notifications.smtp import send_session_invite_email
-from app.transfers.storage import FileEncryptionService
+from app.transfers.encrypted_files import FileEncryptionService
 
 
 def queue_invitation(cursor, session_id, invitation):
@@ -22,7 +22,7 @@ def deliver_invitation(session_id):
     with db_manager.get_cursor() as cursor:
         cursor.execute(
             """SELECT o.invitation_envelope, o.wrapping_key_id, s.sender_email, s.receiver_email,
-                      s.message, s.expires_at,
+                      s.expires_at,
                       (SELECT COUNT(*) FROM encrypted_files WHERE session_id = s.session_id) AS file_count
                FROM transfer_email_outbox o JOIN sessions s ON s.session_id = o.session_id
                WHERE o.session_id = %s AND o.invitation_envelope IS NOT NULL
@@ -39,7 +39,7 @@ def deliver_invitation(session_id):
         try:
             delivered = send_session_invite_email(
                 receiver_email=row["receiver_email"], sender_email=row["sender_email"],
-                session_id=session_id, key_share=code, message=row["message"],
+                session_id=session_id, key_share=code,
                 expires_at=row["expires_at"].isoformat(), file_count=row["file_count"],
             )
         except Exception:

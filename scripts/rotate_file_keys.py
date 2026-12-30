@@ -1,12 +1,15 @@
-"""Wrap legacy transfer keys and rotate existing file envelopes in bounded batches."""
+"""Wrap legacy file keys and rotate file and note envelopes in bounded batches."""
 import argparse
 import os
 from uuid import UUID
 
+from psycopg2 import sql
+
 from app.settings import settings
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.crypto.token_digests import token_digest
-from app.transfers.storage import FileEncryptionService
+from app.transfers.encrypted_files import FileEncryptionService
+from app.transfers.notes import decrypt_note, encrypt_note
 
 
 def rewrap_batch(batch_size):
@@ -65,6 +68,24 @@ def scrub_legacy_metadata():
             )
 
 
+def rotate_note_batch(table, primary_key, batch_size):
+    identifiers = (sql.Identifier(table), sql.Identifier(primary_key))
+    current_key = settings.MASTER_KEY_ID
+    with db_manager.get_cursor() as cursor:
+        cursor.execute(sql.SQL(
+            """SELECT {1} AS row_id, session_id, note_ciphertext, note_key_id FROM {0}
+               WHERE note_key_id <> %s ORDER BY {1} LIMIT %s FOR UPDATE"""
+        ).format(*identifiers), (current_key, batch_size))
+        notes = cursor.fetchall()
+        for row in notes:
+            session_id = row["session_id"]
+            note = decrypt_note(session_id, row["note_ciphertext"], row["note_key_id"])
+            cursor.execute(sql.SQL(
+                "UPDATE {0} SET note_ciphertext = %s, note_key_id = %s WHERE {1} = %s"
+            ).format(*identifiers), (encrypt_note(session_id, note, current_key), current_key, row["row_id"]))
+        return len(notes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--batch-size", type=int, default=100)
@@ -79,7 +100,12 @@ def main():
         while processed := rewrap_batch(args.batch_size):
             count += processed
         scrub_legacy_metadata()
+        note_count = 0
+        for table, primary_key in (("sessions", "session_id"), ("deleted_sessions_archive", "archive_id")):
+            while processed := rotate_note_batch(table, primary_key, args.batch_size):
+                note_count += processed
         print(f"File envelopes updated: {count}")
+        print(f"Transfer notes updated: {note_count}")
     finally:
         db_manager.close_pool()
 

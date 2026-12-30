@@ -4,11 +4,11 @@ from flask import g, jsonify, request
 
 from app.accounts.access import require_auth
 from app.audit.events import AuditLogger
-from app.infrastructure.postgres import db_manager
+from app.database.postgres import db_manager
 from app.settings import settings
-from app.transfers.outbox import deliver_invitation
-from app.transfers.service import SessionService
-from app.transfers.storage import TransferError
+from app.transfers.invitation_outbox import deliver_invitation
+from app.transfers.sessions import SessionService
+from app.transfers.encrypted_files import TransferError
 
 logger = structlog.get_logger(__name__)
 

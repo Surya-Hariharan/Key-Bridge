@@ -43,6 +43,7 @@ flowchart LR
 - The browser uploads file contents to Flask. Use HTTPS in deployed environments.
 - Flask stores AES-GCM ciphertext and a wrapped key for each file. The browser receives a download grant. It does not receive the file-encryption key.
 - The invitation code travels by email and is presented by the named recipient when joining or requesting file access. The server stores an invitation verifier. Pending email jobs can carry an encrypted copy of the code until delivery or expiry.
+- Optional sender notes are encrypted in PostgreSQL and displayed to the signed-in recipient in Key Bridge. Invitation emails carry the code and transfer details. The server decrypts notes for authorized requests.
 - The server rechecks recipient identity, expiry, revocation, and download limits when consuming a grant. A downloaded copy is outside the server’s control.
 
 </details>
@@ -53,7 +54,7 @@ flowchart LR
 | Area | Behavior |
 | --- | --- |
 | Accounts | Email verification, sign-in, rotating refresh tokens, logout, and password reset |
-| Transfers | Email invitations, multiple files, configurable expiry, server-side encryption, and sender revocation |
+| Transfers | Email invitations, encrypted in-app notes, multiple files, configurable expiry, and sender revocation |
 | Downloads | Recipient-bound, single-use grants with expiry and download-limit checks |
 | Operations | PostgreSQL migrations, queued invitation retries, file cleanup, and administrative activity records |
 | Optional telemetry | Read-only InterceptX views restricted to administrators |
@@ -144,7 +145,7 @@ Install the [browser test dependencies](tests/browser/requirements.txt), then in
 
 ```bash
 python -m pip install -r tests/browser/requirements.txt
-python -m tests.browser.smoke
+python -m tests.browser.transfer_smoke
 ```
 
 The harness uses a loopback SMTP capture service and synthetic files and credentials. It checks registration, upload, invitation delivery, receiver download, a rejected grant replay, wrapped-key storage, and whether test secrets appear in browser, Vite, or backend logs. It exercises local HTTP and SMTP. Verify TLS, mail delivery, backups, and monitoring separately in the deployed environment.

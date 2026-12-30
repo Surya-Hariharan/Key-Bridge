@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { FiPlus, FiLayers, FiUsers, FiClock, FiTrendingUp, FiLogIn } from 'react-icons/fi'
-import { useAuthStore } from '../auth/auth-store.js'
-import { transferAPI } from '../../api/transfers.js'
+import { useAuthStore } from '../../auth/auth-store.js'
+import { transferAPI } from '../../../api/transfers.js'
 import toast from 'react-hot-toast'
-import CreateTransferDialog from './components/CreateTransferDialog.jsx'
-import JoinTransferDialog from './components/JoinTransferDialog.jsx'
-import TransferCard from './components/TransferCard.jsx'
+import CreateTransferDialog from '../components/CreateTransferDialog.jsx'
+import JoinTransferDialog from '../components/JoinTransferDialog.jsx'
+import TransferCard from '../components/TransferCard.jsx'
 
-const TransferDashboard = () => {
+const TransferDashboardPage = () => {
   const { user } = useAuthStore()
   const [sessions, setSessions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -187,4 +187,4 @@ const TransferDashboard = () => {
   )
 }
 
-export default TransferDashboard
+export default TransferDashboardPage
