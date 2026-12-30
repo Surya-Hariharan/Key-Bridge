@@ -4,6 +4,8 @@ Create the database outside the application. Run `python scripts/migrate_databas
 
 Migration files live in [database/migrations](../../database/migrations). Their numeric versions identify migration order and are recorded in the database.
 
+Keep personal data and credentials out of SQL migrations. Provision administrators with the operator CLI. Run `python scripts/check_sql_privacy.py` to check SQL files for common credential literals and inline account records before committing.
+
 For migration 19, stop the API and maintenance workers and take a backup. Run the migration with the deployment's current `MASTER_KEY` and `MASTER_KEY_ID`. It encrypts existing notes in both transfer tables, then drops the two plaintext columns in the same transaction. Start the upgraded service after the migration succeeds. Previously delivered email, pre-upgrade backups, PostgreSQL WAL, and unreclaimed database pages can retain older plaintext.
 
 PostgreSQL contains user and credential records, transfer state, file metadata, wrapped file keys, email outbox entries, and audit records. The ciphertext directory holds the encrypted bytes. A database trigger records file deletion work before the row is lost. Maintenance drains that queue and retries eligible invitations. Email uses at-least-once delivery. An interrupted SMTP response can cause an invitation to be resent.
