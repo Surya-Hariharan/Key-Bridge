@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="280" viewBox="0 0 1120 280" role="img" aria-labelledby="title description">
+  <title id="title">Key-Bridge</title>
+  <desc id="description">Email-invited transfers with encrypted file storage. A sender, server, and recipient are linked across a dark gradient.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#141132"/>
+      <stop offset=".55" stop-color="#29206b"/>
+      <stop offset="1" stop-color="#132f55"/>
+    </linearGradient>
+    <linearGradient id="signal">
+      <stop stop-color="#f9a8d4"/>
+      <stop offset=".55" stop-color="#c4b5fd"/>
+      <stop offset="1" stop-color="#67e8f9"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="1116" height="276" rx="28" fill="url(#background)" stroke="#655a9a" stroke-width="2"/>
+  <circle cx="1056" cy="45" r="94" fill="#22d3ee" opacity=".10"/>
+  <circle cx="641" cy="250" r="130" fill="#f472b6" opacity=".10"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="66" y="128" font-size="64" font-weight="750" fill="#ffffff">Key-Bridge</text>
+    <text x="70" y="181" font-size="23" fill="#e3defa">Email invitations. Encrypted file storage.</text>
+    <path d="M688 137H1015" stroke="url(#signal)" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#241d52" stroke-width="3">
+      <rect x="681" y="102" width="70" height="70" rx="17" stroke="#f9a8d4"/>
+      <rect x="815" y="88" width="98" height="98" rx="22" stroke="#c4b5fd"/>
+      <rect x="977" y="102" width="70" height="70" rx="17" stroke="#67e8f9"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M703 148h26v-21h-26zm0-18 13 9 13-9"/>
+      <path d="M849 139h30v23h-30zm6 0v-9a9 9 0 1 1 18 0v9m-9 8v6"/>
+      <path d="M999 141l9 9 17-20"/>
+    </g>
+    <g fill="#e6e0fa" font-size="14" font-weight="600" text-anchor="middle">
+      <text x="716" y="206">SENDER</text>
+      <text x="864" y="214">SERVER</text>
+      <text x="1012" y="206">RECIPIENT</text>
+    </g>
+  </g>
+</svg>
