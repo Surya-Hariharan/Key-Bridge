@@ -57,6 +57,37 @@ class TransfersTest(unittest.TestCase):
     def auth(tokens):
         return {"Authorization": "Bearer " + tokens["access_token"]}
 
+    def test_admin_reads_reports_and_cannot_delete_last_admin(self):
+        import sys
+        from scripts.promote_admin import main as promote_admin
+
+        email, normal = self.register()
+        summary = "/admin/dashboard/summary"
+        self.assertEqual(self.client.get(summary, headers=self.auth(normal)).status_code, 403)
+        with patch.object(sys, "argv", ["promote_admin", email]):
+            promote_admin()
+        self.assertEqual(self.client.get("/auth/me", headers=self.auth(normal)).status_code, 401)
+        login = self.client.post("/auth/login", json={
+            "email": email, "password": "synthetic-fixture-password",
+        })
+        self.assertEqual(login.status_code, 200)
+        admin = login.get_json()
+        self.assertEqual(admin["user"]["role"], "ADMIN")
+        headers = self.auth(admin)
+        for path in (
+            summary, "/admin/users", "/admin/sessions", "/admin/security/insights",
+            "/admin/mitm/statistics", "/admin/reports/sessions", "/admin/reports/users",
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path, headers=headers)
+                self.assertEqual(response.status_code, 200)
+        report = self.client.get("/admin/reports/users?format=csv", headers=headers)
+        self.assertEqual(report.status_code, 200)
+        self.assertEqual(report.mimetype, "text/csv")
+        response = self.client.patch(f"/admin/users/{admin['user']['user_id']}",
+                                     headers=headers, json={"is_active": False})
+        self.assertEqual(response.status_code, 400)
+
     def test_production_settings_reject_unsafe_defaults(self):
         from pydantic import ValidationError
         from app.settings import Settings

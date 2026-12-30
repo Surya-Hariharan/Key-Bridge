@@ -1,0 +1,90 @@
+name: Validation
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: keybridge_ci
+          POSTGRES_PASSWORD: local_ci_fixture
+          POSTGRES_DB: keybridge_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_URL: postgresql://keybridge_ci:local_ci_fixture@127.0.0.1:5432/keybridge_ci
+      KEYBRIDGE_TEST_DB_URL: postgresql://keybridge_ci:local_ci_fixture@127.0.0.1:5432/keybridge_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt pip-audit
+      - run: python -m pip check
+      - run: python -m pip_audit -r requirements.txt
+      - run: python scripts/migrate_database.py --bootstrap
+      - run: python -m unittest discover -s tests -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: keybridge_browser
+          POSTGRES_PASSWORD: local_browser_fixture
+          POSTGRES_DB: keybridge_browser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      KEYBRIDGE_BROWSER_DB_URL: postgresql://keybridge_browser:local_browser_fixture@127.0.0.1:5432/keybridge_browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m pip install -r requirements.txt -r tests/browser/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: npm ci
+        working-directory: frontend
+      - run: python -m tests.browser.smoke
