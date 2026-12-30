@@ -21,7 +21,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy project files
-COPY . .
+COPY app ./app
 
 # Create directories
 RUN mkdir -p logs data/encrypted_messages
@@ -35,4 +35,4 @@ USER appuser
 EXPOSE 5000
 
 # Default command
-CMD ["python", "app/main.py"]
+CMD ["waitress-serve", "--listen=0.0.0.0:5000", "app.main:app"]

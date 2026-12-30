@@ -1,22 +1,23 @@
 # Web Framework
-Flask==3.0.0
-Werkzeug==3.0.1
-Flask-Limiter==3.5.0
+Flask>=3.1.2,<4
+Werkzeug>=3.1.4,<4
+Flask-Limiter[redis]==3.5.0
+Flask-Cors==6.0.2
+waitress==3.0.2
 
-# Database (PostgreSQL driver with better Windows support)
-# Note: Use quotes when installing: pip install "psycopg[binary]"
-psycopg[binary]>=3.1.0
+# PostgreSQL driver used by the application
+psycopg2==2.9.11
 
 # Authentication & Security
-python-jose[cryptography]==3.3.0
+PyJWT>=2.12,<3
 argon2-cffi==23.1.0
 
 # Validation & Config
 pydantic==2.10.6
 pydantic-settings==2.7.1
-python-dotenv==1.0.0
+python-dotenv>=1.2.2,<2
 
-# Cryptography (for src/ modules)
+# File encryption and wrapping
 cryptography>=41.0.0
 
 # Logging

@@ -1,69 +1,55 @@
-version: '3.8'
-
+# Local development only. Expose browser-facing services on loopback.
 services:
   db:
-    image: postgres:15-alpine
-    restart: unless-stopped
+    image: postgres:16-alpine
     environment:
-      POSTGRES_USER: keybridge_user
-      POSTGRES_PASSWORD: keybridge_pass
+      POSTGRES_USER: keybridge
+      POSTGRES_PASSWORD: ${COMPOSE_DB_PASSWORD:?Set COMPOSE_DB_PASSWORD for local Compose}
       POSTGRES_DB: keybridge
-      POSTGRES_INITDB_ARGS: "--encoding=UTF-8"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./sql:/docker-entrypoint-initdb.d
-    ports:
-      - "5432:5432"
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keybridge_user -d keybridge"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U keybridge -d keybridge"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   redis:
     image: redis:7-alpine
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
   app:
     build: .
-    restart: unless-stopped
-    ports:
-      - "5000:5000"
-    env_file:
-      - .env
+    env_file: .env
     environment:
-      - DB_URL=postgresql://keybridge_user:keybridge_pass@db:5432/keybridge
-      - REDIS_URL=redis://redis:6379/0
+      ENV: development
+      DB_URL: ${COMPOSE_DB_URL:?Set COMPOSE_DB_URL for local Compose}
+      RATE_LIMIT_STORAGE_URI: redis://redis:6379/0
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      SMTP_USE_TLS: "false"
+      ENCRYPTED_FILES_DIR: /app/data/encrypted_messages
+      ENABLE_MAINTENANCE: "true"
+    ports:
+      - "127.0.0.1:5000:5000"
     depends_on:
       db:
         condition: service_healthy
       redis:
-        condition: service_healthy
+        condition: service_started
     volumes:
-      - .:/app
-      - ./data:/app/data
-      - ./logs:/app/logs
-    command: python app/main.py
+      - transfer_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   mailhog:
-    image: mailhog/mailhog:latest
-    restart: unless-stopped
+    image: mailhog/mailhog:v1.0.1
     ports:
-      - "1025:1025"  # SMTP
-      - "8025:8025"  # Web UI
-    environment:
-      MH_STORAGE: memory
+      - "127.0.0.1:8025:8025"
 
 volumes:
   postgres_data:
-  redis_data:
+  transfer_data:

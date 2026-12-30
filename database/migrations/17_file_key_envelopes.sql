@@ -1,0 +1,1 @@
+ALTER TABLE encrypted_files ADD COLUMN IF NOT EXISTS bind_content_to_file BOOLEAN NOT NULL DEFAULT TRUE;
